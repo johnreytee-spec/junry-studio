@@ -218,7 +218,7 @@ def flow_prompts():
     cap = min(10, int(db.get("duration")))
     tongue = script.lang(text, db.get("lang"))
     spoken = script.spoken(text, tongue, db.get("num_style"), db.flag("point"))
-    return dict(ratio="16:9 landscape" if boxed else "9:16 portrait", place=look["place"].split("|")[0].strip(), long=not script.seconds(spoken, cap), photo=f"/media/{a['images'][0]}",
+    return dict(ratio="16:9 landscape" if boxed else "9:16 portrait", place=look["place"].split("|")[0].strip(), wear=look["outfit"], film=worker.looks.film(look)["name"], long=not script.seconds(spoken, cap), photo=f"/media/{a['images'][0]}",
                 picture=worker.looks.still_prompt(look, min(5, len(a["images"])), "", boxed),
                 video=worker.looks.video_prompt(spoken, a, cap, tongue, "", look, db.flag("point")), says=spoken)
 
@@ -523,7 +523,7 @@ def save_settings(part):
             if f.get(k) in opts:
                 db.put(k, f[k])
     elif part == "looks":
-        for k in ("places", "outfits", "jewelry", "hooks", "tags"):
+        for k in ("places", "outfits", "wear_beach", "wear_out", "jewelry", "hooks", "tags"):
             v = "\n".join(x.strip() for x in f.get(k, "").splitlines() if x.strip())
             if v or k == "jewelry":
                 db.put(k, v)

@@ -13,7 +13,7 @@ def defaults():
             "omni_model": "gemini-omni-1.2-flash", "image_model": "gemini-3-pro-image",
             "gpt_on": "1", "gpt_ok": "", "gpt_model": "gpt-6.3-astra", "hf_ok": "", "hf_models": "{}", "hf_workspace": "", "tg_token": "", "tg_bot": "", "tg_chat": "", "tg_code": "", "tg_offset": "0",
             "buffer_key": "", "buffer_all": "[]", "buffer_channels": "[]", "fail_streak": "0",
-            "places": looks.PLACES, "outfits": looks.OUTFITS, "jewelry": looks.JEWELRY, "rules": looks.RULES}
+            "places": looks.PLACES, "outfits": looks.OUTFITS, "wear_beach": looks.BEACHWEAR, "wear_out": looks.STREETWEAR, "jewelry": looks.JEWELRY, "rules": looks.RULES}
 
 
 SCHEMA = """

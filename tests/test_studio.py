@@ -381,7 +381,7 @@ def test_own_flow_video(m):
 def test_learnings_reach_every_video(m):
     L = m.worker.looks; a = m.db.avatar(1); p = L.video_prompt("siyete, dos", a, 10, "bisaya", "", {"place": "Carbon Market, Cebu City | stalls, vendors | standing"})
     assert p.count("Shot ") == 3 and "(0s to 3.3s)" in p and "to 10s)" in p and "Carbon Market" in p and "stalls, vendors" in p and "Living background" in p and "no cuts" not in p and p.count("siyete, dos") == 1
-    assert L.video_prompt("x", a, 6, "tagalog").count("Shot ") == 2 and len({L.video_prompt("x", a, 10, "bisaya") for _ in range(30)}) == 4
+    assert L.video_prompt("x", a, 6, "tagalog").count("Shot ") == 2 and len({L.video_prompt("x", a, 10, "bisaya") for _ in range(60)}) == 4
     c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
     with c.session_transaction() as s: t = s["csrf"]
     assert c.post("/settings/rules", data={"csrf": t, "rules": "- Always smile\n\nNo sunglasses"}).headers["Location"].endswith("#rules") and L.rules() == ["Always smile", "No sunglasses"]
@@ -399,8 +399,25 @@ def test_points_instead_of_saying(m):
         for h in (14, 17, 21):
             for _ in range(30):
                 d = datetime(2026, 12, 16, h, tzinfo=TZ); q = f(m.lotto.script(d, m.lotto.pick(d), "spanish", lang), lang); assert not s.read(q)[0] and q.count(s.POINT[lang][6:]) == 1 and "three D" not in q and "six" not in q, q
-    L = m.worker.looks; a = m.db.avatar(1); assert all("points straight down" in L.video_prompt("x", a, n, "bisaya") for n in (6, 10) for _ in range(12)) and "points straight down" not in L.video_prompt("x", a, 10, "bisaya", point=False)
+    L = m.worker.looks; a = m.db.avatar(1); assert all("points straight down" in L.video_prompt("x", a, n, "bisaya", "", L.pick()) for n in (6, 10) for _ in range(12)) and "points straight down" not in L.video_prompt("x", a, 10, "bisaya", point=False)
     c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
     with c.session_transaction() as x: t = x["csrf"]
     c.post("/settings/design", data={"csrf": t, "say": "1"}); assert not m.db.flag("point") and "siyete, dos, nuwebe" in c.post("/flow", data=dict(csrf=t, script="729, 260")).get_json()["video"]
     c.post("/settings/design", data={"csrf": t, "say": "0"}); assert m.db.flag("point")
+
+
+def test_place_decides_clothes_hands_and_camera(m):
+    L = m.worker.looks; a = m.db.avatar(1); got = {p.split("|")[0].split(",")[0].strip(): L.scene(p) for p in L.PLACES.splitlines()}; print(got)
+    want = dict(beach=("Kota Beach", "Basdaku White Beach", "Outrigger boat off Malapascua Island", "Crimson Resort and Spa Mactan", "Dusit Thani Mactan Cebu Resort"), car=("Inside his parked car", "Jeepney"), booth=("Radio booth",),
+                inside=("Coffee shop", "Motorcycle repair shop", "Restaurant kitchen"), outside=("Hotel room balcony", "Tops Lookout", "Temple of Leah", "Outdoor barbecue eatery", "Rooftop in Cebu City at night", "Neighborhood sari-sari store", "Construction site", "Fish port", "Public market", "Rice field"))
+    for k, names in want.items():
+        for n in names: assert got[n] == k, (n, got[n])
+    assert sum(map(len, want.values())) == len(got) and L.scene("SM Seaside mall, Cebu City") == "inside" and L.scene("Colon Street | crowds") == "outside" and L.scene("X | y | z | | booth") == "booth"
+    beach, street = m.db.get("wear_beach").splitlines(), m.db.get("wear_out").splitlines()
+    for _ in range(150):
+        k = L.pick(); q = L.scene(k["place"]); s, v = L.still_prompt(k, 1), L.video_prompt("x", a, 10, "bisaya", "", k); own = len(k["place"].split("|")) > 3
+        if not own: assert (k["outfit"] in beach) == (q == "beach") and (k["outfit"] in street) == (q == "outside")
+        assert k["outfit"] in v and k["outfit"] in s and ("selfie video" in s and "films himself with his own phone" in v) == (q in ("beach", "outside")) and ("not holding a phone" in s) == (q not in ("beach", "outside"))
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as x: t = x["csrf"]
+    d = c.post("/flow", data=dict(csrf=t, script="729, 260")).get_json(); assert d["wear"] in d["video"] and d["film"] and b"Beach and pool clothes" in c.get("/videos").data

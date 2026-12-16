@@ -139,7 +139,7 @@ if (st) {
       const r = await fetch('/flow', {method: 'POST', body: form()}), d = await r.json();
       if (d.error) return alert(d.error);
       el('fratio').textContent = d.ratio; el('fpic').value = d.picture; el('fvid').value = d.video; el('fphoto').href = d.photo; el('fsay').textContent = d.says;
-      el('fnote').textContent = `Place: ${d.place}.` + (sc.value.trim() ? '' : ' This uses the sample script. Paste yours first.') + (d.long ? ' Your script is long for 10 seconds. Shorten it.' : '');
+      el('fnote').textContent = `Place: ${d.place}. Wearing: ${d.wear}. Filmed as: ${d.film}.` + (sc.value.trim() ? '' : ' This uses the sample script. Paste yours first.') + (d.long ? ' Your script is long for 10 seconds. Shorten it.' : '');
       if (!box.open) box.showModal();
     };
     el('prompts').onclick = ask; el('again').onclick = ask;
