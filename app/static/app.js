@@ -21,6 +21,26 @@ if (live) setInterval(async () => {
   try { const r = await fetch('/stamp', {redirect: 'error'}); if (r.ok && await r.text() !== live.dataset.stamp) location.reload(); } catch {}
 }, 6000);
 
+// Live progress bars
+function fill(m, pct) { m.querySelector('i').style.width = pct + '%'; m.querySelector('b').textContent = Math.round(pct) + '%'; m.setAttribute('aria-valuenow', Math.round(pct)); }
+const jobs = [...document.querySelectorAll('[data-job]')];
+if (jobs.length) {
+  const tick = async () => {
+    let d;
+    try { const r = await fetch('/progress', {redirect: 'error'}); if (!r.ok) throw 0; d = await r.json(); } catch { return setTimeout(tick, 4000); }
+    let done = false;
+    for (const c of jobs) {
+      const p = d[c.dataset.job], m = c.querySelector('.meter');
+      if (p) { m.top = Math.max(m.top ?? +m.getAttribute('aria-valuenow'), p.pct); fill(m, m.top); c.querySelector('.what').textContent = p.label; }
+      else if (!c.over) { c.over = done = true; fill(m, 100); c.querySelector('.what').innerHTML = 'Done. <a href="">Show the video</a>'; }
+    }
+    // Open the result by itself, unless he is typing or watching something.
+    if (done && !dirty && ![...document.querySelectorAll('video')].some(v => !v.paused)) return setTimeout(() => location.reload(), 700);
+    if (jobs.some(c => !c.over)) setTimeout(tick, 1000);
+  };
+  tick();
+}
+
 // Dialogs and photo previews
 document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => document.getElementById(b.dataset.open).showModal());
 document.querySelectorAll('dialog').forEach(d => {
@@ -138,12 +158,22 @@ if (st) {
     const ask = async () => {
       const r = await fetch('/flow', {method: 'POST', body: form()}), d = await r.json();
       if (d.error) return alert(d.error);
-      el('fratio').textContent = d.ratio; el('fpic').value = d.picture; el('fvid').value = d.video; el('fphoto').href = d.photo; el('fsay').textContent = d.says;
+      el('fratio').textContent = d.ratio; el('fpic').value = d.picture; el('fvid').value = d.video; el('fphoto').href = d.photo; el('fsay').textContent = d.says; el('fsec').textContent = d.seconds;
       el('fnote').textContent = `Place: ${d.place}. Wearing: ${d.wear}. Filmed as: ${d.film}.` + (sc.value.trim() ? '' : ' This uses the sample script. Paste yours first.') + (d.long ? ' Your script is long for 10 seconds. Shorten it.' : '');
       if (!box.open) box.showModal();
     };
     el('prompts').onclick = ask; el('again').onclick = ask;
-    st.addEventListener('submit', () => { if (modes.find(x => x.checked).value === 'flow') setTimeout(() => { st.querySelector('.goo').textContent = 'Uploading…'; }); });
+st.addEventListener('submit', e => {
+      if (modes.find(x => x.checked).value !== 'flow' || !clip.files[0]) return;
+      e.preventDefault();
+      const x = new XMLHttpRequest(), b = st.querySelector('.goo'), up = document.getElementById('up');
+      const body = new FormData(st); b.textContent = 'Uploading…'; up.hidden = false; fill(up, 0);
+      const bad = m => { up.hidden = true; b.textContent = 'Go'; b.disabled = false; fit.textContent = m; };
+      x.upload.onprogress = v => { if (v.lengthComputable) fill(up, v.loaded / v.total * 100); };
+      x.onload = () => { let to; try { to = JSON.parse(x.responseText).to; } catch {} to ? location.assign(to) : bad(x.status === 413 ? 'That video is too big. Use one under 250 MB.' : 'The upload did not work. Try again.'); };
+      x.onerror = () => bad('The connection dropped. Try again.');
+      x.open('POST', st.action); x.setRequestHeader('X-Up', '1'); x.send(body);
+    });
   }
   line(); name(); mark(); draw();
 }

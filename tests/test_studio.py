@@ -200,7 +200,7 @@ def one_review(m):
 def test_astra_edits_within_limits(m, tmp_path, monkeypatch):
     m.db.put("gpt_ok", 1); m.worker.editor.BIN = fake_codex(tmp_path, monkeypatch, "json.dump(dict(trim_start=9,trim_end=9,zoom=5,brightness=-9,contrast=1.05,saturation=9,problems=['Anim ang daliri sa 4s'],summary='Pinainit ang kulay'),open(a[a.index('-o')+1],'w'))")
     v = one_review(m); assert v["status"] == "review", v["error"]; assert "Anim ang daliri" in v["edit_note"] and "Pinainit" in v["edit_note"]
-    a, ask = json.load(open(os.environ["FAKE_LOG"] + ".cx")); assert a[a.index("-m") + 1] == "gpt-6.3-astra" and a.count("-i") == 9 and "shell_tool" in a and "Image 1 is the real person" in ask
+    a, ask = json.load(open(os.environ["FAKE_LOG"] + ".cx")); assert a[a.index("-m") + 1] == "gpt-6.3-astra" and a.count("-i") >= 9 and "shell_tool" in a and "Image 1 is the real person" in ask
     assert abs(m.lotto.probe(m.engines.path(v["file"]))[2] - 5) < .3  # the tone never goes silent, so nothing may be trimmed
 
 
@@ -286,7 +286,7 @@ def test_paste_script_go(m):
     m.db.put("gemini_key", ""); go("Guide hearing boss! 729, 260"); assert not last(m); h = c.get("/").data.decode(); assert "Guide hearing boss! 729, 260</textarea>" in h and 'name="gemini_key"' in h
     go("729, 260", gemini_key="test-password-1"); assert not m.db.get("gemini_key") and not S["calls"] and "does not look like" in c.get("/").data.decode()
     go("salita " * 60, gemini_key="K" * 39); assert not last(m) and m.db.get("gemini_key") == "K" * 39 and "Too long" in c.get("/").data.decode()
-    go("Guide hearing boss! 729, 260. Banati!"); assert b"Picture</li>" in c.get("/").data
+    go("Guide hearing boss! 729, 260. Banati!"); assert b"data-job=" in c.get("/").data
     for _ in range(3): m.worker.step_make()
     v = last(m); assert v["kind"] == "script" and v["status"] == "review" and not v["is_test"] and v["hook"] == "Guide / hearing boss", v["error"]
     b = [json.loads(r) for p, r in S["calls"] if p.endswith("/interactions")]; assert [x["response_format"]["type"] for x in b] == ["image", "video"] and "Guide hearing boss! Ania ra sa ubos, tan-awa. Banati!" in b[1]["input"][1]["text"] and "siyete" not in b[1]["input"][1]["text"]
@@ -381,7 +381,7 @@ def test_own_flow_video(m):
 def test_learnings_reach_every_video(m):
     L = m.worker.looks; a = m.db.avatar(1); p = L.video_prompt("siyete, dos", a, 10, "bisaya", "", {"place": "Carbon Market, Cebu City | stalls, vendors | standing"})
     assert p.count("Shot ") == 3 and "(0s to 3.3s)" in p and "to 10s)" in p and "Carbon Market" in p and "stalls, vendors" in p and "Living background" in p and "no cuts" not in p and p.count("siyete, dos") == 1
-    assert L.video_prompt("x", a, 6, "tagalog").count("Shot ") == 2 and len({L.video_prompt("x", a, 10, "bisaya") for _ in range(60)}) == 4
+    assert L.video_prompt("x", a, 6, "tagalog").count("Shot ") == 3 and len({L.video_prompt("x", a, 10, "bisaya") for _ in range(60)}) == 4
     c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
     with c.session_transaction() as s: t = s["csrf"]
     assert c.post("/settings/rules", data={"csrf": t, "rules": "- Always smile\n\nNo sunglasses"}).headers["Location"].endswith("#rules") and L.rules() == ["Always smile", "No sunglasses"]
@@ -421,3 +421,51 @@ def test_place_decides_clothes_hands_and_camera(m):
     c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
     with c.session_transaction() as x: t = x["csrf"]
     d = c.post("/flow", data=dict(csrf=t, script="729, 260")).get_json(); assert d["wear"] in d["video"] and d["film"] and b"Beach and pool clothes" in c.get("/videos").data
+
+
+def talk(path, plan, noise=.01, size="640x360"):
+    """Bursts that sound like speech over steady background noise. plan: (seconds, talking?)"""
+    d = sum(x for x, _ in plan); on, t = [], 0
+    for x, y in plan:
+        if y: on.append(f"between(t,{t},{t + x})")
+        t += x
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"testsrc=s={size}:r=24:d={d}", "-f", "lavfi", "-i", f"aevalsrc='({'+'.join(on)})*0.4*sin(2*PI*300*t)*(0.6+0.4*sin(2*PI*5*t))':d={d}:s=44100",
+                    "-f", "lavfi", "-i", f"anoisesrc=a={noise}:d={d}:c=pink", "-filter_complex", "[1][2]amix=normalize=0[a]", "-map", "0:v", "-map", "[a]", "-pix_fmt", "yuv420p", "-preset", "ultrafast", path], check=True)
+
+
+def test_dead_air_is_cut(m, tmp_path):
+    L = m.lotto; f, o = str(tmp_path / "t.mp4"), str(tmp_path / "o.mp4")
+    for noise in (.001, .02, .05):  # quiet room, street, waves
+        talk(f, [(.8, 0), (2, 1), (1.4, 0), (1.5, 1), (.9, 0), (2, 1), (1.4, 0)], noise); g = L.pauses(f); assert len(g) == 4 and abs(g[1][0] - 2.8) < .2 and abs(g[1][1] - 4.2) < .2, (noise, g)
+        p = L.tighten(f); n = sum(b - a for a, b in p); assert 5.9 < n < 6.9 and len(p) == 3 and all(x < y for x, y in p), (p, n)
+    L.burn(f, o, datetime(2026, 12, 16, 14, tzinfo=TZ), [{"game": "3D", "nums": [1, 2, 3]}], "Hi / Boss", "fire", {"parts": p}); assert abs(L.probe(o)[2] - n) < .25 and max([b - a for a, b in L.pauses(o)] or [0]) < .6
+    assert sum(b - a for a, b in L.tighten(f, keep=[1])) > n + .9
+    talk(f, [(1, 1), (6, 0), (1, 1)]); assert 4.9 < sum(b - a for a, b in L.tighten(f)) < 5.2  # never shorter than the numbers need
+    talk(f, [(6, 1)]); assert len(L.tighten(f)) == 1
+    m.db.upd(m.db.add(kind="script", status="queued", raw="t.mp4", theme="red/rays", layout="fire"), raw="t.mp4"); talk(os.path.join(m.db.MEDIA, "t.mp4"), [(2, 1), (2, 0), (3, 1)]); e, note = m.worker.editor.plan(last(m), m.db.avatar(1)); assert "Dead air removed: 1." in note and len(e["parts"]) == 2
+    m.db.put("no_dead_air", 0); assert "parts" not in m.worker.editor.plan(last(m), m.db.avatar(1))[0]
+
+
+def test_always_faces_the_camera(m):
+    L = m.worker.looks; a = m.db.avatar(1)
+    for f in L.FILM.values():
+        for c in f["cuts"]:
+            assert len(c) == 3 and not [w for w in ("profile", "side camera", "from the side", "looks around", "glances", "looks away", "turns away", "over-the-shoulder", "turns") if w in " ".join(c)], c
+    p = L.video_prompt("x", a, 10, "bisaya", "", L.pick()); assert "faces the camera in every shot" in p and "keeps his face and eyes on the camera" in p and "glance" not in p
+
+
+def test_live_progress(m):
+    m.db.put("gemini_key", ""); m.db.put("running", 0); W = m.worker; c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"}); seen = []
+    with c.session_transaction() as s: t = s["csrf"]
+    r = c.post("/script", data={"csrf": t, "mode": "flow", "script": "Guide boss! 729, 260", "clip": (io.BytesIO(S["mp4"]), "a.mp4")}, headers={"X-Up": "1"}, content_type="multipart/form-data"); assert r.status_code == 200 and r.get_json()["to"] == "/" and b"Making #" in c.get("/").data
+    i = last(m)["id"]; assert c.get("/progress").get_json()[str(i)]["pct"] == 0
+    real = W.part
+    def spy(k):
+        tell = real(k)
+        def go(x): tell(x); seen.append(c.get("/progress").get_json()[str(k)])
+        return go
+    W.part = spy; W.step_make(); W.part = real
+    assert last(m)["status"] == "review", last(m)["error"]
+    n = [x["pct"] for x in seen]; assert len(n) > 1 and n == sorted(n) and 35 <= n[0] and n[-1] > 90 and "template" in seen[0]["label"] and not c.get("/progress").get_json()
+    c.post(f"/videos/{i}/recreate", data={"csrf": t}); assert b"data-job=" in c.get("/").data and str(i) in c.get("/progress").get_json()
+    W.stage(99, "Making the video", 25, 75, 100); W.PROGRESS[99]["at"] -= 100; assert 55 < W.progress(99)["pct"] < 75

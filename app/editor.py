@@ -9,8 +9,8 @@ from .common import EngineError
 log = logging.getLogger("editor")
 BIN = os.environ.get("CODEX_BIN", "codex")
 LIMITS = {"trim_start": (0, 2), "trim_end": (0, 2), "zoom": (0, .12), "brightness": (-.06, .06), "contrast": (.92, 1.12), "saturation": (.88, 1.18)}
-SCHEMA = {"type": "object", "additionalProperties": False, "required": [*LIMITS, "problems", "summary"],
-          "properties": {**{k: {"type": "number"} for k in LIMITS}, "problems": {"type": "array", "items": {"type": "string"}}, "summary": {"type": "string"}}}
+SCHEMA = {"type": "object", "additionalProperties": False, "required": [*LIMITS, "keep_pauses", "problems", "summary"],
+          "properties": {**{k: {"type": "number"} for k in LIMITS}, "keep_pauses": {"type": "array", "items": {"type": "integer"}}, "problems": {"type": "array", "items": {"type": "string"}}, "summary": {"type": "string"}}}
 _login = {}
 
 
@@ -64,14 +64,18 @@ def plan(v, avatar):
     """Returns (edit, note). Never raises: a missing editor must not cost a finished clip."""
     src = os.path.join(db.MEDIA, v["raw"])
     head, tail, dur = lotto.quiet_edges(src)
+    gaps = lotto.pauses(src) if db.flag("no_dead_air") else []
     base = {"trim_start": min(head, 2), "trim_end": min(tail, 2), "zoom": .04}
+    if gaps:
+        base["parts"] = lotto.tighten(src)
+    cut = lambda e: f"Dead air removed: {max(0, dur - sum(b - a for a, b in e['parts'])):.1f}s." if e.get("parts") else ""
     if v["is_test"] or not db.flag("gpt_on") or not db.get("gpt_ok"):
-        return base, ""
+        return base, cut(base)
     d = tempfile.mkdtemp(prefix="edit-", dir=db.DATA)
     try:
         shots = []
-        for k in range(8):
-            t = min(dur - .1, .1 + k * (dur - .2) / 7)
+        mids = [(a + b) / 2 for a, b in gaps][:6]
+        for k, t in enumerate(sorted([min(dur - .1, .1 + k * (dur - .2) / 7) for k in range(8)] + mids)):
             f = os.path.join(d, f"frame{k + 1}.jpg")
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t:.2f}", "-i", src, "-frames:v", "1", "-vf", "scale=640:-2", f], check=True, timeout=60)
             shots.append((f, t))
@@ -80,9 +84,11 @@ def plan(v, avatar):
             json.dump(SCHEMA, f)
         look = f"a wide clip in the middle of a bright {v['theme'].partition('/')[0]} lotto-color page" if designs.wide(v["layout"]) else "a full-screen vertical clip with the numbers over the bottom third"
         ask = f"""You are the video editor for a short social clip. Final look: {look}. Style: elegant, warm, expensive, never cheap or oversaturated.
-Image 1 is the real person. Images 2 to 9 are stills from the clip at {", ".join(f"{t:.1f}s" for _, t in shots)}. Clip length {dur:.2f}s.
+Image 1 is the real person. Images 2 to {len(shots) + 1} are stills from the clip at {", ".join(f"{t:.1f}s" for _, t in shots)}. Clip length {dur:.2f}s.
 Measured silence that is safe to cut: {head:.2f}s at the start, {tail:.2f}s at the end. Never trim more than that.
+Pauses with no talking, numbered: {"; ".join(f"{k}: {a:.1f}s to {b:.1f}s" for k, (a, b) in enumerate(gaps)) or "none"}. The viewer must never wait, so all of them are cut out unless you keep one.
 Return the edit:
+keep_pauses: numbers of pauses to leave in, only where the stills show him doing something worth watching, such as pointing down. Usually an empty list, at most one.
 trim_start, trim_end: seconds to cut.
 zoom: extra slow push-in over the clip, 0 to 0.12. Use little or none if the camera already moves in.
 brightness -0.06 to 0.06, contrast 0.92 to 1.12, saturation 0.88 to 1.18: correct only what the stills need.
@@ -95,16 +101,18 @@ summary: one short plain English sentence on what you changed. You cannot hear t
         if r.returncode:
             if re.search(r"not logged in|log ?in again|401|unauthorized", r.stderr, re.I):
                 db.put("gpt_ok", "")
-                return base, "Astra was signed out. Press Reconnect in Setup. The standard edit was used."
+                return base, ("Astra was signed out. Press Reconnect in Setup. The standard edit was used. " + cut(base)).strip()
             log.warning("astra: %s", r.stderr[-400:])
-            return base, "Astra did not answer. The standard edit was used."
+            return base, ("Astra did not answer. The standard edit was used. " + cut(base)).strip()
         j = json.load(open(out))
         e = {k: max(lo, min(hi, float(j[k]))) for k, (lo, hi) in LIMITS.items()}
         e["trim_start"], e["trim_end"] = min(e["trim_start"], head), min(e["trim_end"], tail)
+        if gaps:
+            e["parts"] = lotto.tighten(src, [k for k in j.get("keep_pauses", []) if isinstance(k, int)][:1])
         bad = [str(x)[:140] for x in j["problems"]][:4]
-        return e, "Astra: " + str(j["summary"])[:200] + ("\n⚠️ " + "; ".join(bad) if bad else "")
+        return e, (cut(e) + " Astra: ").lstrip() + str(j["summary"])[:200] + ("\n⚠️ " + "; ".join(bad) if bad else "")
     except (subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError) as x:
         log.warning("astra: %s", type(x).__name__)
-        return base, "Astra did not answer. The standard edit was used."
+        return base, ("Astra did not answer. The standard edit was used. " + cut(base)).strip()
     finally:
         shutil.rmtree(d, ignore_errors=True)

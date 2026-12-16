@@ -50,6 +50,8 @@ def guard():
 
 @app.after_request
 def headers(r):
+    if request.headers.get("X-Up") and r.status_code == 302:  # an upload sent by script: it opens the page itself, message included
+        r = app.response_class(json.dumps({"to": r.headers["Location"]}), mimetype="application/json")
     r.headers.update({"X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin"})
     return r
 
@@ -127,7 +129,9 @@ def avatars():
 
 def lists(where):
     q = lambda s, o="id", n=40: db.rows(f"SELECT * FROM videos WHERE {where} AND status IN ({s}) ORDER BY {o} LIMIT {n}")
-    return dict(review=q("'still_review','waiting_flow','review','choosing'", "id DESC"), trouble=q("'failed','post_failed'", "id DESC"), queue=q("'queued','making_still','generating','approved'"),
+    waiting = q("'queued','making_still','generating','approved'")
+    busy = lambda v: v["status"] in ("making_still", "generating") or v["status"] == "queued" and (v["kind"] != "lotto" or v["still_ok"])
+    return dict(progress=worker.progress, active=[v for v in waiting if busy(v)], review=q("'still_review','waiting_flow','review','choosing'", "id DESC"), trouble=q("'failed','post_failed'", "id DESC"), queue=[v for v in waiting if not busy(v)],
                 later=[v for v in q("'scheduled'", "slot_at DESC") if v["slot_at"] > time.time()], rejected=q("'rejected'", "updated DESC", 5),
                 avatars=[a for a in avatars() if a["images"]], names={a["id"]: a["name"] for a in avatars()})
 
@@ -135,12 +139,10 @@ def lists(where):
 @app.get("/")
 def home():
     d = lists("kind!='swap'")
-    busy = lambda v: v["kind"] == "script" and v["status"] != "approved"
-    active, d["queue"] = [v for v in d["queue"] if busy(v)], [v for v in d["queue"] if not busy(v)]
     engine, sec = worker.script_engine(), int(db.get("duration"))
     cost = "Uses your Higgsfield credits" if engine == "hf" else f"About ${engines.USD_STILL + engines.USD_SECOND * sec:.2f} per video, charged by Google"
     mode = session.pop("mode", "") or ("flow" if engine == "" else "auto")
-    return render_template("home.html", page="home", mode=mode, active=active, cost=cost, draft=session.pop("draft", ""), point=db.flag("point"), max_words=script.words_limit(sec),
+    return render_template("home.html", page="home", mode=mode, cost=cost, draft=session.pop("draft", ""), point=db.flag("point"), max_words=script.words_limit(sec),
                            layout=worker.style(), designs=designs.ALL, theme=worker.theme(), hooks=worker.looks.lines("hooks"), tags=worker.looks.lines("tags"), patterns=lotto.PATTERNS,
                            swatches=[(k, l, *("#%02x%02x%02x" % lotto.THEMES[k][x] for x in ("top", "low", "line"))) for k, l in COLORS if k in lotto.THEMES],
                            need="me" if not worker.lotto_avatar() else "" if engine else "key", **d)
@@ -218,9 +220,10 @@ def flow_prompts():
     cap = min(10, int(db.get("duration")))
     tongue = script.lang(text, db.get("lang"))
     spoken = script.spoken(text, tongue, db.get("num_style"), db.flag("point"))
-    return dict(ratio="16:9 landscape" if boxed else "9:16 portrait", place=look["place"].split("|")[0].strip(), wear=look["outfit"], film=worker.looks.film(look)["name"], long=not script.seconds(spoken, cap), photo=f"/media/{a['images'][0]}",
+    sec = script.seconds(spoken, cap) or cap
+    return dict(seconds=sec, ratio="16:9 landscape" if boxed else "9:16 portrait", place=look["place"].split("|")[0].strip(), wear=look["outfit"], film=worker.looks.film(look)["name"], long=not script.seconds(spoken, cap), photo=f"/media/{a['images'][0]}",
                 picture=worker.looks.still_prompt(look, min(5, len(a["images"])), "", boxed),
-                video=worker.looks.video_prompt(spoken, a, cap, tongue, "", look, db.flag("point")), says=spoken)
+                video=worker.looks.video_prompt(spoken, a, sec, tongue, "", look, db.flag("point")), says=spoken)
 
 
 @app.post("/preview")
@@ -265,6 +268,17 @@ def moving():
         for e in (".jpg", ".mp4", "o.mp4"):
             if os.path.exists(n + e):
                 os.remove(n + e)
+
+
+@app.get("/progress")
+def live_progress():
+    out = {}
+    for v in db.rows("SELECT id,status,still_ok,raw FROM videos WHERE status IN ('queued','making_still','generating') AND retry_at<=?", time.time()):
+        p = worker.progress(v["id"])
+        if v["status"] == "queued":
+            p = dict(pct=25, label="Starting the video") if v["still_ok"] and not v["raw"] and p else dict(pct=0, label="In line. It starts by itself.")
+        out[v["id"]] = p or dict(pct=1, label="Starting")
+    return out
 
 
 @app.get("/swap")
@@ -494,7 +508,7 @@ def save_settings(part):
         if f.get("engine") not in engines.ENGINES:
             abort(400)
         db.put("engine", f["engine"])
-        for k in ("still_gate", "gpt_on"):
+        for k in ("still_gate", "gpt_on", "no_dead_air"):
             db.put(k, int(k in f))
         db.put("max_credits", min(1000, max(1, f.get("max_credits", 80, int))))
         db.put("daily_cap", min(50, max(1, f.get("daily_cap", 8, int))))
@@ -581,7 +595,7 @@ def start():
     if needs_setup():
         logging.info("SETUP CODE: %s", db.get("setup_code"))
     worker.recover()
-    for t in (lambda: worker.loop(worker.step_make, 5), lambda: worker.loop(worker.step_publish, 5), telegram.loop):
+    for t in (lambda: worker.loop(worker.step_make, 2), lambda: worker.loop(worker.step_publish, 5), telegram.loop):
         threading.Thread(target=t, daemon=True).start()
     from waitress import serve
     serve(app, host="0.0.0.0", port=int(os.environ.get("PORT", "8091")), threads=8)

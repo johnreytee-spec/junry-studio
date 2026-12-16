@@ -86,26 +86,26 @@ FILM = {
     "selfie": dict(
         name="self-held phone, vlog style", how="He films himself with his own phone held naturally in one hand at arm's length, like a casual video call or vlog. The view is that phone's front camera, so part of his forearm or shoulder is at the edge of the frame. His other hand is free and empty. Small natural hand shake, the horizon tilts slightly now and then.",
         still="It is a frame from his own selfie video: he holds the phone at arm's length in one hand, so his forearm and shoulder reach toward a lower corner of the frame and the view is a slightly wide front camera. The phone itself is not visible. His other hand is free and empty",
-        cuts=[("self-held at arm's length, he is already mid-movement as it starts and the place shifts behind him", "still self-held, he turns so more of the place shows behind him, {act}", "he brings the phone closer to his face, leans in and grins"),
-              ("self-held at arm's length, wind and real hand shake, he settles the frame as he starts", "a friend's view from the side: he is seen holding his phone up in one hand while filming himself, and using only his free hand, {act}", "back to his own phone, chest up, he relaxes and laughs"),
-              ("self-held from slightly above, he looks around at the place then into the lens", "self-held at chest height, closer, {act}", "self-held, he swings the phone a little to share the view, then comes back to his face smiling"),
-              ("he lifts the phone into position and starts talking right away, self-held", "self-held, he steadies the phone, {act}", "self-held close-up, he lowers his voice for a second like sharing a secret, then smiles")]),
+        cuts=[("self-held at arm's length, he is already mid-movement as it starts and the place shifts behind him", "still self-held, held a little lower and closer, {act}", "he brings the phone close to his face, leans in and grins"),
+              ("self-held at arm's length, wind and real hand shake, he settles the frame as he starts", "a friend stands right in front of him and films from chest height, he faces that camera, {act}", "back to his own phone, chest up, he relaxes and laughs"),
+              ("self-held from slightly above, chin up, eyes to the lens", "self-held at chest height, closer, {act}", "self-held, stepped back so more of the place shows around him, smiling"),
+              ("he lifts the phone into position and starts talking right away, self-held", "self-held, he steadies the phone, {act}", "self-held close-up, he leans in like sharing a secret, then smiles")]),
     "inside": dict(
         name="indoor, steady camera with changing angles", how="Filmed indoors like a small real production: the phone stands on a table or a friend holds it steady. He never holds a phone. Calm framing, warm indoor light, a foreground object slightly out of focus at the edge of some shots.",
         still="Filmed by someone else from across the table or counter, steady and level, warm indoor light. He is not holding a phone",
-        cuts=[("steady medium shot from across the table or counter", "side profile three-quarter angle past a blurred foreground object, {act}", "tight close-up, shallow depth of field, he leans in on his elbows"),
-              ("wide establishing shot of the room with him settled in it, he looks up at the camera as he starts", "medium shot from slightly above, {act}", "steady close-up from his left, quiet smile, the room busy behind him"),
-              ("slow short slide past a foreground object that reveals him", "straight-on medium shot, {act}", "three-quarter close-up from the other side, he nods and laughs softly")]),
+        cuts=[("steady medium shot from across the table or counter", "closer medium shot from a slightly different height with a blurred foreground object at the edge, {act}", "tight close-up, shallow depth of field, he leans in on his elbows"),
+              ("wide establishing shot of the room with him settled in it, already facing the camera", "medium shot from slightly above, {act}", "steady close-up, warm smile, the room busy behind him"),
+              ("slow short slide past a foreground object that reveals him", "straight-on medium shot, {act}", "close-up, he nods and laughs softly")]),
     "car": dict(
-        name="inside the vehicle, phone on the dashboard", how="Filmed inside the parked vehicle with the phone fixed on the dashboard, plus one angle from the passenger seat. The vehicle is parked and he never drives. He is not holding a phone.",
+        name="inside the vehicle, phone on the dashboard", how="Filmed inside the parked vehicle with the phone fixed on the dashboard, plus one closer view. In every view he is turned to face the camera. The vehicle is parked and he never drives. He is not holding a phone.",
         still="Seen from a phone fixed on the dashboard, slightly wide, chest up, seat and side window visible. The vehicle is parked and he is not holding a phone",
-        cuts=[("dashboard phone view, chest up, he settles in his seat as he starts", "view from the passenger seat, he turns toward it, {act}", "dashboard view closer, he leans toward the lens and lowers his voice"),
-              ("view from the passenger seat, he turns to the camera", "dashboard phone view, {act}", "tight close-up from the passenger side, he laughs and leans back")]),
+        cuts=[("dashboard phone view, chest up, he settles in his seat as he starts", "camera on the passenger seat, his head and shoulders turned fully to face it, {act}", "dashboard view closer, he leans toward the lens"),
+              ("dashboard phone view, slightly low, he starts talking right away", "dashboard phone view, closer, {act}", "tight close-up, he laughs and leans back, eyes still on the lens")]),
     "booth": dict(
         name="studio, several fixed cameras", how="Filmed like a real podcast: several fixed cameras on stands, no hand shake, clean cuts between them. He is not holding a phone.",
         still="Seen from a fixed podcast camera, steady and level, microphone in frame but never covering his mouth. He is not holding a phone",
-        cuts=[("front camera, medium shot, microphone at the side", "side camera in profile past the microphone, {act}", "tight front close-up, he leans in to the microphone"),
-              ("side camera, three-quarter view with the gear behind him", "front camera, medium shot, {act}", "opposite side camera, close, he laughs away from the microphone")]),
+        cuts=[("front camera, medium shot, microphone at the side", "second front camera a little higher and closer, {act}", "tight front close-up, he leans in to the microphone"),
+              ("wide front camera with the gear behind him", "front camera, medium shot, {act}", "close front camera, he laughs toward the lens")]),
 }
 
 
@@ -166,7 +166,9 @@ def still_prompt(look, n_photos, notes="", wide=True):
 
 RULES = """Multi-shot: cut between different camera angles in every video, never one static shot.
 Realistic movement: natural weight shifts, breathing, blinking, small head moves and unplanned hand gestures. Nothing stiff, looping, floating or robotic.
-Realistic voice: an ordinary Filipino man talking to a friend, with breaths, short natural pauses and changing tone. Never an announcer, a narrator or an AI voice.
+Realistic voice: an ordinary Filipino man talking to a friend, with quick breaths and changing tone, talking at a lively everyday pace. Never an announcer, a narrator or an AI voice.
+Facing the camera: in every shot his face and eyes stay on the lens. New shots change distance, height and framing, never turn him to the side.
+No dead air: he talks from the first moment to the last, with no silent gaps between sentences.
 Living background: the place keeps moving the whole time, with real depth, real light and real sound. Never a frozen photo behind him.
 Looks like a real phone video: real skin texture and natural light. No plastic skin, no over-smooth camera glide.
 Clothes, hands and camera fit the place: beachwear at the beach, his own phone in his hand outdoors, steady changing angles indoors."""
@@ -176,12 +178,10 @@ def rules():
 
 
 def shots(seconds, point=True, look=None):
-    """Time-coded shot list: three shots in ten seconds, two in a very short clip."""
-    act = ("he glances down and points straight down with his index finger, toward something just below the frame, taps the air twice, then looks back up at the camera" if point
+    """Time-coded shot list: always three shots, quicker ones in a shorter clip."""
+    act = ("he keeps his face and eyes on the camera while his free hand points straight down with the index finger, toward something just below the frame, and taps the air twice" if point
            else "he counts the numbers off on his fingers")
     cut = tuple(c.replace("{act}", act) for c in random.choice(film(look)["cuts"]))
-    if seconds < 8:
-        cut = cut[:2]
     n = len(cut)
     marks = [0, *[round(seconds * (k + 1) / n, 1) for k in range(n - 1)], seconds]
     return [f"Shot {k + 1} ({marks[k]:g}s to {marks[k + 1]:g}s): {c}." for k, c in enumerate(cut)]
@@ -196,12 +196,12 @@ def video_prompt(script, avatar, seconds, lang, notes="", look=None, point=True)
         f"How it is filmed: {film(look)['how']}",
         *cut,
         f"He wears {look['outfit']} in every shot." if (look or {}).get("outfit") else "",
-        "Keep his face inside the upper half of the frame, unobstructed and looking at the camera when he speaks, apart from the quick glance down as he points.",
+        "He faces the camera in every shot, from the first frame to the last: face, chest and eyes toward the lens, even while he points. Only the distance, height and framing change between shots. Never a side profile, never the back of his head, never looking away, down or at a phone. Keep his face inside the upper half of the frame and unobstructed.",
         f"Background: {name + ', ' if name else ''}{see or 'the same real place as in the image'}. It is alive in every shot: {SCENES[kind]['alive']}. Real depth, nothing frozen.",
         f"He speaks natural native {tongue}, relaxed and friendly like a real conversation, with accurate lip sync" + (f". Voice: {avatar['voice']}" if avatar["voice"] else "") + ". It is one unbroken recording: his voice continues smoothly across the cuts, same tone and same room.",
         f'He says exactly this and nothing else: "{script}"' if point else f'He says exactly this, every number clearly and in this order, and nothing else: "{script}"',
         "He never says any lotto number. He only points down, because the numbers are added below him later. Do not draw the numbers, balls, cards or a screen." if point else "",
-        "He takes his time, pauses naturally, and ends with a short genuine laugh or smile.",
+        "No dead air: he is already talking in the first half second and keeps going, each sentence runs straight into the next with only a quick breath. He points while he is talking, never in silence, and is still smiling or laughing when the clip ends.",
         "Sound: his voice up front as a phone would record it in that place, with the real ambience of the place under it. No music.",
         "Always follow:\n" + "\n".join("- " + r for r in rules()) if rules() else "",
         f"Correction from the owner: {notes}" if notes else "",

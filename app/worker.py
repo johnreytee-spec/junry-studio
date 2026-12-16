@@ -7,6 +7,29 @@ from .common import EngineError
 
 log = logging.getLogger("worker")
 _lock = threading.Lock()
+PROGRESS = {}  # video id -> what is happening right now, for the live bar
+
+
+def stage(i, label, lo, hi, eta=0):
+    """From lo to hi percent. eta: usual seconds, for work that reports nothing while it runs."""
+    PROGRESS[i] = dict(label=label, lo=lo, hi=hi, eta=eta, at=time.time(), part=0.0)
+
+
+def part(i):
+    def tell(x):
+        if i in PROGRESS:
+            PROGRESS[i]["part"] = max(PROGRESS[i]["part"], min(1, x))
+    return tell
+
+
+def progress(i):
+    p = PROGRESS.get(i)
+    if not p:
+        return None
+    x = p["part"] or (1 - 2.2 ** (-(time.time() - p["at"]) / p["eta"] * 2) if p["eta"] else 0)
+    return dict(pct=round(p["lo"] + (p["hi"] - p["lo"]) * min(x, .98 if not p["part"] else 1), 1), label=p["label"])
+
+
 OPEN = ("queued", "making_still", "still_review", "generating", "waiting_flow", "review", "failed")
 CUTOFF = 600  # a hint is useless this close to its draw
 
@@ -293,9 +316,12 @@ def payer(v, what, test):
 
 
 def finish_lotto(v):
+    i, lo = v["id"], 0 if v["src"] else 75
+    stage(i, "Finding dead air" + (" and planning the edit with GPT Astra" if db.flag("gpt_on") and db.get("gpt_ok") else ""), lo + 2, lo + (100 - lo) * .35, 45 if db.get("gpt_ok") else 4)
     edit, note = editor.plan(v, db.avatar(json.loads(v["avatars"])[0]))
     name, out = engines.new(v["id"], "mp4")
-    lotto.burn(engines.path(v["raw"]), out, v["bar"] if v["kind"] == "script" else local(v["draw_at"]), json.loads(v["picks"]), v["hook"], v["layout"], edit, v["theme"], v["say"])
+    stage(i, "Adding the template, numbers and motion", lo + (100 - lo) * .35, 99)
+    lotto.burn(engines.path(v["raw"]), out, v["bar"] if v["kind"] == "script" else local(v["draw_at"]), json.loads(v["picks"]), v["hook"], v["layout"], edit, v["theme"], v["say"], on=part(i))
     db.upd(v["id"], file=name, edit_note=note)
 
 
@@ -303,6 +329,8 @@ def make(v):
     i, test, seconds = v["id"], db.flag("test_mode"), int(db.get("duration"))
     if v["kind"] == "script":
         test = False  # Go makes the real thing; test mode only keeps it from being posted
+    if v["kind"] != "swap":  # a clip no longer than the words need, so there is nothing to wait through
+        seconds = script.seconds(script.spoken(v["script"], v["lang"], db.get("num_style"), db.flag("point")), seconds) or seconds
     need_still = v["kind"] != "swap" and not v["still_ok"]
     if not db.move(i, "queued", "making_still" if need_still else "generating"):
         return
@@ -316,6 +344,7 @@ def make(v):
         if not av:
             raise EngineError("The character for this video has no photo.")
         if need_still:
+            stage(i, "Making your picture", 2, 25 if v["kind"] == "script" else 99, 45)
             look = json.loads(v["look"]) if v["look"] else looks.pick()
             db.upd(i, look=json.dumps(look), still_tries=v["still_tries"] + (0 if v["tries"] else 1))
             name = engines.still(v, av[0], looks.still_prompt(look, min(5, len(av[0]["images"])), v["notes"], engines.wide(v)), "demo" if test else ("hf" if engine == "hf" else "omni"), payer(v, "still", test))
@@ -335,9 +364,11 @@ def make(v):
                     db.move(i, "generating", "waiting_flow")
                     telegram.send_flow(i)
                     return
+                stage(i, "Making the video", 25, 75, 110)
                 db.upd(i, raw=engines.talk(db.video(i), engine, seconds, payer(v, "video", test)))
             finish_lotto(db.video(i))
         else:
+            stage(i, "Getting the Reel", 2, 10, 15)
             if not v["src"]:
                 db.upd(i, src=engines.fetch_reel(v))
             src = db.video(i)["src"]
@@ -345,11 +376,14 @@ def make(v):
             if bad:
                 raise EngineError(bad)
             db.upd(i, prompt=looks.swap_prompt(av, v["notes"]))
+            stage(i, "Swapping the character", 10, 98, 180)
             db.upd(i, file=engines.swap(db.video(i), [a["images"][0] for a in av], engine, payer(v, "video", test)))
+        PROGRESS.pop(i, None)
         db.move(i, "generating", "review", tries=0)
         db.put("fail_streak", 0)
         telegram.send_review(i)
     except Exception as e:
+        PROGRESS.pop(i, None)
         if not isinstance(e, EngineError):
             log.exception("video %s", i)
         msg = str(e) if isinstance(e, EngineError) else f"Unexpected error ({type(e).__name__}). Details are in the server log."

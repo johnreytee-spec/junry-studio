@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% from "base.html" import tok, btn, ic with context %}{% block body %}<div id="live" data-stamp="{{stamp}}"></div>
+{% extends "base.html" %}{% from "base.html" import tok, btn, ic with context %}{% block body %}<div id="live" data-stamp="{{stamp}}"></div>{% include "_jobs.html" %}
 <div class="hd">{{ ic('swap') }}<div><h1>Reel swap</h1><p class="lead">Paste a Reel, choose a character, then press Swap.</p></div></div>
 <form method="post" action="/swap" enctype="multipart/form-data" class="card swapform">{{ tok() }}
 <label>1. Paste the Facebook Reel link<input type="url" name="url" placeholder="https://www.facebook.com/reel/..."></label>

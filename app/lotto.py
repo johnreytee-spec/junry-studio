@@ -411,15 +411,87 @@ def quiet_edges(src):
     return max(0, head - .15), max(0, tail - .3), dur
 
 
+def pauses(src, shortest=.3):
+    """[(start, end)] where nobody is talking, even with waves or traffic underneath. Measured against this clip's own background level."""
+    import array, math
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-vn", "-af", "highpass=f=180,lowpass=f=3600", "-ac", "1", "-ar", "8000", "-f", "s16le", "-"], capture_output=True, timeout=120).stdout
+    pcm = array.array("h", raw[:len(raw) // 2 * 2])
+    step = 160  # 20 ms
+    lv = [10 * math.log10(sum(x * x for x in pcm[k:k + step]) / step + 1) for k in range(0, len(pcm) - step, step)]
+    if len(lv) < 50:
+        return []
+    lv = [sum(lv[max(0, k - 2):k + 3]) / len(lv[max(0, k - 2):k + 3]) for k in range(len(lv))]
+    rank = sorted(lv)
+    floor, top = rank[len(rank) // 12], rank[int(len(rank) * .92)]
+    if top - floor < 9:  # an even level: music, or someone talking without a break
+        return []
+    line = floor + (top - floor) * .42
+    out, start = [], None
+    for k, v in enumerate([*lv, 1e9]):
+        if v < line and start is None:
+            start = k
+        elif v >= line and start is not None:
+            if (k - start) * .02 >= shortest:
+                out.append((start * .02, min(k, len(lv)) * .02))
+            start = None
+    return out
+
+
+def tighten(src, keep=(), least=5.0):
+    """Parts of the clip to play, with the dead air taken out. A little breath stays around every word.
+    keep: numbers of the pauses the editor wants to leave alone."""
+    dur = probe(src)[2]
+    cut = []
+    for k, (a, b) in enumerate(pauses(src)):
+        first, last = a < .06, b > dur - .12
+        a2, b2 = (0 if first else a + .1), (dur if last else b - .09)
+        if last:
+            a2 = a + .35  # let the last word and the smile land
+        if k not in keep and b2 - a2 > .12:
+            cut.append([a2, b2])
+    gone = sum(b - a for a, b in cut)
+    if cut and dur - gone < least:  # too short to read the numbers: give some of it back, evenly
+        f = max(0, dur - least) / gone
+        cut = [[a, a + (b - a) * f] if a > 0 else [a, b * f] for a, b in cut]
+    parts, t = [], 0
+    for a, b in cut:
+        if a - t > .05:
+            parts.append((t, a))
+        t = b
+    if dur - t > .05:
+        parts.append((t, dur))
+    return parts or [(0, dur)]
+
+
+def run(cmd, total, on=None):
+    """ffmpeg, reporting how much of the video is written."""
+    import tempfile, threading
+    with tempfile.TemporaryFile() as err:
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err, text=True)
+        guard = threading.Timer(900, p.kill)
+        guard.start()
+        try:
+            for x in p.stdout:
+                if on and x.startswith("out_time_us=") and x[12:].strip().isdigit():
+                    on(int(x[12:]) / 1e6 / max(total, .1))
+        finally:
+            guard.cancel()
+        if p.wait():
+            err.seek(0)
+            raise subprocess.CalledProcessError(p.returncode, "ffmpeg", stderr=err.read()[-2000:])
+
+
 def has_audio(src):
     return bool(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", src], capture_output=True, text=True).stdout.strip())
 
 
-def burn(src, out, draw, picks, hook="", layout="sample", edit=None, theme="red", say="", small=False):
+def burn(src, out, draw, picks, hook="", layout="sample", edit=None, theme="red", say="", small=False, on=None):
     """Final edit. `edit` comes from the AI editor and only touches trim, zoom and color; numbers are always drawn here."""
     e = {"trim_start": 0, "trim_end": 0, "zoom": 0, "brightness": 0, "contrast": 1, "saturation": 1, **(edit or {})}
     w, h, dur = probe(src)
-    t0, t1 = e["trim_start"], dur - e["trim_end"]
+    parts_in = e.get("parts") or [(e["trim_start"], dur - e["trim_end"])]
+    total = sum(b - a for a, b in parts_in)
+    sound = has_audio(src)
     png = out + ".png"
     boxed, y0 = designs.wide(layout), designs.clip_top(layout)
     W, H = (1080, 608) if boxed else (1080, 1920)
@@ -429,25 +501,34 @@ def burn(src, out, draw, picks, hook="", layout="sample", edit=None, theme="red"
     for k, it in enumerate(parts):
         files.append(f"{png}{k}.png")
         it["im"].save(files[-1], compress_level=1)
-    fc = (f"[0:v]trim={t0:.3f}:{t1:.3f},setpts=PTS-STARTPTS,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}:(iw-ow)/2:(ih-oh)*0.25,"
+    fc, n = "", len(parts_in)
+    for k, (a, b) in enumerate(parts_in):
+        fc += f"[0:v]trim={a:.3f}:{b:.3f},setpts=PTS-STARTPTS"
+        if k % 2:  # every other piece sits a touch closer, so a cut reads as a new angle and not as a jump
+            fc += ",crop=trunc(iw/1.09/2)*2:trunc(ih/1.09/2)*2:(iw-ow)/2:(ih-oh)*0.3,scale=%d:%d" % (w, h)
+        fc += f",setsar=1[v{k}];"
+        if sound:
+            fc += f"[0:a]atrim={a:.3f}:{b:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.015,afade=t=out:st={max(0, b - a - .015):.3f}:d=0.015[a{k}];"
+    fc += "".join(f"[v{k}]" + (f"[a{k}]" if sound else "") for k in range(n)) + f"concat=n={n}:v=1:a={int(sound)}[cut]" + ("[snd];" if sound else ";")
+    fc += (f"[cut]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}:(iw-ow)/2:(ih-oh)*0.25,"
           f"eq=brightness={e['brightness']:.3f}:contrast={e['contrast']:.3f}:saturation={e['saturation']:.3f}")
     # a quick punch-in on the first frames, then the editor's slow push
-    fc += f",scale=w='2*trunc({W}*(1+0.14*exp(-7*t)+{e['zoom']:.3f}*t/{t1 - t0:.3f})/2)':h=-2:eval=frame,crop={W}:{H}"
+    fc += f",scale=w='2*trunc({W}*(1+0.14*exp(-7*t)+{e['zoom']:.3f}*t/{total:.3f})/2)':h=-2:eval=frame,crop={W}:{H}"
     if boxed:
         fc += ",pad=1080:1920:0:%d:0x%02x%02x%02x" % (y0, *designs.edge(layout, theme))
     fc += "[b];[b][1:v]overlay=0:0[o0]"
     for k, it in enumerate(parts):
         n = seen[it["kind"]] = seen.get(it["kind"], -1) + 1
-        x, y, on = designs.motion(it, n)
-        fc += f";[o{k}][{k + 2}:v]overlay=x='{x}':y='{y}'" + (f":enable='{on}'" if on else "") + f"[o{k + 1}]"
+        x, y, when = designs.motion(it, n)
+        fc += f";[o{k}][{k + 2}:v]overlay=x='{x}':y='{y}'" + (f":enable='{when}'" if when else "") + f"[o{k + 1}]"
     fc += f";[o{len(parts)}]" + ("scale=432:768," if small else "") + "format=yuv420p[v]"
     maps = ["-map", "[v]"]
-    if has_audio(src):
-        fc += f";[0:a]atrim={t0:.3f}:{t1:.3f},asetpts=PTS-STARTPTS,loudnorm=I=-14:TP=-1.5:LRA=11,afade=t=out:st={max(0, t1 - t0 - .2):.3f}:d=0.2,aresample=48000[a]"
+    if sound:
+        fc += f";[snd]loudnorm=I=-14:TP=-1.5:LRA=11,afade=t=out:st={max(0, total - .2):.3f}:d=0.2,aresample=48000[a]"
         maps += ["-map", "[a]", "-c:a", "aac", "-b:a", "160k"]
     try:
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, *[x for f in files for x in ("-i", f)], "-filter_complex", fc, *maps, "-c:v", "libx264", "-preset", "ultrafast" if small else "veryfast", "-crf", "24" if small else "18",
-                        "-movflags", "+faststart", out], check=True, timeout=900, capture_output=True)
+        run(["ffmpeg", "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats", "-i", src, *[x for f in files for x in ("-i", f)], "-filter_complex", fc, *maps, "-c:v", "libx264", "-preset", "ultrafast" if small else "veryfast", "-crf", "24" if small else "18",
+                        "-movflags", "+faststart", out], total, on)
     finally:
         for f in files:
             os.remove(f)
