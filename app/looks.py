@@ -68,8 +68,13 @@ Regalo sa Pasko
 Andam na, Boss?"""
 
 
+def key(k):
+    """Speech samples are kept apart for Tagalog and Bisaya. The text on the video is always Bisaya."""
+    return k + "_tl" if k in ("talk", "lines_new") and db.get("lang") == "tagalog" else k
+
+
 def lines(k):
-    return [x.strip() for x in db.get(k).splitlines() if x.strip()]
+    return [x.strip() for x in db.get(key(k)).splitlines() if x.strip()]
 
 
 # ---------- the place decides the clothes, what his hands do and how it is filmed ----------
@@ -195,7 +200,7 @@ def shots(seconds, point=True, look=None):
 
 
 def video_prompt(script, avatar, seconds, lang, notes="", look=None, point=True):
-    tongue = "Cebuano (Bisaya), Cebu City accent" if lang == "bisaya" else "Tagalog, everyday conversational"
+    tongue = "Cebuano (Bisaya) exactly as a man born in Cebu City speaks it: fast street rhythm, short clean vowels, crisp consonants, the small throat stop in words like naa and tan-awa, rising energy at the end of each shout. Never Tagalog intonation, never a foreign or English accent" if lang == "bisaya" else "Tagalog, everyday conversational"
     name, see = ([x.strip() for x in (look or {}).get("place", "").split("|")] + ["", ""])[:2]
     cut, kind = shots(seconds, point, look), scene((look or {}).get("place", ""))
     return "\n".join(x for x in [
@@ -206,7 +211,7 @@ def video_prompt(script, avatar, seconds, lang, notes="", look=None, point=True)
         "He faces the camera in every shot, from the first frame to the last: face, chest and eyes toward the lens, even while he points. Only the distance, height and framing change between shots. Never a side profile, never the back of his head, never looking away, down or at a phone. Keep his face inside the upper half of the frame and unobstructed.",
         LIFE,
         f"Background: {name + ', ' if name else ''}{see or 'the same real place as in the image'}. It is alive in every shot: {SCENES[kind]['alive']}. Real depth, nothing frozen.",
-        f"He speaks natural native {tongue}, relaxed and friendly like a real conversation, with accurate lip sync" + (f". Voice: {avatar['voice']}" if avatar["voice"] else "") + ". It is one unbroken recording: his voice continues smoothly across the cuts, same tone and same room.",
+        f"He speaks native {tongue}. Relaxed and friendly like a real conversation, with accurate lip sync" + (f". Voice: {avatar['voice']}" if avatar["voice"] else "") + ". It is one unbroken recording: his voice continues smoothly across the cuts, same tone and same room.",
         f'He says exactly this and nothing else: "{script}"' if point else f'He says exactly this, every number clearly and in this order, and nothing else: "{script}"',
         "He never says any lotto number. He only points down, because the numbers are added below him later. Do not draw the numbers, balls, cards or a screen." if point else "",
         "No dead air: he is already talking in the first half second and keeps going, each sentence runs straight into the next with only a quick breath. He points while he is talking, never in silence, and is still smiling or laughing when the clip ends.",

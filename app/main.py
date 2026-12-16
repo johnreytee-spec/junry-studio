@@ -143,7 +143,7 @@ def home():
     cost = "Uses your Higgsfield credits" if engine == "hf" else f"About ${engines.USD_STILL + engines.USD_SECOND * sec:.2f} per video, charged by Google"
     mode = session.pop("mode", "") or ("flow" if engine == "" else "auto")
     return render_template("home.html", page="home", mode=mode, cost=cost, draft=session.pop("draft", ""), point=db.flag("point"), max_words=script.words_limit(sec),
-                           layout=worker.style(), designs=designs.ALL, theme=worker.theme(), hooks=worker.looks.lines("hooks"), tags=worker.looks.lines("tags"), patterns=lotto.PATTERNS,
+                           layout=worker.style(), designs=designs.ALL, theme=worker.theme(), hooks=worker.looks.lines("hooks"), tags=worker.looks.lines("tags"), lang=db.get("lang"), patterns=lotto.PATTERNS,
                            swatches=[(k, l, *("#%02x%02x%02x" % lotto.THEMES[k][x] for x in ("top", "low", "line"))) for k, l in COLORS if k in lotto.THEMES],
                            need="me" if not worker.lotto_avatar() else "" if engine else "key", **d)
 
@@ -191,7 +191,7 @@ def choice():
     boxed, y = designs.wide(lay), designs.clip_top(lay)
     text, theme = f.get("script", "").strip()[:1500], f.get("theme", "")
     picks, now, pick = script.read(text)[0], datetime.now(worker.tz()), f.get("draw", 0, int)
-    hook = script.headline(text) or f.get("hook", "")[:60] or "Guide / Hearing"
+    hook = script.rows(f.get("hook", "")) or script.headline(text) or "Guide / Hearing"
     return lay, boxed, y, text, theme, picks, now, pick, hook
 
 
@@ -228,6 +228,8 @@ def flow_prompts():
 
 @app.post("/write")
 def write_line():
+    if request.form.get("lang") in ("tagalog", "bisaya"):
+        db.put("lang", request.form["lang"])
     return {"line": writer.line()}
 
 
@@ -455,7 +457,7 @@ COLORS = (("mix", "Random"), ("blue", "Blue and red"), ("red", "Red and blue"), 
 
 
 def setting_values():
-    s = {k: db.get(k) for k in db.defaults()}
+    s = {k: db.get(worker.looks.key(k)) for k in db.defaults()}
     return s, {k: bool(s.pop(k)) for k in ("gemini_key", "tg_token", "buffer_key", "el_key")}
 
 
@@ -569,6 +571,28 @@ def save_settings(part):
             return ok("Higgsfield is connected." + (f" Balance: {b:g} credits." if b is not None else ""))
         except EngineError as e:
             return ok(str(e), "bad")
+    elif part == "talk":
+        talk = worker.looks.key("talk")
+        ups, said = [x for x in request.files.getlist("reels") if x.filename][:10], []
+        if not ups:
+            db.put(talk, "\n".join(x.strip() for x in f.get("talk", "")[:6000].splitlines() if x.strip()))
+            db.put(worker.looks.key("lines_new"), "[]")
+            return back("Saved. New scripts will follow this.", to="/videos#talk")
+        if not db.get("el_key"):
+            return back("Connect ElevenLabs in Setup first. It listens to the Reels.", "bad", to="/videos#talk")
+        for x in ups:
+            p = os.path.join(db.MEDIA, f"hear-{uuid.uuid4().hex}")
+            x.save(p)
+            try:
+                said.append(voice.hear(p))
+            except (EngineError, ValueError) as e:
+                return back(f"Could not listen to {x.filename[:40]}: {e}.", "bad", to="/videos#talk")
+            finally:
+                os.remove(p)
+            if said[-1]:
+                db.put(talk, (db.get(talk).rstrip() + "\n" + said[-1]).strip())
+        db.put(worker.looks.key("lines_new"), "[]")
+        return back("Added what was said. Read it below and fix any wrong words, then press Save." if any(said) else "No talking was heard in that video.", "ok" if any(said) else "bad", to="/videos#talk")
     elif part == "music":
         if f.get("delete"):
             music.remove(f["delete"])

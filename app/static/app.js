@@ -112,8 +112,11 @@ if (st) {
     gal.querySelectorAll('.th').forEach(t => t.hidden = b.dataset.filter !== 'all' && t.dataset.kind !== b.dataset.filter);
   });
   gal.querySelector('.thumbs').addEventListener('click', e => { if (e.target.closest('.th') && scrollY > 200) scrollTo({top: 0, behavior: 'smooth'}); });
-  const line = () => { $('hook').value = any(data(lays[at()].closest('.th').dataset.kind === 'full' ? 'tags' : 'hooks').filter(x => new Date().getMonth() === 11 || !/pasko|pasku/i.test(x))) || ''; };
-  st.addEventListener('input', e => { if (e.target.id === 'script') soon(350); });
+  const line = () => { if (st.own) return; $('hook').value = any(data(lays[at()].closest('.th').dataset.kind === 'full' ? 'tags' : 'hooks').filter(x => new Date().getMonth() === 11 || !/pasko|pasku/i.test(x))) || ''; };
+  st.addEventListener('input', e => { if (e.target.id === 'script') soon(350); if (e.target.id === 'hook') { st.own = !!e.target.value.trim(); soon(350); } });
+  // Enter in this box must not start a video
+  $('hook').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+  document.getElementById('newtext').onclick = () => { const was = $('hook').value; st.own = false; for (let k = 0; k < 9; k++) { line(); if ($('hook').value !== was) break; } st.own = true; soon(0); };
   st.querySelectorAll('[data-color]').forEach(b => b.onclick = () => { $('theme').value = b.dataset.color + '/' + $('theme').value.split('/')[1]; mark(); soon(0); });
   st.querySelectorAll('[data-draw]').forEach(b => b.onclick = () => { $('draw').value = b.dataset.draw; soon(0); });
   document.getElementById('shuffle').onclick = () => { $('theme').value = any([...st.querySelectorAll('[data-color]')]).dataset.color + '/' + any(data('patterns')); mark(); pick(Math.floor(Math.random() * lays.length)); };
@@ -124,18 +127,20 @@ if (st) {
     else if (g === '2D') t = `2D: ${1 + rnd(31)}, ${1 + rnd(31)}`;
     else { const s = new Set(); while (s.size < 6) s.add(1 + rnd(top)); t = `${g}: ` + [...s].sort((x, y) => x - y).map(x => String(x).padStart(2, '0')).join(', '); }
     const old = sc.value.trim();
-    sc.value = old ? old + (/[.!?]$/.test(old) ? ' ' : '. ') + t + '.' : `Guide hearing karon boss! ${t}.`;
+    sc.value = old ? old + (/[.!?]$/.test(old) ? ' ' : '. ') + t + '.' : `${(st.querySelector('[name=wlang]:checked') || {}).value === 'bisaya' ? 'Guide hearing karon boss!' : 'Hearing ngayon boss!'} ${t}.`;
     sc.dispatchEvent(new Event('input', {bubbles: true})); soon(0);
   });
   // A new Bisaya script in one press. Numbers already in the box stay; an empty box gets a 3D and a 2D.
   const wr = document.getElementById('write');
+  st.querySelectorAll('[name=wlang]').forEach(x => x.addEventListener('change', () => wr.click()));
   wr.onclick = async () => {
     const t = wr.querySelector('span'), nums = (sc.value.match(/(?:3D|2D|6\/\d\d)\s*:\s*\d[\d, ]*\d/gi) || []).map(x => x.trim()), d = new FormData();
     if (st.wrote !== sc.value && sc.value.trim() && !confirm('Replace the words in the box? Your numbers stay.')) return;
-    d.set('csrf', st.querySelector('[name=csrf]').value); wr.disabled = true;
+    d.set('csrf', st.querySelector('[name=csrf]').value); d.set('lang', st.querySelector('[name=wlang]:checked').value); wr.disabled = true;
     try {
       const r = await fetch('/write', {method: 'POST', body: d}); if (!r.ok) throw 0;
-      sc.value = (await r.json()).line + (nums.length ? ' ' + nums.join('. ') + '.' : '');
+      const got = await r.json();
+      sc.value = got.line + (nums.length ? ' ' + nums.join('. ') + '.' : '');
       if (!nums.length) ['3D', '2D'].forEach(g => st.querySelector(`[data-game="${g}"]`).click());
       st.wrote = sc.value; st.filled = false; t.textContent = 'Write another one';
       sc.dispatchEvent(new Event('input', {bubbles: true})); soon(0);
@@ -220,4 +225,4 @@ const hit = location.hash.length > 1 && document.getElementById(location.hash.sl
 if (hit) { for (let d = hit.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; hit.scrollIntoView(); }
 
 // Show how many songs were chosen
-document.querySelectorAll('input[type=file][name=songs]').forEach(i => i.onchange = () => { i.closest('label').querySelector('span').textContent = i.files.length === 1 ? i.files[0].name : `${i.files.length} songs chosen`; });
+document.querySelectorAll('input[type=file][name=songs],input[type=file][name=reels]').forEach(i => i.onchange = () => { i.closest('label').querySelector('span').textContent = i.files.length === 1 ? i.files[0].name : `${i.files.length} files chosen`; });

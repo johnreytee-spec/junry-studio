@@ -96,6 +96,9 @@ body:has(.rail){padding-left:132px}main{max-width:1640px;padding:20px 24px 40px}
 .job[data-job]{margin:0 0 20px}@media(max-width:560px){.job[data-job]{grid-template-columns:76px 1fr;gap:14px}.job[data-job] h2{font-size:1.15rem}}
 .meter.up{margin:14px 0 0;height:34px;border-radius:17px}.meter.up i{border-radius:17px}.job[data-job]{position:sticky;top:12px;z-index:20;box-shadow:0 18px 40px #2a0a9040}.make textarea.miss{outline:5px solid #ffc21a;outline-offset:2px}.make textarea.miss::placeholder{color:#b3123c;font-weight:800;opacity:1}
 .tunes{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px;margin:6px 0 18px}.tune{display:grid;gap:8px;padding:14px;border-radius:20px;background:#f6f3ff;box-shadow:var(--in)}.tune .opt{margin:0}.tune audio{width:100%;height:38px}.make p.tunenote{margin:12px 0 0;max-width:none;display:block;font-size:.95rem}.tunenote a{color:#fff;text-decoration:underline}
-#tunes .seg{display:grid;grid-template-columns:repeat(3,1fr);max-width:420px}#music h3{margin:34px 0 10px}#tunes>.opt{margin:14px 0}
+#tunes .seg{display:grid;grid-template-columns:repeat(3,1fr);max-width:420px}#music h3,#talk h3{margin:34px 0 10px}#tunes>.opt{margin:14px 0}
 .hd .right{margin-left:auto}
-#write{display:inline-flex;align-items:center;gap:8px;margin-top:12px;min-height:46px;padding:6px 18px 6px 12px;border-radius:18px}#write img{width:30px;height:30px}
+#write{display:flex;width:100%;justify-content:center;align-items:center;gap:8px;margin-top:12px;min-height:46px;padding:6px 18px 6px 12px;border-radius:18px}#write img{width:30px;height:30px}
+.make .wlang{margin-top:10px;max-width:260px;color:var(--ink)}
+.ontext{width:100%;text-align:left}.ontext label{margin:0 0 6px;font-weight:800}.ontext>div{display:grid;grid-template-columns:1fr 46px;gap:8px}.ontext input{margin:0;min-height:46px;padding:8px 12px;font-weight:700;font-size:.95rem;min-width:0}.ontext button{padding:0;min-height:46px;border-radius:14px}.ontext button img{width:26px;height:26px}.ontext small{display:block;margin-top:6px;line-height:1.35}
+@media(max-width:560px){.ontext>div{grid-template-columns:1fr}.ontext button{min-height:40px}.make .wlang{max-width:none}}

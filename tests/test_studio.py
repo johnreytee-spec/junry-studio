@@ -34,6 +34,7 @@ class H(BaseHTTPRequestHandler):
             if json.loads(raw)["response_format"]["type"] == "image": return self.out({"output_image": {"type": "image", "data": base64.b64encode(PNG).decode()}})
             return self.out({"id": "int1", "steps": [{"content": [{"type": "video", "uri": "https://x/v1beta/files/abc:download?alt=media"}]}]})
         if "/voice-changer/" in p: return self.out({"detail": {"status": "quota_exceeded", "message": "no"}}, 401) if S.get("eleven") else self.out(S["mp4"])
+        if p == "/v1/speech-to-text": return self.out({"text": "Banati  boss, birada na!"}) if not S.get("eleven") else self.out({"detail": {"status": "missing_permissions", "message": "no permission speech_to_text"}}, 401)
         if p.startswith("/bot"): return self.out({"ok": True, "result": {"message_id": 500 + len(S["calls"]), "username": "b"}})
         if p == "/uploads": return self.out({"id": "as1", "status": "ready"}, 201)
         if b"createPost" in raw: return self.out({"data": {"createPost": {"post": {"id": "p1"}}}})
@@ -51,7 +52,7 @@ def m(tmp_path, monkeypatch, mp4):
     open(os.path.join(db.MEDIA, "a.jpg"), "wb").write(PNG)
     db.run("INSERT INTO avatars(name,images) VALUES('Junry','[\"a.jpg\"]')"); db.run("INSERT INTO avatars(name,images) VALUES('Mami','[\"a.jpg\"]')")
     slots = ",".join(sorted(datetime.fromtimestamp(time.time() + h * 3600, TZ).strftime("%H:%M") for h in (2, 9, 16)))  # never within minutes of now
-    for k, v in dict(lotto_slots=slots, layout="sample", test_mode=0, running=1, lotto_avatar=1, gemini_key="G", hf_ok=1, tg_token="T", tg_chat="77", buffer_key="B", buffer_all=json.dumps([dict(id="c1", org="o", service="facebook", name="FB")]), buffer_channels='["c1"]').items(): db.put(k, v)
+    for k, v in dict(lang="bisaya", lotto_slots=slots, layout="sample", test_mode=0, running=1, lotto_avatar=1, gemini_key="G", hf_ok=1, tg_token="T", tg_chat="77", buffer_key="B", buffer_all=json.dumps([dict(id="c1", org="o", service="facebook", name="FB")]), buffer_channels='["c1"]').items(): db.put(k, v)
     yield main
     srv.shutdown()
 
@@ -543,5 +544,33 @@ def test_bisaya_writer(m, tmp_path, monkeypatch):
     ask = lambda: c.post("/write", data={"csrf": t}).get_json()["line"]
     got = [ask() for _ in range(10)]; assert len(set(got)) >= 9 and not set(got) - set(X.LINES + X.PASKO)
     for x in X.LINES + X.PASKO: full = x + " 3D: 670. 2D: 21, 23."; assert m.worker.script.seconds(m.worker.script.spoken(full, "bisaya", "spanish", True), 10), x
-    D.put("gpt_ok", 1); X.editor.BIN = fake_codex(tmp_path, monkeypatch, "json.dump(dict(lines=['Boss ayaw sa pagdali kay naa koy ichika nimo','Sigurado gyud ang daog nato karon mga boss ko','Boss 670 ang numero nato karong adlawa ha','Mubo ra','Mga suki ayaw sa pagdali kay naa koy ichika']),open(a[a.index('-o')+1],'w'))")
+    D.put("gpt_ok", 1); X.editor.BIN = fake_codex(tmp_path, monkeypatch, "json.dump(dict(lines=['Boss ayaw sa pagdali kay naa koy ichika nimo','Sigurado gyud ang daog nato karon boss','Boss 670 ang numero nato karong adlawa ha','Mubo ra kaayo','Mga suki ayaw sa pagdali kay naa koy ichika']),open(a[a.index('-o')+1],'w'))")
     X.refill(); assert D.jget("lines_new") == ["Boss ayaw sa pagdali kay naa koy ichika nimo"]; monkeypatch.setattr(X, "refill", lambda: None); assert ask() == "Boss ayaw sa pagdali kay naa koy ichika nimo" and ask() in X.LINES + X.PASKO
+
+
+def test_learns_how_he_talks(m):
+    D = m.db; c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    up = lambda: (c.post("/settings/talk", data={"csrf": t, "reels": (io.BytesIO(S["mp4"]), "r.mp4")}, content_type="multipart/form-data"), c.get("/videos").data.decode())[1]
+    assert "Connect ElevenLabs" in up(); D.put("el_key", "k" * 40); D.put("lines_new", '["luma"]')
+    h = up(); assert "fix any wrong words" in h and D.get("talk").endswith("\nBanati boss, birada na!") and D.get("talk").startswith("Guide hearing") and D.jget("lines_new") == [] and not [x for x in os.listdir(D.MEDIA) if x.startswith("hear-")]
+    S["eleven"] = 1; assert "Speech to Text" in up()
+    c.post("/settings/talk", data={"csrf": t, "talk": " Birada boss! \n\n Hala na "}); assert D.get("talk") == "Birada boss!\nHala na"
+
+
+def test_tagalog_is_the_default(m):
+    D, X, L = m.db, m.writer, m.worker.looks; D.run("DELETE FROM settings WHERE k='lang'"); c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    ls = X.LINES_TL + X.PASKO_TL; assert D.get("lang") == "tagalog" and all(X.good(x) for x in ls), [x for x in ls if not X.good(x)]
+    wrong = [x for x in ls if m.worker.script.lang(x, "bisaya") != "tagalog"]; assert not wrong, wrong
+    r = c.post("/write", data={"csrf": t, "lang": "tagalog"}).get_json(); assert r["line"] in ls and "andito sa baba, tingnan" in m.worker.script.spoken(r["line"] + " 3D: 123.", "tagalog", "english", True)
+    assert "Hearing Karon" in c.get("/videos").data.decode() and 'value="tagalog" checked' in c.get("/").data.decode()
+    r = c.post("/write", data={"csrf": t, "lang": "bisaya"}).get_json(); assert r["line"] in X.LINES + X.PASKO and D.get("lang") == "bisaya"
+
+
+def test_text_on_video_is_separate(m):
+    R = m.worker.script.rows; assert R("Guide / Hearing Karon") == "Guide / Hearing Karon" and R("Ayaw pa awahi boss birada dayon") == "Ayaw pa awahi / boss birada dayon" and R("Banati boss") == "Banati boss" and R(" ") == ""
+    m.db.put("gemini_key", ""); m.db.put("running", 0); c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    c.post("/script", data={"csrf": t, "mode": "flow", "script": "Hearing ngayon boss! 729, 260. Good luck sa atin!", "hook": "Banati na boss, bagdokan ta", "clip": (io.BytesIO(S["mp4"]), "a.mp4")}, content_type="multipart/form-data"); v = last(m)
+    assert v["hook"] == "Banati na boss, / bagdokan ta" and v["lang"] == "tagalog"; m.worker.step_make(); c.post(f"/videos/{v['id']}/recreate", data={"csrf": t}); assert last(m)["hook"] == v["hook"]

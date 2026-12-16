@@ -1,5 +1,5 @@
 """Plans the day, makes videos, hands approved ones to Buffer."""
-import json, logging, os, sqlite3, threading, time
+import json, logging, os, re, sqlite3, threading, time
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from . import buffer, db, designs, editor, engines, hf, looks, lotto, script, telegram, voice
@@ -158,7 +158,7 @@ def recreate(i, notes=""):
         f.update(raw=v["src"], layout=lotto.R.choice(same), theme=theme())
         return "Making it again with a different template." if db.move(i, v["status"], "queued", **f) else "This can no longer be recreated."
     elif v["kind"] == "script" and v["status"] != "failed" and not notes:
-        f.update(raw="", interaction_id="", still="", still_ok=0, look="", hook=script.headline(v["script"]) and v["hook"] or hook(v["layout"]), theme=theme())
+        f.update(raw="", interaction_id="", still="", still_ok=0, look="", hook=v["hook"] or hook(v["layout"]), theme=theme())
     elif v["status"] != "failed" or v["file"]:
         f["raw"] = ""
         if not notes:
@@ -237,7 +237,7 @@ def hook(layout="sample"):
     """Never the same text twice in a row when there is a choice."""
     h = looks.lines("hooks" if designs.wide(layout) else "tags")
     if datetime.now(tz()).month != 12:
-        h = [x for x in h if "pasku" not in x.lower()] or h
+        h = [x for x in h if not re.search("pasko|pasku", x, re.I)] or h
     last = [r["hook"] for r in db.rows("SELECT hook FROM videos WHERE kind!='swap' AND layout=? ORDER BY id DESC LIMIT ?", layout, max(1, len(h) // 2))]
     return lotto.R.choice([x for x in h if x not in last] or h or [""])
 
@@ -290,7 +290,7 @@ def add_script(text, layout="", colors="", line="", draw=0, clip=""):
     mine = {}
     if clip:  # his own video, for example from Google Flow: nothing to generate, only the overlay
         mine = dict(src=clip, raw=clip, still_ok=1, still=engines.first_look(clip))
-    return db.add(**mine, kind="script", status="queued", picks=json.dumps(picks), avatars=json.dumps([int(db.get("lotto_avatar"))]), title=title, hook=head or line.strip()[:60] or hook(look), layout=look, theme=colors,
+    return db.add(**mine, kind="script", status="queued", picks=json.dumps(picks), avatars=json.dumps([int(db.get("lotto_avatar"))]), title=title, hook=script.rows(line) or head or hook(look), layout=look, theme=colors,
                   lang=tongue, script=text, bar=script.strip(text, picks, now, draw), say="" if picks else script.closing(text), caption=cap_text), ""
 
 

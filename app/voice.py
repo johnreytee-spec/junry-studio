@@ -28,7 +28,7 @@ def call(method, path, key="", **k):
     if "quota" in low or "credit" in low or r.status_code == 402:
         raise EngineError("your ElevenLabs plan or credits do not cover this" + (f" ({msg[:160].rstrip('.')})" if msg else ""))
     if "permission" in low:
-        raise EngineError("the ElevenLabs key is missing a permission. Turn on Voices (read) and Voice Changer for it")
+        raise EngineError("the ElevenLabs key is missing a permission. Edit the key in ElevenLabs and turn on Voices (read), Voice Changer and Speech to Text")
     if r.status_code == 401:
         raise EngineError("ElevenLabs did not accept the key")
     raise EngineError(f"ElevenLabs said: {msg[:140] or r.status_code}")
@@ -42,6 +42,19 @@ def voices(key=""):
 
 def ready():
     return bool(db.get("el_key") and db.get("el_voice")) and db.flag("el_on")
+
+
+def hear(path):
+    """The words spoken in a Reel, as text."""
+    with tempfile.TemporaryDirectory(dir=db.DATA) as d:
+        a = os.path.join(d, "a.mp3")
+        try:
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-vn", "-t", "90", "-ac", "1", "-b:a", "128k", a], check=True, timeout=120, capture_output=True)
+        except subprocess.SubprocessError:
+            raise EngineError("that video has no sound, or it could not be read")
+        with open(a, "rb") as f:
+            t = call("POST", "/v1/speech-to-text", files={"file": ("a.mp3", f, "audio/mpeg")}, data={"model_id": "scribe_v2", "language_code": "fil" if db.get("lang") == "tagalog" else "ceb", "tag_audio_events": "false"}).json()
+    return " ".join(str(t.get("text", "")).split())
 
 
 def copies(raw):
