@@ -1,0 +1,237 @@
+"""Full flow against local stand-ins for Google, Higgsfield CLI, Telegram and Buffer."""
+import base64, importlib, io, json, os, subprocess, sys, threading, time
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from zoneinfo import ZoneInfo
+import pytest
+from PIL import Image
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
+TZ = ZoneInfo("Asia/Manila"); S = {}
+b = io.BytesIO(); Image.new("RGB", (720, 1280), (90, 120, 160)).save(b, "PNG"); PNG = b.getvalue()
+
+
+@pytest.fixture(scope="session")
+def mp4(tmp_path_factory):
+    p = str(tmp_path_factory.mktemp("c") / "a.mp4")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=gray:s=360x640:r=12:d=5", "-f", "lavfi", "-i", "sine=d=5", "-pix_fmt", "yuv420p", "-preset", "ultrafast", p], check=True)
+    return open(p, "rb").read()
+
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def out(self, o, code=200):
+        x = o if isinstance(o, bytes) else json.dumps(o).encode()
+        self.send_response(code); self.send_header("Content-Length", str(len(x))); self.end_headers(); self.wfile.write(x)
+    def do_GET(self):
+        if "/files/" in self.path and ":download" not in self.path: return self.out({"state": "ACTIVE"})
+        self.out(S["mp4"])
+    def do_POST(self):
+        raw, p = self.rfile.read(int(self.headers.get("Content-Length", 0))), self.path
+        S["calls"].append((p, raw))
+        if p.endswith("/interactions"):
+            if S.get("google"): return self.out({"error": {"message": "no"}}, S["google"])
+            if json.loads(raw)["response_format"]["type"] == "image": return self.out({"output_image": {"type": "image", "data": base64.b64encode(PNG).decode()}})
+            return self.out({"id": "int1", "steps": [{"content": [{"type": "video", "uri": "https://x/v1beta/files/abc:download?alt=media"}]}]})
+        if p.startswith("/bot"): return self.out({"ok": True, "result": {"message_id": 500 + len(S["calls"]), "username": "b"}})
+        if p == "/uploads": return self.out({"id": "as1", "status": "ready"}, 201)
+        if b"createPost" in raw: return self.out({"data": {"createPost": {"post": {"id": "p1"}}}})
+        self.out({}, 404)
+
+
+@pytest.fixture
+def m(tmp_path, monkeypatch, mp4):
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start(); u = f"http://127.0.0.1:{srv.server_port}"
+    S.clear(); S.update(calls=[], mp4=mp4)
+    for k in ("GEMINI_BASE", "TG_BASE", "BUFFER_BASE", "BUFFER_UPLOAD"): monkeypatch.setenv(k, u)
+    for k, v in dict(DATA_DIR=str(tmp_path), ADMIN_PASSWORD="test-password-1", POLL_SECONDS="0.01", HF_BIN=HERE + "/fake_hf.py", FAKE_LOG=str(tmp_path / "hf.log"), FAKE_URL=u + "/r.mp4").items(): monkeypatch.setenv(k, v)
+    for n in [x for x in sys.modules if x == "app" or x.startswith("app.")]: del sys.modules[n]
+    main = importlib.import_module("app.main"); db = main.db
+    open(os.path.join(db.MEDIA, "a.jpg"), "wb").write(PNG)
+    db.run("INSERT INTO avatars(name,images) VALUES('Junry','[\"a.jpg\"]')"); db.run("INSERT INTO avatars(name,images) VALUES('Mami','[\"a.jpg\"]')")
+    for k, v in dict(layout="sample", test_mode=0, running=1, lotto_avatar=1, gemini_key="G", hf_ok=1, tg_token="T", tg_chat="77", buffer_key="B", buffer_all=json.dumps([dict(id="c1", org="o", service="facebook", name="FB")]), buffer_channels='["c1"]').items(): db.put(k, v)
+    yield main
+    srv.shutdown()
+
+
+def posts(): return [json.loads(r)["variables"]["i"] for p, r in S["calls"] if b"createPost" in r]
+def hfc(): return [json.loads(x) for x in open(os.environ["FAKE_LOG"])] if os.path.exists(os.environ["FAKE_LOG"]) else []
+def press(m, d): m.telegram.handle({"callback_query": {"id": "1", "data": d, "message": {"message_id": 9, "chat": {"id": 77}}}})
+def text(m, t, chat=77, **k): m.telegram.handle({"message": {"chat": {"id": chat}, "text": t, **k}})
+def last(m): return m.db.one("SELECT * FROM videos ORDER BY id DESC LIMIT 1")
+
+
+def test_numbers_and_draws(m):
+    L = m.lotto
+    at = lambda d, h, mi=0: datetime(2026, 12, d, h, mi, tzinfo=TZ).timestamp()
+    assert [L.next_draw(at(16, h, mi), TZ).hour for h, mi in ((10, 0), (15, 0), (18, 30))] == [14, 17, 21]
+    assert L.next_draw(at(16, 22), TZ).day == 17
+    for _ in range(300):
+        p = L.pick(datetime(2026, 12, 16, 21, tzinfo=TZ))[0]  # Wednesday night
+        assert p["game"] in ("6/45", "6/55") and len(set(p["nums"])) == 6 and 1 <= min(p["nums"]) and max(p["nums"]) <= int(p["game"][2:])
+        a, c = L.pick(datetime(2026, 12, 16, 14, tzinfo=TZ)); assert a["game"] == c["game"] == "3D"
+        a, c = L.pick(datetime(2026, 12, 16, 17, tzinfo=TZ)); assert all(0 <= n <= 9 for n in a["nums"]) and all(1 <= n <= 31 for n in c["nums"])
+    for wd in range(7): assert L.pick(datetime(2026, 12, 14 + wd, 21, tzinfo=TZ))
+    assert [L.say_number(n, "english") for n in (0, 17, 42, 50)] == ["zero", "seventeen", "forty two", "fifty"]
+    assert [L.say_number(n, "tagalog") for n in (0, 17, 42, 50)] == ["sero", "labimpito", "apatnapu't dalawa", "limampu"]
+    assert [L.say_number(n, "spanish") for n in (0, 7, 17, 42)] == ["sero", "siyete", "disisiyete", "kuwarenta y dos"]
+    s = L.script(datetime(2026, 12, 16, 21, tzinfo=TZ), [{"game": "6/45", "nums": [3, 11, 20, 28, 37, 45]}], "english", "tagalog")
+    assert "three, eleven, twenty, twenty eight, thirty seven, forty five" in s and "alas nuwebe" in s
+
+
+def test_lotto_end_to_end(m):
+    for _ in range(8): m.worker.step_make()
+    st = m.db.rows("SELECT * FROM videos"); assert len(st) == 3 and all(v["status"] == "still_review" for v in st), [v["error"] for v in st]
+    assert len({v["slot_at"] for v in st}) == 3 and "Cebu" in json.loads(st[0]["look"])["place"]
+    body = json.loads([r for p, r in S["calls"] if p.endswith("/interactions")][0]); assert body["model"] == "gemini-3-pro-image" and body["response_format"]["aspect_ratio"] == "16:9"
+    v = max(st, key=lambda x: x["draw_at"]); press(m, f"still:{v['id']}"); m.worker.step_make(); v = m.db.video(v["id"]); assert v["status"] == "review", v["error"]
+    body = json.loads([r for p, r in S["calls"] if p.endswith("/interactions")][-1]); assert body["model"] == "gemini-omni-1.2-flash" and body["input"][0]["type"] == "image" and v["script"] in body["input"][1]["text"]
+    assert m.lotto.probe(m.engines.path(v["file"]))[:2] == (1080, 1920) and v["file"] != v["raw"] and not posts()
+    press(m, f"ok:{v['id']}"); press(m, f"ok:{v['id']}"); m.worker.step_publish(); m.worker.step_publish()
+    p = posts(); assert len(p) == 1 and "walang garantiya" in p[0]["text"] and "#AIgenerated" in p[0]["text"] and p[0]["metadata"]["facebook"]["type"] == "reel"
+    for g in json.loads(v["picks"]): assert m.lotto.show(g) in p[0]["text"]
+
+
+def test_still_limit_and_late_hint(m):
+    m.worker.step_make(); i = last(m)["id"]; i = m.db.one("SELECT id FROM videos WHERE status='still_review'")["id"]
+    m.db.put("lotto_on", 1); press(m, f"redo:{i}")
+    for _ in range(6): m.worker.step_make()
+    assert m.db.video(i)["still_tries"] == 2 and "Dalawang larawan" in m.worker.recreate(i)
+    m.db.upd(i, status="review", file="a.jpg", draw_at=time.time() + 60); assert "Huli na" in m.worker.approve(i) and m.db.video(i)["status"] == "expired"
+
+
+def test_reel_swap_from_telegram_reject_recreate(m, monkeypatch):
+    m.db.put("lotto_on", 0)
+    def fetch(v):
+        n, p = m.engines.new(v["id"], "mp4", "src"); open(p, "wb").write(S["mp4"]); return n
+    monkeypatch.setattr(m.engines, "fetch_reel", fetch)
+    text(m, "https://www.facebook.com/reel/123", chat=5); assert not last(m)
+    text(m, "https://www.facebook.com/reel/123 haha"); v = last(m); assert v["status"] == "choosing" and v["caption"] == "haha"
+    press(m, f"av:{v['id']}:2"); m.worker.step_make(); v = last(m); assert v["status"] == "review", v["error"]
+    c = [x for x in hfc() if x[:2] == ["generate", "create"]]; assert len(c) == 1 and c[0][2] == "cameo" and c[0].count("--image") == 1 and "--video" in c[0]
+    press(m, f"no:{v['id']}"); assert last(m)["status"] == "rejected"; m.worker.step_make(); assert len([x for x in hfc() if x[1] == "create"]) == 1
+    press(m, f"redo:{v['id']}"); m.worker.step_make(); assert last(m)["status"] == "review" and len([x for x in hfc() if x[1] == "create"]) == 2
+    text(m, "ayusin ang mata", reply_to_message={"message_id": last(m)["tg_message"]}); m.worker.step_make(); assert "ayusin ang mata" in " ".join([x for x in hfc() if x[1] == "create"][-1])
+    press(m, f"now:{v['id']}"); m.worker.step_publish(); assert posts()[0]["mode"] == "shareNow"
+    assert m.db.one("SELECT SUM(credits) c FROM spend")["c"] == 75
+
+
+def swap(m, **k): 
+    open(os.path.join(m.db.MEDIA, "s.mp4"), "wb").write(S["mp4"]); m.db.put("lotto_on", 0); return m.worker.add_swap([1], src="s.mp4")
+
+
+def test_credit_limit_blocks_before_paying(m, monkeypatch):
+    monkeypatch.setenv("FAKE_COST", "200"); i = swap(m); m.worker.step_make(); assert m.db.video(i)["status"] == "failed" and not [x for x in hfc() if x[1] == "create"]
+
+
+def test_restart_resumes_paid_swap(m):
+    i = swap(m); m.db.upd(i, status="generating", engine="hf", request_id="job-1"); m.worker.recover(); m.worker.step_make()
+    assert m.db.video(i)["status"] == "review" and not [x for x in hfc() if x[1] == "create"]
+
+
+def test_three_failures_stop(m):
+    S["google"] = 401
+    for _ in range(6): m.worker.step_make()
+    assert not m.db.flag("running") and len([1 for p, _ in S["calls"] if p.endswith("/interactions")]) == 3
+
+
+def test_daily_cap(m):
+    m.db.put("daily_cap", 1); a, c = swap(m), swap(m)
+    for _ in range(4): m.worker.step_make()
+    assert sorted([m.db.video(a)["status"], m.db.video(c)["status"]]) == ["queued", "review"]
+
+
+def test_test_mode_free_then_live(m):
+    m.db.put("test_mode", 1)
+    for _ in range(4): m.worker.step_make()
+    i = m.db.one("SELECT id FROM videos WHERE status='still_review'")["id"]; m.worker.approve_still(i); m.worker.step_make(); assert m.db.video(i)["status"] == "review", m.db.video(i)["error"]
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    press(m, f"now:{i}"); m.worker.step_publish(); assert not posts() and not hfc() and not [1 for p, _ in S["calls"] if "interactions" in p]
+    c.post("/settings/mode", data={"csrf": t, "test_mode": "0"}); assert m.worker.made_today() == 0
+    m.worker.step_make(); assert last(m)["is_test"] == 0 and len(m.db.rows("SELECT id FROM videos WHERE slot_at>0")) == 3
+
+
+def test_flow_manual(m):
+    m.db.put("engine", "flow"); m.worker.step_make(); i = m.db.one("SELECT id FROM videos WHERE status='still_review'")["id"]; m.worker.approve_still(i); m.db.run("UPDATE videos SET status='rejected' WHERE id!=?", i); m.worker.step_make()
+    assert m.db.video(i)["status"] == "waiting_flow"; open(os.path.join(m.db.MEDIA, "f.mp4"), "wb").write(S["mp4"]); m.worker.attach_clip(i, "f.mp4"); assert m.db.video(i)["status"] == "review"
+
+
+def test_web(m):
+    c = m.app.test_client(); assert c.get("/").status_code == 302 and c.get("/media/a.jpg").status_code == 302; c.post("/login", data={"password": "test-password-1"})
+    for p in ("/", "/avatars?edit=1", "/settings"): assert c.get(p).status_code == 200
+    assert c.post("/power").status_code == 400 and b'value="G"' not in c.get("/settings").data
+    ok = m.engines.reel_host; assert ok("https://www.facebook.com/reel/1") and ok("https://fb.watch/x") and not ok("https://facebook.com.evil.io/x") and not ok("http://127.0.0.1/") and not ok("file:///etc/passwd")
+    with c.session_transaction() as s: t = s["csrf"]
+    c.post("/avatars", data={"csrf": t, "name": "X"}); assert len(m.db.rows("SELECT id FROM avatars")) == 2  # consent box is required
+
+
+def test_hf_setup_reads_model_ids(m):
+    m.hf.setup(); assert json.loads(m.db.get("hf_models"))["image"] == "nb_x" and m.hf.model("swap") == "cameo" and m.db.get("hf_workspace") == "ws1"
+
+
+def test_places_hooks_and_layouts_vary(m):
+    seen = []
+    for k in range(7):
+        x = m.looks.pick() if hasattr(m, "looks") else m.worker.looks.pick(); seen.append(x["place"]); m.db.add(kind="lotto", status="expired", look=json.dumps(x), hook=m.worker.hook())
+    assert len(set(seen)) == 7 and all("Cebu" in p for p in seen)
+    h = [r["hook"] for r in m.db.rows("SELECT hook FROM videos ORDER BY id")]; assert all(a != b for a, b in zip(h, h[1:]))
+    m.db.put("layout", "full"); m.worker.step_make(); assert json.loads([r for p, r in S["calls"] if p.endswith("/interactions")][0])["response_format"]["aspect_ratio"] == "9:16"
+
+
+def test_red_style_and_mix(m, tmp_path):
+    m.db.put("layout", "mix"); m.worker.step_make(); rows = m.db.rows("SELECT * FROM videos ORDER BY id"); assert [r["layout"] for r in rows] == ["sample", "red", "sample"]
+    d = datetime(2026, 12, 16, 14, tzinfo=TZ); p = m.lotto.pick(d, "red"); assert len(p) == 4 and {x["game"] for x in p} == {"3D"}
+    s = m.lotto.script(d, p, "spanish"); assert len(s.split()) <= 25
+    a, o = str(tmp_path / "a.mp4"), str(tmp_path / "o.mp4"); open(a, "wb").write(S["mp4"]); m.lotto.burn(a, o, d, p, "Pinaskuhan", "red"); assert m.lotto.probe(o)[:2] == (1080, 1920)
+    looks = [m.worker.looks.pick() for _ in range(200)]; assert any("hard hat" in x["outfit"] and "Construction" in x["place"] for x in looks) and all("hard hat" not in x["outfit"] or "Construction" in x["place"] for x in looks)
+
+
+def fake_codex(tmp_path, monkeypatch, body):
+    f = tmp_path / "fakecx"; f.write_text("#!/usr/bin/env python3\nimport json,sys,os\na=sys.argv\nopen(os.environ['FAKE_LOG']+'.cx','w').write(json.dumps([a,sys.stdin.read()]))\n" + body); f.chmod(0o755)
+    return str(f)
+
+
+def one_review(m):
+    m.worker.step_make(); i = m.db.one("SELECT id FROM videos WHERE status='still_review'")["id"]; m.worker.approve_still(i)
+    m.db.run("UPDATE videos SET status='expired',slot_at=0 WHERE id!=?", i); m.db.put("lotto_on", 0); m.worker.step_make(); return m.db.video(i)
+
+
+def test_astra_edits_within_limits(m, tmp_path, monkeypatch):
+    m.db.put("gpt_ok", 1); m.worker.editor.BIN = fake_codex(tmp_path, monkeypatch, "json.dump(dict(trim_start=9,trim_end=9,zoom=5,brightness=-9,contrast=1.05,saturation=9,problems=['Anim ang daliri sa 4s'],summary='Pinainit ang kulay'),open(a[a.index('-o')+1],'w'))")
+    v = one_review(m); assert v["status"] == "review", v["error"]; assert "Anim ang daliri" in v["edit_note"] and "Pinainit" in v["edit_note"]
+    a, ask = json.load(open(os.environ["FAKE_LOG"] + ".cx")); assert a[a.index("-m") + 1] == "gpt-6.3-astra" and a.count("-i") == 9 and "shell_tool" in a and "Image 1 is the real person" in ask
+    assert abs(m.lotto.probe(m.engines.path(v["file"]))[2] - 5) < .3  # the tone never goes silent, so nothing may be trimmed
+
+
+def test_astra_down_still_delivers(m, tmp_path, monkeypatch):
+    m.db.put("gpt_ok", 1); m.worker.editor.BIN = fake_codex(tmp_path, monkeypatch, "sys.stderr.write('Not logged in'); sys.exit(1)")
+    v = one_review(m); assert v["status"] == "review" and "Na-log out" in v["edit_note"] and not m.db.get("gpt_ok")
+
+
+def test_trim_only_silence(m, tmp_path):
+    f, o = str(tmp_path / "q.mp4"), str(tmp_path / "o.mp4")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=gray:s=640x360:r=24:d=6", "-f", "lavfi", "-i", "sine=d=3.5", "-af", "adelay=1400|1400,apad", "-t", "6", "-pix_fmt", "yuv420p", f], check=True)
+    h, t, d = m.lotto.quiet_edges(f); assert 1.1 < h < 1.35 and .6 < t < 1.0
+    dr = datetime(2026, 12, 16, 17, tzinfo=TZ); m.lotto.burn(f, o, dr, m.lotto.pick(dr), "Guide / Hearing", "sample", dict(trim_start=h, trim_end=t, zoom=.08)); assert abs(m.lotto.probe(o)[2] - (6 - h - t)) < .2
+
+
+def test_designs_do_not_repeat(m):
+    t = []
+    for _ in range(40):
+        x = m.worker.theme(); t.append(x); m.db.add(kind="lotto", status="expired", theme=x)
+    assert all(t[i].split("/")[0] not in [y.split("/")[0] for y in t[max(0, i - 6):i]] for i in range(40)) and len(set(t)) > 20
+    m.db.put("color", "red"); assert m.worker.theme().startswith("red/")
+    d = datetime(2026, 12, 16, 21, tzinfo=TZ)
+    for c in m.lotto.THEMES:
+        for k in m.lotto.PATTERNS: m.lotto.frame("/tmp/_t.png", d, m.lotto.pick(d), "Guide / Hearing", f"{c}/{k}")
+
+
+def test_first_open_setup(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path)); monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
+    for n in [x for x in sys.modules if x == "app" or x.startswith("app.")]: del sys.modules[n]
+    m = importlib.import_module("app.main"); c = m.app.test_client(); code = m.db.get("setup_code"); assert len(code) == 10
+    assert c.get("/login").headers["Location"] == "/setup"
+    f = dict(code="bad", password="my-long-pass", again="my-long-pass"); c.post("/setup", data=f); assert m.needs_setup()
+    f["code"] = code; c.post("/setup", data=f); assert not m.needs_setup() and "my-long-pass" not in m.db.get("pw_hash")
+    c.post("/login", data={"password": "nope-nope-nope"}); assert c.get("/").status_code == 302
+    c.post("/login", data={"password": "my-long-pass"}); assert c.get("/").status_code == 200 and c.get("/setup").headers["Location"] == "/login"

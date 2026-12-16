@@ -1,0 +1,204 @@
+import json, logging, os, re, time
+import requests
+from . import db, engines, worker
+
+log = logging.getLogger("telegram")
+BASE = os.environ.get("TG_BASE", "https://api.telegram.org")
+
+
+def call(method, files=None, http_timeout=60, **p):
+    tok = db.get("tg_token")
+    if not tok:
+        return None
+    try:
+        j = requests.post(f"{BASE}/bot{tok}/{method}", **({"data": p, "files": files} if files else {"json": p}), timeout=http_timeout).json()
+    except (requests.RequestException, ValueError) as e:
+        log.warning("%s: %s", method, type(e).__name__)  # the URL holds the token, so it is never logged
+        return None
+    if not j.get("ok"):
+        log.warning("%s: %s", method, j.get("description"))
+        return {"_error": j.get("description", "error")}
+    return j["result"]
+
+
+def say(text, **p):
+    if db.get("tg_chat"):
+        return call("sendMessage", chat_id=db.get("tg_chat"), text=text[:4000], **p)
+
+
+def kb(*rows):
+    return {"inline_keyboard": [[{"text": t, "callback_data": d} for t, d in r] for r in rows]}
+
+
+def remember(i, m):
+    if m and m.get("message_id"):
+        db.upd(i, tg_message=m["message_id"])
+
+
+def send_file(i, method, field, name, cap, keys):
+    if not db.get("tg_chat"):
+        return
+    with open(engines.path(name), "rb") as f:
+        m = call(method, files={field: (name, f)}, http_timeout=300, chat_id=db.get("tg_chat"), caption=cap[:1000], reply_markup=json.dumps(keys),
+                 **({"supports_streaming": "true"} if field == "video" else {}))
+    if not m or "_error" in m:
+        m = say(f"#{i} handa na pero hindi ko ma-send dito ang file. Buksan ang dashboard.")
+    remember(i, m)
+
+
+def send_still(i):
+    v = db.video(i)
+    look = json.loads(v["look"])
+    # Photos over Telegram's size limit go as a document.
+    big = os.path.getsize(engines.path(v["still"])) > 9_000_000
+    send_file(i, "sendDocument" if big else "sendPhoto", "document" if big else "photo", v["still"],
+              f"🖼 #{i} {v['title']}\n📍 {look['place'].split('|')[0].strip()}\n\nKamukha mo ba? Kung oo, gagawin kong video.",
+              kb([("✅ Gawing video", f"still:{i}"), ("🔁 Ibang larawan", f"redo:{i}")], [("❌ Reject", f"no:{i}")]))
+
+
+def send_review(i):
+    v = db.video(i)
+    t = "🧪 TEST " if v["is_test"] else "🎬 "
+    if v["kind"] == "lotto":
+        cap = f"{t}#{i} {v['title']}\nLalabas: {worker.when(v['slot_at'])}\n\n🗣 {v['script']}\n\nPakinggan kung tama ang bigkas ng bawat number bago i-approve." + (f"\n\n🤖 {v['edit_note']}" if v["edit_note"] else "")
+    else:
+        names = ", ".join(a["name"] for a in (db.avatar(x) for x in json.loads(v["avatars"])) if a)
+        cap = f"{t}#{i} {v['title']}\nAvatar: {names}\n\n📝 {v['caption'] or '(walang caption)'}"
+    send_file(i, "sendVideo", "video", v["file"], cap + "\n\nMay ipapabago? Mag-reply sa video na ito.",
+              kb([("✅ Approve", f"ok:{i}"), ("⚡ Post now", f"now:{i}")], [("❌ Reject", f"no:{i}")]))
+
+
+def send_flow(i):
+    v = db.video(i)
+    send_file(i, "sendDocument", "document", v["still"], f"✋ #{i} Gawin sa Google Flow. Ito ang first frame. I-paste ang prompt sa susunod na message, tapos i-reply doon ang MP4.", kb([("❌ Reject", f"no:{i}")]))
+    remember(i, say(v["prompt"]))
+
+
+def notify_failed(i):
+    v = db.video(i)
+    say(f"⚠️ #{i} {v['title']}: {v['error']}", reply_markup=kb([("🔁 Recreate", f"redo:{i}"), ("❌ Huwag na", f"no:{i}")]))
+
+
+def notify_post_failed(i):
+    v = db.video(i)
+    say(f"⚠️ #{i} hindi na-post:\n{v['error']}", reply_markup=kb([("🔁 Subukan ulit", f"post:{i}")]))
+
+
+def ask_avatar(i):
+    av = [a for a in (db.avatar(r["id"]) for r in db.rows("SELECT id FROM avatars WHERE active=1 ORDER BY name")) if a["images"]]
+    if not av:
+        say("Wala ka pang avatar. Magdagdag muna sa dashboard.")
+        return
+    b = [(a["name"][:30], f"av:{i}:{a['id']}") for a in av]
+    remember(i, say(f"Natanggap ang Reel (#{i}). Sino ang ipapalit?", reply_markup=kb(*[b[k:k + 2] for k in range(0, len(b), 2)], [("❌ Huwag na", f"no:{i}")])))
+
+
+HELP = "Mag-paste ng Facebook Reel link para mag-swap.\n/status  kalagayan ngayon\n/pause  ihinto\n/resume  ituloy"
+
+
+def command(text):
+    cmd = text.split()[0].split("@")[0].lower()
+    if cmd == "/pause":
+        db.put("running", 0)
+        return "Nakahinto na. Ang mga nasa Buffer na ay lalabas pa rin."
+    if cmd == "/resume":
+        if worker.missing():
+            return "May kulang pa sa setup. Tingnan ang dashboard."
+        db.put("running", 1)
+        return "Tumatakbo na."
+    if cmd == "/status":
+        n = {r["status"]: r["n"] for r in db.rows("SELECT status,COUNT(*) n FROM videos GROUP BY status")}
+        return (f"{'▶️ Tumatakbo' if db.flag('running') else '⏸ Nakahinto'}{' (test mode)' if db.flag('test_mode') else ''}\nVideo ngayon: {worker.made_today()} sa {db.get('daily_cap')}\n"
+                f"Para sa approval: {n.get('review', 0) + n.get('still_review', 0)}\nNasa pila: {n.get('queued', 0)}")
+    return HELP
+
+
+def download(fid):
+    f = call("getFile", file_id=fid)
+    if not f or "_error" in f:
+        return None
+    n, p = engines.new(0, "mp4", "tg")
+    try:
+        r = requests.get(f"{BASE}/file/bot{db.get('tg_token')}/{f['file_path']}", timeout=300)
+    except requests.RequestException:
+        return None
+    if not r.ok:
+        return None
+    with open(p, "wb") as o:
+        o.write(r.content)
+    return n
+
+
+def on_button(q, chat):
+    m = q.get("message") or {}
+    if not chat or str(m.get("chat", {}).get("id")) != chat:
+        return
+    act, _, rest = q.get("data", "").partition(":")
+    ids = [int(x) for x in rest.split(":") if x.isdigit()]
+    fn = {"ok": worker.approve, "now": lambda i: worker.approve(i, True), "still": worker.approve_still, "redo": worker.recreate,
+          "no": worker.reject, "post": worker.retry_post, "av": worker.choose}.get(act)
+    if not fn or len(ids) != (2 if act == "av" else 1):
+        return
+    msg = fn(*ids)
+    call("answerCallbackQuery", callback_query_id=q["id"], text=msg[:190])
+    again = act == "no" and db.video(ids[0])["status"] == "rejected" and (db.video(ids[0])["kind"] == "lotto" or db.video(ids[0])["avatars"] != "[]")
+    call("editMessageReplyMarkup", chat_id=chat, message_id=m["message_id"], reply_markup=kb([("🔁 Recreate", f"redo:{ids[0]}")]) if again else kb())
+    say(f"#{ids[0]}: {msg}" + (" Pindutin ang Recreate, o i-reply sa video kung ano ang babaguhin." if again else ""))
+
+
+def handle(u):
+    chat = db.get("tg_chat")
+    if u.get("callback_query"):
+        return on_button(u["callback_query"], chat)
+    m = u.get("message")
+    if not m:
+        return
+    text, cid, code = (m.get("text") or m.get("caption") or "").strip(), str(m["chat"]["id"]), db.get("tg_code")
+    if code and re.fullmatch(r"/start(@\w+)? " + re.escape(code), text):
+        db.put("tg_chat", cid)
+        db.put("tg_code", "")
+        say("✅ Konektado na. Dito ko ipapadala ang mga video para i-approve mo.\n\n" + HELP)
+        return
+    if not chat or cid != chat:
+        return
+    rep = m.get("reply_to_message")
+    v = rep and db.one("SELECT * FROM videos WHERE tg_message=?", rep["message_id"])
+    vid = m.get("video") or m.get("document")
+    if vid:
+        if vid.get("file_size", 0) > 20_000_000:
+            say("Lampas 20 MB ang file kaya hindi ko makuha dito. I-upload sa dashboard.")
+            return
+        n = download(vid["file_id"])
+        bad = "Hindi ko na-download ang file. I-send ulit." if not n else worker.clip_error(engines.path(n)) if not (v and v["status"] == "waiting_flow") else None
+        if bad:
+            say(bad)
+        elif v and v["status"] == "waiting_flow":
+            say(worker.attach_clip(v["id"], n))
+        else:
+            ask_avatar(worker.add_swap(src=n, caption=text))
+        return
+    link = re.search(r"https://\S+", text)
+    if link and engines.reel_host(link.group()):
+        ask_avatar(worker.add_swap(url=link.group(), caption=text.replace(link.group(), "")))
+    elif text.startswith("/"):
+        say(command(text))
+    elif v and text:
+        say(f"#{v['id']}: {worker.recreate(v['id'], text)}")
+
+
+def loop():
+    while True:
+        if not db.get("tg_token"):
+            time.sleep(3)
+            continue
+        r = call("getUpdates", http_timeout=40, timeout=25, offset=int(db.get("tg_offset")), allowed_updates=["message", "callback_query"])
+        if not isinstance(r, list):
+            time.sleep(5)
+            continue
+        for u in r:
+            db.put("tg_offset", u["update_id"] + 1)
+            try:
+                handle(u)
+            except Exception:
+                log.exception("update failed")
+        time.sleep(0.3)

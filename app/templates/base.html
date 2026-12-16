@@ -1,0 +1,7 @@
+<!doctype html><html lang="tl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Junry Studio</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}"></head><body>
+{% macro tok() %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endmacro %}
+{% macro btn(v, act, text, cls='') %}<form method="post" action="/videos/{{v.id}}/{{act}}">{{ tok() }}<button class="{{cls}}">{{text}}</button></form>{% endmacro %}
+{% block shell %}<nav class="rail" aria-label="Menu">{% for p,l,u,d in [('home','Ngayon','/','M4 11 12 4l8 7v9h-5v-6H9v6H4z'),('avatars','Avatar','/avatars','M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 8c0-4 4-6 8-6s8 2 8 6z'),('settings','Settings','/settings','M4 7h10M18 7h2M4 17h2M10 17h10M16 4.5v5M8 14.5v5')] %}<a href="{{u}}" {% if page==p %}aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{d}}"/></svg>{{l}}</a>{% endfor %}</nav>{% endblock %}
+<main>{% for c,m in get_flashed_messages(with_categories=true) %}<p class="flash {{c}}" role="status">{{m}}</p>{% endfor %}{% block body %}{% endblock %}</main>
+<script src="{{ url_for('static', filename='app.js') }}"></script></body></html>

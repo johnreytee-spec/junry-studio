@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% from "base.html" import tok with context %}{% block body %}<h1>Mga avatar</h1>
+{% if items %}<div class="people">{% for a in items %}<article class="card"><a href="/avatars?edit={{a.id}}#form">{% if a.images %}<img src="/media/{{a.images[0]}}" alt="">{% else %}<div class="none">Walang larawan</div>{% endif %}<b>{{a.name}}</b></a>{% if me==a.id|string %}<span class="tag done">Lotto</span>{% endif %}</article>{% endfor %}</div>{% endif %}
+<section id="form"><h2>{{ 'I-edit si '+e.name if e else 'Magdagdag ng avatar' }}</h2><form method="post" action="/avatars" enctype="multipart/form-data" class="card">{{ tok() }}<input type="hidden" name="id" value="{{ e.id if e else '' }}">
+<label>Pangalan<input name="name" required value="{{ e.name if e else '' }}"></label>
+<label>Mga larawan<small>Hanggang 5. Malaki ang mukha, maliwanag, walang sunglasses, sombrero o filter. Para sa lotto: harap na nakangiti, harap na bahagyang bukas ang bibig, at bahagyang nakatagilid. Sa swap, ang unang larawan ang gagamitin, pati ang suot doon.</small><input type="file" name="images" multiple accept="image/jpeg,image/png,image/webp"></label>
+{% if e and e.images %}<div class="faces">{% for x in e.images %}<label class="face"><input type="checkbox" name="drop" value="{{x}}"><img src="/media/{{x}}" alt=""><span>Alisin</span></label>{% endfor %}</div>{% endif %}
+<label class="opt"><input type="checkbox" name="me" {{ 'checked' if e and me==e.id|string }}><span>Ito ang gagamitin sa araw-araw na lotto hints</span></label>
+<label>Boses sa lotto<input name="voice" value="{{ e.voice if e else '' }}" placeholder="Lalaki, 30s, mainit at masigla"></label>
+<label class="opt"><input type="checkbox" name="consent" required {{ 'checked' if e }}><span>Sa akin ang mukhang ito, AI character ito, o may pahintulot ako ng tao na gamitin ito</span></label><button class="go">I-save</button></form>
+{% if e %}<form method="post" action="/avatars/{{e.id}}/delete" data-confirm="Alisin si {{e.name}}?">{{ tok() }}<button class="quiet">Alisin ang avatar</button></form>{% endif %}</section>{% endblock %}
