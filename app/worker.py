@@ -2,7 +2,7 @@
 import json, logging, os, sqlite3, threading, time
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
-from . import buffer, db, designs, editor, engines, hf, looks, lotto, script, telegram
+from . import buffer, db, designs, editor, engines, hf, looks, lotto, script, telegram, voice
 from .common import EngineError
 
 log = logging.getLogger("worker")
@@ -317,12 +317,17 @@ def payer(v, what, test):
 
 def finish_lotto(v):
     i, lo = v["id"], 0 if v["src"] else 75
+    said = ""
+    if not v["is_test"] and voice.ready():
+        stage(i, "Changing the voice with ElevenLabs", lo + 1, lo + (100 - lo) * .15, 15)
+        raw, said = voice.change(v["raw"], lambda usd: payer({**v, "tries": 0}, "voice", False)(usd, 0))
+        v, lo = {**v, "raw": raw}, lo + (100 - lo) * .15
     stage(i, "Finding dead air" + (" and planning the edit with GPT Astra" if db.flag("gpt_on") and db.get("gpt_ok") else ""), lo + 2, lo + (100 - lo) * .35, 45 if db.get("gpt_ok") else 4)
     edit, note = editor.plan(v, db.avatar(json.loads(v["avatars"])[0]))
     name, out = engines.new(v["id"], "mp4")
     stage(i, "Adding the template, numbers and motion", lo + (100 - lo) * .35, 99)
     lotto.burn(engines.path(v["raw"]), out, v["bar"] if v["kind"] == "script" else local(v["draw_at"]), json.loads(v["picks"]), v["hook"], v["layout"], edit, v["theme"], v["say"], on=part(i))
-    db.upd(v["id"], file=name, edit_note=note)
+    db.upd(v["id"], file=name, edit_note=f"{said} {note}".strip())
 
 
 def make(v):
@@ -457,6 +462,9 @@ def clean():
         for k in ("file", "raw", "src", "still"):
             if v[k] and os.path.exists(engines.path(v[k])):
                 os.remove(engines.path(v[k]))
+        for k in ("raw", "src"):
+            for f in voice.copies(v[k]) if v[k] else []:
+                os.remove(f)
         db.run("UPDATE videos SET file='',raw='',src='',still='' WHERE id=?", v["id"])
 
 

@@ -4,7 +4,7 @@ from flask import Flask, abort, flash, redirect, render_template, request, send_
 from PIL import Image, ImageOps
 from pillow_heif import register_heif_opener
 from werkzeug.security import check_password_hash, generate_password_hash
-from . import buffer, db, designs, editor, engines, hf, lotto, script, telegram, worker
+from . import buffer, db, designs, editor, engines, hf, lotto, script, telegram, voice, worker
 from .common import EngineError
 
 register_heif_opener()  # iPhone photos
@@ -442,7 +442,7 @@ COLORS = (("mix", "Random"), ("blue", "Blue and red"), ("red", "Red and blue"), 
 
 def setting_values():
     s = {k: db.get(k) for k in db.defaults()}
-    return s, {k: bool(s.pop(k)) for k in ("gemini_key", "tg_token", "buffer_key")}
+    return s, {k: bool(s.pop(k)) for k in ("gemini_key", "tg_token", "buffer_key", "el_key")}
 
 
 def setup_steps():
@@ -451,7 +451,8 @@ def setup_steps():
              dict(title="Facebook page", icon="horn", why="Where videos are posted, through Buffer", ok=bool(db.jget("buffer_channels"))),
              dict(title="Google Gemini", icon="banana", why="Makes your picture and video", ok=bool(db.get("gemini_key"))),
              dict(title="Higgsfield", icon="swap", why="Swaps faces in Reels", ok=bool(db.get("hf_ok")), optional=db.get("engine") != "hf"),
-             dict(title="ChatGPT (GPT Astra)", icon="robot", why="Edits videos and checks for mistakes", ok=bool(db.get("gpt_ok")), optional=True)]
+             dict(title="ChatGPT (GPT Astra)", icon="robot", why="Edits videos and checks for mistakes", ok=bool(db.get("gpt_ok")), optional=True),
+             dict(title="ElevenLabs voice", icon="horn", why="Gives your videos your real voice", ok=bool(db.get("el_key") and db.get("el_voice")), optional=True)]
     return steps
 
 
@@ -461,11 +462,11 @@ def settings():
     s, has = setting_values()
     n, sec = len(worker.times("lotto_slots")), int(s["duration"])
     usd = engines.USD_STILL + engines.USD_SECOND * sec
-    steps, ids = setup_steps(), ("me", "telegram", "buffer", "gemini", "higgsfield", "astra")
+    steps, ids = setup_steps(), ("me", "telegram", "buffer", "gemini", "higgsfield", "astra", "voice")
     left = [i for i, x in zip(ids, steps) if not x["ok"] and not x.get("optional")]
     want = request.args.get("open")
     return render_template("settings.html", page="settings", s=s, has=has, steps=steps, left=left, done_n=sum(x["ok"] for x in steps), open=want if want in ids else (left or [""])[0],
-                           channels=db.jget("buffer_all"), chosen=db.jget("buffer_channels"), usd=usd, month=usd * n * 30, n=n, login_url=hf._login.get("url"), gpt=editor._login)
+                           channels=db.jget("buffer_all"), chosen=db.jget("buffer_channels"), usd=usd, month=usd * n * 30, n=n, voices=db.jget("el_voices"), login_url=hf._login.get("url"), gpt=editor._login)
 
 
 @app.get("/videos")
@@ -554,6 +555,28 @@ def save_settings(part):
             return ok("Higgsfield is connected." + (f" Balance: {b:g} credits." if b is not None else ""))
         except EngineError as e:
             return ok(str(e), "bad")
+    elif part == "voice":
+        k = f.get("el_key", "").strip()
+        if k:
+            if len(k) < 25 or not k.isascii() or any(c.isspace() for c in k) or password_ok(k):
+                return ok("That does not look like an ElevenLabs API key. Copy the whole key again.", "bad")
+        elif not db.get("el_key"):
+            return ok("Paste the key first.", "bad")
+        if "pick" in f:
+            if f["pick"] in {v["id"] for v in db.jget("el_voices")}:
+                db.put("el_voice", f["pick"])
+            db.put("el_on", int("el_on" in f))
+            return ok("Voice saved. New videos will use it." if db.flag("el_on") else "Voice changing is off.")
+        try:
+            got = voice.voices(k)
+        except (EngineError, ValueError, KeyError, TypeError) as e:
+            return ok(f"Could not connect: {e}." if isinstance(e, EngineError) else "ElevenLabs gave an unexpected answer. Try again.", "bad")
+        if k:
+            db.put("el_key", k)
+        db.put("el_voices", json.dumps(got))
+        if db.get("el_voice") not in {v["id"] for v in got}:
+            db.put("el_voice", "")
+        return ok("Now choose your voice." if got else "Connected, but there are no voices yet. Add yours in ElevenLabs, then press Refresh voices.")
     elif part == "astra":
         try:
             editor.login_start()

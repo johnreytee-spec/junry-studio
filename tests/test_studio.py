@@ -23,6 +23,7 @@ class H(BaseHTTPRequestHandler):
         x = o if isinstance(o, bytes) else json.dumps(o).encode()
         self.send_response(code); self.send_header("Content-Length", str(len(x))); self.end_headers(); self.wfile.write(x)
     def do_GET(self):
+        if self.path == "/v1/voices": return self.out({"voices": [dict(voice_id="p1", name="Adam", category="premade"), dict(voice_id="me1", name="Junry", category="cloned")]}) if self.headers["xi-api-key"] != "B" * 40 else self.out({"detail": {"status": "invalid_api_key", "message": "bad"}}, 401)
         if "/files/" in self.path and ":download" not in self.path: return self.out({"state": "ACTIVE"})
         self.out(S["mp4"])
     def do_POST(self):
@@ -32,6 +33,7 @@ class H(BaseHTTPRequestHandler):
             if S.get("google"): return self.out({"error": {"message": "no"}}, S["google"])
             if json.loads(raw)["response_format"]["type"] == "image": return self.out({"output_image": {"type": "image", "data": base64.b64encode(PNG).decode()}})
             return self.out({"id": "int1", "steps": [{"content": [{"type": "video", "uri": "https://x/v1beta/files/abc:download?alt=media"}]}]})
+        if "/voice-changer/" in p: return self.out({"detail": {"status": "quota_exceeded", "message": "no"}}, 401) if S.get("eleven") else self.out(S["mp4"])
         if p.startswith("/bot"): return self.out({"ok": True, "result": {"message_id": 500 + len(S["calls"]), "username": "b"}})
         if p == "/uploads": return self.out({"id": "as1", "status": "ready"}, 201)
         if b"createPost" in raw: return self.out({"data": {"createPost": {"post": {"id": "p1"}}}})
@@ -42,7 +44,7 @@ class H(BaseHTTPRequestHandler):
 def m(tmp_path, monkeypatch, mp4):
     srv = ThreadingHTTPServer(("127.0.0.1", 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start(); u = f"http://127.0.0.1:{srv.server_port}"
     S.clear(); S.update(calls=[], mp4=mp4)
-    for k in ("GEMINI_BASE", "TG_BASE", "BUFFER_BASE", "BUFFER_UPLOAD"): monkeypatch.setenv(k, u)
+    for k in ("GEMINI_BASE", "TG_BASE", "BUFFER_BASE", "BUFFER_UPLOAD", "ELEVEN_BASE"): monkeypatch.setenv(k, u)
     for k, v in dict(DATA_DIR=str(tmp_path), ADMIN_PASSWORD="test-password-1", POLL_SECONDS="0.01", HF_BIN=HERE + "/fake_hf.py", FAKE_LOG=str(tmp_path / "hf.log"), FAKE_URL=u + "/r.mp4").items(): monkeypatch.setenv(k, v)
     for n in [x for x in sys.modules if x == "app" or x.startswith("app.")]: del sys.modules[n]
     main = importlib.import_module("app.main"); db = main.db
@@ -470,3 +472,21 @@ def test_live_progress(m):
     n = [x["pct"] for x in seen]; assert len(n) > 1 and n == sorted(n) and 35 <= n[0] and n[-1] > 90 and "template" in seen[0]["label"] and not c.get("/progress").get_json()
     c.post(f"/videos/{i}/recreate", data={"csrf": t}); assert b"data-job=" in c.get("/").data and str(i) in c.get("/progress").get_json()
     W.stage(99, "Making the video", 25, 75, 100); W.PROGRESS[99]["at"] -= 100; assert 55 < W.progress(99)["pct"] < 75
+
+
+def test_eleven_voice(m):
+    W, D = m.worker, m.db; D.put("gemini_key", ""); D.put("running", 0); c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    save = lambda **k: (c.post("/settings/voice", data={"csrf": t, **k}), c.get("/settings?open=voice").data.decode())[1]
+    assert "does not look like" in save(el_key="test-password-1") and "did not accept" in save(el_key="B" * 40) and not D.get("el_key")
+    h = save(el_key="k" * 40); assert D.get("el_key") == "k" * 40 and "k" * 40 not in h and h.index("Junry</option>") < h.index("Adam</option>") and not W.voice.ready()
+    save(pick="nope", el_on="on"); assert not D.get("el_voice")
+    save(pick="me1", el_on="on"); assert W.voice.ready()
+    up = lambda: c.post("/script", data={"csrf": t, "mode": "flow", "script": "Guide boss! 729, 260", "clip": (io.BytesIO(S["mp4"]), "a.mp4")}, content_type="multipart/form-data")
+    hits = lambda: [r for p, r in S["calls"] if p == "/v1/voice-changer/me1"]
+    up(); W.step_make(); v = last(m); assert v["status"] == "review" and "Voice: Junry." in v["edit_note"], (v["error"], v["edit_note"])
+    assert len(hits()) == 1 and b"eleven_voice_changer_v2" in hits()[0] and m.lotto.has_audio(m.engines.path(v["file"])) and not W.made_today()
+    f = W.voice.copies(v["raw"]); assert len(f) == 1 and abs(m.lotto.probe(f[0])[2] - m.lotto.probe(m.engines.path(v["raw"]))[2]) < .1
+    c.post(f"/videos/{v['id']}/recreate", data={"csrf": t}); W.step_make(); assert len(hits()) == 1 and "Voice: Junry." in last(m)["edit_note"]
+    S["eleven"] = 1; up(); W.step_make(); v = last(m); assert v["status"] == "review" and "not changed" in v["edit_note"] and "credits" in v["edit_note"]
+    save(pick="me1"); n = len(hits()); up(); W.step_make(); assert len(hits()) == n and "oice" not in last(m)["edit_note"]

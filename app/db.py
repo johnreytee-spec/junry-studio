@@ -11,6 +11,7 @@ def defaults():
             "duration": "10", "lotto_slots": "10:00,15:00,18:30", "reel_slots": "12:00,20:30", "daily_cap": "8", "max_credits": "80",
             "num_style": "spanish", "point": "1", "no_dead_air": "1", "lang": "bisaya", "layout": "mix", "color": "mix", "hooks": looks.HOOKS, "tags": looks.TAGS, "ai_tag": "1", "timezone": "Asia/Manila", "gemini_key": "",
             "omni_model": "gemini-omni-1.2-flash", "image_model": "gemini-3-pro-image",
+            "el_key": "", "el_voice": "", "el_voices": "[]", "el_on": "1",
             "gpt_on": "1", "gpt_ok": "", "gpt_model": "gpt-6.3-astra", "hf_ok": "", "hf_models": "{}", "hf_workspace": "", "tg_token": "", "tg_bot": "", "tg_chat": "", "tg_code": "", "tg_offset": "0",
             "buffer_key": "", "buffer_all": "[]", "buffer_channels": "[]", "fail_streak": "0",
             "places": looks.PLACES, "outfits": looks.OUTFITS, "wear_beach": looks.BEACHWEAR, "wear_out": looks.STREETWEAR, "jewelry": looks.JEWELRY, "rules": looks.RULES}
