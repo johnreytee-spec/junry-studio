@@ -2,44 +2,46 @@
 import json, random, re
 from . import db
 
-OUTFITS = """plain black hoodie
-black silk shirt, open at the collar
-cream linen set
-dark tailored suit, no tie"""
-BEACHWEAR = """open white linen shirt over a white tank top, beige board shorts
-tropical print short-sleeve shirt, unbuttoned at the top, navy board shorts
-loose light-blue linen shirt with rolled sleeves, white drawstring shorts
-plain white sando, patterned board shorts, small towel over one shoulder
-soft cream resort shirt, olive swim shorts, bare feet or slippers"""
-STREETWEAR = """plain white t-shirt and light denim jeans
-fitted black t-shirt and khaki shorts
-olive polo shirt and dark jeans
-light gray t-shirt under an open checkered shirt
-navy t-shirt and a plain cap worn high so the whole face is clear"""
-JEWELRY = """one thin gold chain
-one gold watch
-one simple gold ring"""
-PLACES = """Radio booth, Cebu City | dark padded studio, broadcast microphone on an arm, mixer and monitors, warm lamps | wearing headphones, leaning in to the microphone
-Inside his parked car, Cebu IT Park, Lahug, Cebu City | driver seat, leather interior, office towers and evening lights through the window | one hand on the steering wheel
-Crimson Resort and Spa Mactan, Lapu-Lapu City, Cebu | tiered infinity pool stepping down toward the sea, palms | sitting on a poolside lounger
-Hotel room balcony, Mactan, Lapu-Lapu City, Cebu | balcony rail, blue sea and outrigger boats below, morning light | leaning back against the rail
+OUTFITS = """black silk shirt, open at the collar, tailored black trousers
+cream linen set, perfectly pressed
+dark tailored suit, crisp white shirt, no tie
+fine-knit navy polo, beige tailored trousers
+white dress shirt with rolled sleeves, charcoal tailored vest
+camel lightweight blazer over a plain black t-shirt"""
+BEACHWEAR = """open white linen shirt over a fitted white tank top, beige tailored swim shorts
+silk resort shirt with a subtle pattern, unbuttoned at the top, navy swim shorts
+loose light-blue linen shirt with rolled sleeves, white linen shorts
+soft cream resort shirt, olive tailored swim shorts
+black linen resort shirt, open at the collar, cream linen trousers rolled at the ankle"""
+STREETWEAR = """white linen shirt with rolled sleeves, beige tailored trousers
+fitted black premium t-shirt, cream tailored trousers
+fine-knit olive polo, white tailored trousers
+navy silk-blend shirt, open at the collar, gray tailored trousers
+light beige blazer over a white t-shirt, dark tailored trousers"""
+JEWELRY = """one elegant gold watch
+one gold chain
+one gold ring
+one gold bracelet"""
+PLACES = """Private podcast studio, Cebu City | dark wood panels, leather armchair, broadcast microphone, warm designer lamps | relaxed in the armchair, leaning in to the microphone
+Inside his parked luxury car, Cebu IT Park, Lahug, Cebu City | cream leather seats, glowing dashboard, office towers and evening lights through the window | one hand on the steering wheel
+Crimson Resort and Spa Mactan, Lapu-Lapu City, Cebu | tiered infinity pool stepping down toward the sea, palms | relaxed on a poolside lounger
 Dusit Thani Mactan Cebu Resort, Punta Engano, Cebu | very long infinity pool overlooking the ocean at sunset | standing by the pool edge
-Tops Lookout, Busay, Cebu City | round stone-walled viewpoint, Cebu City lights and sea far below at dusk | standing at the stone wall
-Temple of Leah, Busay, Cebu City | grand Roman-style temple, tall columns, stone stairs | sitting on the steps
-Kota Beach, Santa Fe, Bantayan Island, Cebu | white sandbar, shallow clear water, coconut palms | walking slowly on the sand
-Basdaku White Beach, Moalboal, Cebu | long white-sand beach, turquoise water, outrigger boats | sitting under a palm tree
-Outrigger boat off Malapascua Island, Cebu | wooden bangka, bamboo outriggers, blue water, island behind | sitting at the bow
-Coffee shop, Cebu IT Park, Cebu City | warm wood interior, big window, espresso bar behind | sitting at a table with a coffee
-Outdoor barbecue eatery, Cebu City at night | smoky grills, strings of bulbs, wooden tables | sitting at a wooden table
-Rooftop in Cebu City at night | city skyline, string lights, dark blue sky | sitting on a lounge chair
-Neighborhood sari-sari store, Cebu | colorful hanging snack packs, wooden counter, bright daylight | leaning on the counter
-Construction site, Cebu City | concrete beams, scaffolding, workers in the far background | standing on site, gesturing with one hand | yellow hard hat, orange reflective vest over a white t-shirt
-Fish port, Pasil, Cebu City | early morning, boats, tubs of fresh fish, wet concrete | standing beside the fish tubs | plain t-shirt, rubber boots, towel on the shoulder
-Public market, Carbon, Cebu City | vegetable stalls, baskets, busy aisle | standing behind a vegetable stall | t-shirt and vendor apron
-Motorcycle repair shop, Mandaue City, Cebu | tools on the wall, a motorcycle on a stand | sitting on a low stool with a wrench | gray mechanic coveralls with light grease stains
-Jeepney, Cebu City | driver seat, colorful dashboard, street through the windshield | parked, turned toward the passenger seat | polo shirt and a face towel around the neck
-Restaurant kitchen, Cebu City | steel counters, pans, warm light and steam | standing at the counter | white chef jacket
-Rice field, southern Cebu | green rice paddies, hills behind, morning sun | standing at the edge of the field | long-sleeved work shirt and a straw hat pushed back so the face is clear"""
+Shangri-La Mactan, Lapu-Lapu City, Cebu | private white-sand cove, cabanas, palms, clear blue water | sitting in a private cabana | | beach
+Private yacht off Mactan Island, Cebu | white deck, polished rails, cream sofa, blue sea and the island behind | relaxed on the deck sofa | | beach
+Cebu Yacht Club, Lapu-Lapu City, Cebu | marina with rows of white yachts, calm water, late sun | standing on the dock beside a white yacht | | outside
+Five-star hotel lobby, NUSTAR Resort, South Road Properties, Cebu City | tall ceiling, marble floor, grand chandelier, fresh flowers | sitting in a designer armchair | | inside
+Hotel suite, South Road Properties, Cebu City | floor-to-ceiling windows, sea view, velvet sofa, soft gold light | sitting on the sofa | | inside
+Hotel suite balcony, Mactan, Lapu-Lapu City, Cebu | glass rail, wide blue sea below, morning light, breakfast table | leaning back against the rail | | outside
+Fine dining restaurant, Nivel Hills, Cebu City | white tablecloth, candles, big windows with the city lights below | sitting at the best table | | inside
+Hotel executive lounge, Cebu Business Park, Cebu City | dark wood, leather chairs, city view, coffee in fine porcelain | sitting back in a leather chair | | inside
+Penthouse living room, Cebu IT Park, Cebu City | marble, modern art, floor-to-ceiling city view at night | sitting on a long designer sofa | | inside
+Penthouse rooftop with a pool, Cebu City at night | lit plunge pool, city skyline, lounge seats, warm lamps | sitting on a lounge chair | | outside
+Modern hillside mansion, Busay, Cebu City | glass walls, infinity pool, wide view of the city and the sea | standing on the pool terrace | | outside
+Mansion driveway, Banilad, Cebu City | shiny black luxury car, tall gate, clean garden, big modern house | standing beside the car | | outside
+Cebu Country Club, Banilad, Cebu City | bright green fairway, tall trees, white golf cart | standing beside the golf cart | fine-knit white polo, beige tailored golf trousers | outside
+Private jet, Mactan, Lapu-Lapu City, Cebu | parked on the ground, cream leather seats, polished wood, round windows | sitting in a wide leather seat | | inside
+Tailor and menswear boutique, Cebu City | suits on wooden racks, tall mirror, warm light | standing beside the suit racks | | inside
+Temple of Leah, Busay, Cebu City | grand Roman-style temple, tall columns, stone stairs | standing on the steps"""
 TAGS = """Pinaskuhan
 Guide ni boss
 Hearing karon
@@ -78,7 +80,7 @@ SCENES = {
     "booth": dict(words="booth studio podcast broadcast", wear="outfits", film="booth", alive="audio meters bounce, screens glow and change, small lights blink, he shifts in his chair"),
     "car": dict(words="car jeepney taxi truck van driver windshield", wear="outfits", film="car", alive="traffic, motorcycles and people pass outside the windows, light and shadow slide across his face"),
     "inside": dict(words="coffee cafe shop store restaurant kitchen mall hotel lobby office gym salon barbershop bar repair indoor inside room clinic", wear="outfits", film="inside",
-                   alive="staff and customers move around behind him, steam, doors, hands and reflections in the glass keep changing"),
+                   alive="a few people or staff move softly far behind him where it fits the place, curtains, lamps, steam and reflections in the glass keep changing"),
     "outside": dict(words="", wear="wear_out", film="selfie", alive="people and vehicles pass by, leaves and fabric move in the wind, the daylight shifts a little"),
 }
 OPEN_AIR = "balcony rooftop outdoor sari-sari lookout market street port field park plaza construction temple eatery".split()
@@ -157,6 +159,7 @@ def still_prompt(look, n_photos, notes="", wide=True):
         f"He is {act}." if act else "",
         f"Outfit: {look['outfit']}. Jewelry: {' and '.join(look['jewelry']) or 'none'}. These clothes fit the place, never change them to something formal or out of place.",
         film(look)["still"] + ".",
+        LIFE,
         "Framing: " + ("medium shot from the waist up, centered, some room around him" if wide else "waist up, centered, head in the upper half, lower third kept simple") +
         ". Eyes to camera, mouth slightly open as if about to speak, friendly and excited.",
         "Candid, like a frame from a real phone video: natural light, real skin texture with pores, relaxed posture caught mid-movement, believable hands, correct fingers. The background has real depth and everyday activity, like a place in use, never a flat backdrop.",
@@ -172,6 +175,10 @@ No dead air: he talks from the first moment to the last, with no silent gaps bet
 Living background: the place keeps moving the whole time, with real depth, real light and real sound. Never a frozen photo behind him.
 Looks like a real phone video: real skin texture and natural light. No plastic skin, no over-smooth camera glide.
 Clothes, hands and camera fit the place: beachwear at the beach, his own phone in his hand outdoors, steady changing angles indoors."""
+
+LIFE = ("He lives a comfortable, luxurious life: well groomed, fresh haircut, expensive well-fitted clothes, polished surroundings. Elegant and relaxed, never showy."
+        " No work clothes, uniforms, hard hats, tools, worn-out places or manual labor. No brand logos, no piles of cash, no casino tables.")
+
 
 def rules():
     return lines("rules")
@@ -197,6 +204,7 @@ def video_prompt(script, avatar, seconds, lang, notes="", look=None, point=True)
         *cut,
         f"He wears {look['outfit']} in every shot." if (look or {}).get("outfit") else "",
         "He faces the camera in every shot, from the first frame to the last: face, chest and eyes toward the lens, even while he points. Only the distance, height and framing change between shots. Never a side profile, never the back of his head, never looking away, down or at a phone. Keep his face inside the upper half of the frame and unobstructed.",
+        LIFE,
         f"Background: {name + ', ' if name else ''}{see or 'the same real place as in the image'}. It is alive in every shot: {SCENES[kind]['alive']}. Real depth, nothing frozen.",
         f"He speaks natural native {tongue}, relaxed and friendly like a real conversation, with accurate lip sync" + (f". Voice: {avatar['voice']}" if avatar["voice"] else "") + ". It is one unbroken recording: his voice continues smoothly across the cuts, same tone and same room.",
         f'He says exactly this and nothing else: "{script}"' if point else f'He says exactly this, every number clearly and in this order, and nothing else: "{script}"',

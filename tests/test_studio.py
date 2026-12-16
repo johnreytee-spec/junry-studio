@@ -184,7 +184,7 @@ def test_red_style_and_mix(m, tmp_path):
     d = datetime(2026, 12, 16, 14, tzinfo=TZ); p = m.lotto.pick(d, "red"); assert len(p) == 4 and {x["game"] for x in p} == {"3D"}
     s = m.lotto.script(d, p, "spanish"); assert len(s.split()) <= 25
     a, o = str(tmp_path / "a.mp4"), str(tmp_path / "o.mp4"); open(a, "wb").write(S["mp4"]); m.lotto.burn(a, o, d, p, "Pinaskuhan", "red"); assert m.lotto.probe(o)[:2] == (1080, 1920)
-    m.db.run("UPDATE videos SET look=''"); looks = [m.worker.looks.pick() for _ in range(200)]; assert any("hard hat" in x["outfit"] and "Construction" in x["place"] for x in looks) and all("hard hat" not in x["outfit"] or "Construction" in x["place"] for x in looks)
+    m.db.run("UPDATE videos SET look=''"); looks = [m.worker.looks.pick() for _ in range(200)]; assert not [w for p in m.worker.looks.PLACES.lower().splitlines() for w in ("construction", "market", "repair", "jeepney", "fish port", "rice field", "apron") if w in p] and all("polo" in x["outfit"] for x in looks if "Country Club" in x["place"]) and "No work clothes" in m.worker.looks.still_prompt(looks[0], 1) and "No work clothes" in m.worker.looks.video_prompt("x", m.db.avatar(1), 10, "bisaya", "", looks[0])
 
 
 def fake_codex(tmp_path, monkeypatch, body):
@@ -408,14 +408,15 @@ def test_points_instead_of_saying(m):
 
 def test_place_decides_clothes_hands_and_camera(m):
     L = m.worker.looks; a = m.db.avatar(1); got = {p.split("|")[0].split(",")[0].strip(): L.scene(p) for p in L.PLACES.splitlines()}; print(got)
-    want = dict(beach=("Kota Beach", "Basdaku White Beach", "Outrigger boat off Malapascua Island", "Crimson Resort and Spa Mactan", "Dusit Thani Mactan Cebu Resort"), car=("Inside his parked car", "Jeepney"), booth=("Radio booth",),
-                inside=("Coffee shop", "Motorcycle repair shop", "Restaurant kitchen"), outside=("Hotel room balcony", "Tops Lookout", "Temple of Leah", "Outdoor barbecue eatery", "Rooftop in Cebu City at night", "Neighborhood sari-sari store", "Construction site", "Fish port", "Public market", "Rice field"))
+    want = dict(beach=("Crimson Resort and Spa Mactan", "Dusit Thani Mactan Cebu Resort", "Shangri-La Mactan", "Private yacht off Mactan Island"), car=("Inside his parked luxury car",), booth=("Private podcast studio",),
+                inside=("Five-star hotel lobby", "Hotel suite", "Fine dining restaurant", "Hotel executive lounge", "Penthouse living room", "Private jet", "Tailor and menswear boutique"),
+                outside=("Cebu Yacht Club", "Hotel suite balcony", "Penthouse rooftop with a pool", "Modern hillside mansion", "Mansion driveway", "Cebu Country Club", "Temple of Leah"))
     for k, names in want.items():
         for n in names: assert got[n] == k, (n, got[n])
     assert sum(map(len, want.values())) == len(got) and L.scene("SM Seaside mall, Cebu City") == "inside" and L.scene("Colon Street | crowds") == "outside" and L.scene("X | y | z | | booth") == "booth"
     beach, street = m.db.get("wear_beach").splitlines(), m.db.get("wear_out").splitlines()
     for _ in range(150):
-        k = L.pick(); q = L.scene(k["place"]); s, v = L.still_prompt(k, 1), L.video_prompt("x", a, 10, "bisaya", "", k); own = len(k["place"].split("|")) > 3
+        k = L.pick(); q = L.scene(k["place"]); s, v = L.still_prompt(k, 1), L.video_prompt("x", a, 10, "bisaya", "", k); own = (k["place"].split("|") + [""] * 3)[3].strip()
         if not own: assert (k["outfit"] in beach) == (q == "beach") and (k["outfit"] in street) == (q == "outside")
         assert k["outfit"] in v and k["outfit"] in s and ("selfie video" in s and "films himself with his own phone" in v) == (q in ("beach", "outside")) and ("not holding a phone" in s) == (q not in ("beach", "outside"))
     c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
