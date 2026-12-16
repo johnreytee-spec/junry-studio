@@ -25,6 +25,7 @@ if (live) setInterval(async () => {
 function fill(m, pct) { m.querySelector('i').style.width = pct + '%'; m.querySelector('b').textContent = Math.round(pct) + '%'; m.setAttribute('aria-valuenow', Math.round(pct)); }
 const jobs = [...document.querySelectorAll('[data-job]')];
 if (jobs.length) {
+  scrollTo(0, 0);
   const tick = async () => {
     let d;
     try { const r = await fetch('/progress', {redirect: 'error'}); if (!r.ok) throw 0; d = await r.json(); } catch { return setTimeout(tick, 4000); }
@@ -76,7 +77,7 @@ if (st) {
   const form = () => {
     const f = new FormData();
     ['csrf', 'script', 'theme', 'hook', 'layout', 'draw'].forEach(k => f.set(k, $(k).value));
-    if (!f.get('script').trim()) f.set('script', sc.placeholder);
+    if (!f.get('script').trim()) f.set('script', sc.placeholder.replace('Example: ', ''));
     return f;
   };
   play.onclick = async () => {
@@ -141,10 +142,29 @@ if (st) {
   };
   if (modes.length) {
     modes.forEach(x => x.addEventListener('change', mode)); mode();
-    const fit = document.getElementById('fit');
+    const fit = document.getElementById('fit'), up = document.getElementById('up'), say = t => { up.querySelector('b').textContent = t; };
+    // The bar shows as soon as a video is chosen, and says what is still missing
+    const next = () => { if (st.sending) return; up.hidden = modes.find(x => x.checked).value !== 'flow' || !clip.files[0]; fill(up, 0); say(!sc.value.trim() ? 'Paste your script, then press Go.' : st.filled ? 'Script filled in. Check it, then press Go.' : 'Ready. Press Go to start.'); };
+    sc.addEventListener('input', next); modes.forEach(x => x.addEventListener('change', next));
+    document.querySelectorAll('[data-game]').forEach(x => x.addEventListener('click', () => setTimeout(next)));
+    sc.addEventListener('invalid', e => {
+      e.preventDefault(); sc.classList.add('miss');
+      sc.scrollIntoView({block: 'center', behavior: 'smooth'}); sc.focus({preventScroll: true});
+    });
+    sc.addEventListener('input', e => { sc.classList.remove('miss'); if (e.isTrusted) st.filled = false; });
+    // An empty box is filled for him: the script he last got prompts for today, or a fresh 3D hint
+    const fillIn = () => {
+      if (sc.value.trim()) return;
+      let old; try { old = JSON.parse(localStorage.getItem('script')); } catch {}
+      st.filled = true;
+      if (old && Date.now() - old.at < 432e5) { sc.value = old.text; sc.dispatchEvent(new Event('input', {bubbles: true})); }
+      else st.querySelector('[data-game="3D"]').click();
+    };
+    const keep = () => { try { localStorage.setItem('script', JSON.stringify({text: sc.value, at: Date.now()})); } catch {} };
     clip.addEventListener('change', () => {
       const f = clip.files[0]; document.getElementById('clipname').textContent = f ? f.name : '2. Choose your Flow video';
-      if (!f) return;
+      if (!f) return next();
+      fillIn();
       const v = document.createElement('video'); v.preload = 'metadata'; v.src = URL.createObjectURL(f);
       v.onloadedmetadata = () => {
         URL.revokeObjectURL(v.src);
@@ -152,25 +172,27 @@ if (st) {
         gal.querySelector(`[data-filter=${want}]`).click();
         if (kind() !== want) { const ok = lays.map((x, i) => i).filter(i => lays[i].closest('.th').dataset.kind === want); pick(any(ok)); fit.textContent = 'Template changed to fit your video.'; }
         else fit.textContent = 'Your video fits this template.';
+        next();
       };
     });
     const box = document.getElementById('flowbox'), el = n => document.getElementById(n);
     const ask = async () => {
+      fillIn(); keep();
       const r = await fetch('/flow', {method: 'POST', body: form()}), d = await r.json();
       if (d.error) return alert(d.error);
       el('fratio').textContent = d.ratio; el('fpic').value = d.picture; el('fvid').value = d.video; el('fphoto').href = d.photo; el('fsay').textContent = d.says; el('fsec').textContent = d.seconds;
-      el('fnote').textContent = `Place: ${d.place}. Wearing: ${d.wear}. Filmed as: ${d.film}.` + (sc.value.trim() ? '' : ' This uses the sample script. Paste yours first.') + (d.long ? ' Your script is long for 10 seconds. Shorten it.' : '');
+      el('fnote').textContent = `Place: ${d.place}. Wearing: ${d.wear}. Filmed as: ${d.film}.` + (st.filled ? ' Your box was empty, so a script was filled in. Change it if you want, then get the prompts again.' : '') + (d.long ? ' Your script is long for 10 seconds. Shorten it.' : '');
       if (!box.open) box.showModal();
     };
     el('prompts').onclick = ask; el('again').onclick = ask;
 st.addEventListener('submit', e => {
       if (modes.find(x => x.checked).value !== 'flow' || !clip.files[0]) return;
       e.preventDefault();
-      const x = new XMLHttpRequest(), b = st.querySelector('.goo'), up = document.getElementById('up');
-      const body = new FormData(st); b.textContent = 'Uploading…'; up.hidden = false; fill(up, 0);
-      const bad = m => { up.hidden = true; b.textContent = 'Go'; b.disabled = false; fit.textContent = m; };
-      x.upload.onprogress = v => { if (v.lengthComputable) fill(up, v.loaded / v.total * 100); };
-      x.onload = () => { let to; try { to = JSON.parse(x.responseText).to; } catch {} to ? location.assign(to) : bad(x.status === 413 ? 'That video is too big. Use one under 250 MB.' : 'The upload did not work. Try again.'); };
+      const x = new XMLHttpRequest(), b = st.querySelector('.goo'); st.sending = true;
+      const body = new FormData(st); b.textContent = 'Uploading…'; up.hidden = false; fill(up, 0); say('Uploading your video… 0%');
+      const bad = m => { st.sending = false; next(); b.textContent = 'Go'; b.disabled = false; fit.textContent = m; };
+      x.upload.onprogress = v => { if (!v.lengthComputable) return; const n = Math.round(v.loaded / v.total * 100); fill(up, n); say(n < 100 ? `Uploading your video… ${n}%` : 'Uploaded. Checking your video…'); };
+      x.onload = () => { let to; try { to = JSON.parse(x.responseText).to; } catch {} to ? (localStorage.removeItem('script'), history.scrollRestoration = 'manual', location.assign(to)) : bad(x.status === 413 ? 'That video is too big. Use one under 250 MB.' : 'The upload did not work. Try again.'); };
       x.onerror = () => bad('The connection dropped. Try again.');
       x.open('POST', st.action); x.setRequestHeader('X-Up', '1'); x.send(body);
     });
