@@ -302,3 +302,14 @@ def test_script_overlays(m):
     for k, x in enumerate(["602 953 039 168 111 222", "602 953 039", "729", "6/49: 1 2 3 4 5 6. 6/58: 7 8 9 10 11 12", "Kumusta mga suki. Bukas na ang tindahan natin sa Greenhills", "Hello"]):
         p = s.read(x)[0]
         for f in (L.frame, L.red): f(f"/tmp/ov{k}{f.__name__}.png", s.strip(x, p, datetime.now(TZ)), p, "Guide / Hearing", "red/rays", "" if p else s.closing(x))
+
+
+def test_preview_and_chosen_style(m):
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    for k, h in (("sample", "Guide / Hearing"), ("red", "Pinaskuhan")):
+        r = c.post("/preview", data=dict(csrf=t, script="729, 260", layout=k, theme="gold/dots", hook=h)); assert r.status_code == 200 and Image.open(io.BytesIO(r.data)).size == (432, 768)
+    assert c.post("/preview", data=dict(csrf=t, script="", theme="../x", layout="z")).status_code == 200 and c.post("/preview").status_code == 400
+    assert not [x for x in os.listdir(m.db.MEDIA) if x.startswith("pv-")]
+    c.post("/script", data=dict(csrf=t, script="729, 260", layout="red", theme="gold/dots", hook="Pinaskuhan")); v = last(m); assert (v["layout"], v["theme"], v["hook"]) == ("red", "gold/dots", "Pinaskuhan")
+    c.post("/script", data=dict(csrf=t, script="729, 260", layout="x", theme="bad", hook="")); v = last(m); assert v["layout"] in ("sample", "red") and v["theme"].split("/")[0] in m.lotto.THEMES and v["hook"]

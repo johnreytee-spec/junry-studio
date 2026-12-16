@@ -44,3 +44,43 @@ if (sc && cn) {
   };
   sc.addEventListener('input', run); run();
 }
+
+// Home: live overlay preview, color and layout pickers, random numbers
+const st = document.getElementById('studio');
+if (st) {
+  const $ = n => st.elements[n], pv = document.getElementById('pv'), data = k => JSON.parse(st.dataset[k]), any = a => a[Math.floor(Math.random() * a.length)];
+  let timer, turn = 0, url;
+  const mark = () => st.querySelectorAll('[data-color]').forEach(b => b.setAttribute('aria-pressed', b.dataset.color === $('theme').value.split('/')[0]));
+  const draw = async () => {
+    const me = ++turn, f = new FormData();
+    ['csrf', 'script', 'theme', 'hook', 'layout'].forEach(k => f.set(k, $(k).value));
+    if (!f.get('script').trim()) f.set('script', sc.placeholder);
+    pv.classList.add('wait');
+    try {
+      const r = await fetch('/preview', {method: 'POST', body: f});
+      if (!r.ok || me !== turn) return;
+      const u = URL.createObjectURL(await r.blob()); pv.src = u; if (url) URL.revokeObjectURL(url); url = u;
+    } catch {} finally { if (me === turn) pv.classList.remove('wait'); }
+  };
+  const soon = ms => { clearTimeout(timer); timer = setTimeout(draw, ms); };
+  const line = () => { $('hook').value = any(data($('layout').value === 'red' ? 'tags' : 'hooks').filter(x => new Date().getMonth() === 11 || !/pasko|pasku/i.test(x))) || ''; };
+  st.addEventListener('input', e => { if (e.target.name === 'layout') { line(); soon(0); } else if (e.target.id === 'script') soon(350); });
+  st.querySelectorAll('[data-color]').forEach(b => b.onclick = () => { $('theme').value = b.dataset.color + '/' + $('theme').value.split('/')[1]; mark(); soon(0); });
+  document.getElementById('shuffle').onclick = () => { $('theme').value = any([...st.querySelectorAll('[data-color]')]).dataset.color + '/' + any(data('patterns')); line(); mark(); soon(0); };
+  st.querySelectorAll('[data-game]').forEach(b => b.onclick = () => {
+    const g = b.dataset.game, rnd = n => crypto.getRandomValues(new Uint32Array(1))[0] % n, top = g === '2D' ? 31 : +g.split('/')[1];
+    let t;
+    if (g === '3D') t = `3D: ${rnd(10)}${rnd(10)}${rnd(10)}`;
+    else if (g === '2D') t = `2D: ${1 + rnd(31)}, ${1 + rnd(31)}`;
+    else { const s = new Set(); while (s.size < 6) s.add(1 + rnd(top)); t = `${g}: ` + [...s].sort((x, y) => x - y).map(x => String(x).padStart(2, '0')).join(', '); }
+    const old = sc.value.trim();
+    sc.value = old ? old + (/[.!?]$/.test(old) ? ' ' : '. ') + t + '.' : `Guide hearing karon boss! ${t}.`;
+    sc.dispatchEvent(new Event('input', {bubbles: true})); soon(0);
+  });
+  const ph = pv.parentElement;
+  if (!matchMedia('(prefers-reduced-motion:reduce)').matches) st.addEventListener('pointermove', e => {
+    const r = ph.getBoundingClientRect(), c = v => Math.max(-1, Math.min(1, v));
+    ph.style.setProperty('--x', c((e.clientX - r.x - r.width / 2) / 500)); ph.style.setProperty('--y', c((e.clientY - r.y - r.height / 2) / 500));
+  });
+  line(); mark(); draw();
+}

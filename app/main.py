@@ -1,4 +1,5 @@
-import hmac, json, logging, os, secrets, threading, time, uuid
+import hmac, io, json, logging, os, secrets, threading, time, uuid
+from datetime import datetime
 from flask import Flask, abort, flash, redirect, render_template, request, send_from_directory, session, url_for
 from PIL import Image, ImageOps
 from pillow_heif import register_heif_opener
@@ -55,7 +56,10 @@ def headers(r):
 
 @app.context_processor
 def common():
-    return dict(csrf=session.get("csrf"), LABEL=LABEL, when=worker.when, running=db.flag("running"), test_mode=db.flag("test_mode"), tg_bot=db.get("tg_bot"), loads=json.loads, stamp=stamp())
+    n = {r["s"]: r["n"] for r in db.rows("SELECT kind='swap' s, COUNT(*) n FROM videos WHERE status IN ('still_review','waiting_flow','review','choosing') GROUP BY s")}
+    st = setup_steps()
+    left = sum(not x["ok"] and not x.get("optional") for x in st)
+    return dict(nav=dict(home=n.get(0, 0), swap=n.get(1, 0), settings=left), setup_done=sum(x["ok"] for x in st), setup_all=len(st), csrf=session.get("csrf"), LABEL=LABEL, when=worker.when, running=db.flag("running"), test_mode=db.flag("test_mode"), tg_bot=db.get("tg_bot"), loads=json.loads, stamp=stamp())
 
 
 def stamp():
@@ -136,6 +140,8 @@ def home():
     engine, sec = worker.script_engine(), int(db.get("duration"))
     cost = "Higgsfield credits ang gagamitin" if engine == "hf" else f"Mga ${engines.USD_STILL + engines.USD_SECOND * sec:.2f} ang singil ng Google bawat video"
     return render_template("home.html", page="home", active=active, cost=cost, draft=session.pop("draft", ""), max_words=script.words_limit(sec),
+                           layout=worker.style(), theme=worker.theme(), hooks=worker.looks.lines("hooks"), tags=worker.looks.lines("tags"), patterns=lotto.PATTERNS,
+                           swatches=[(k, l, *("#%02x%02x%02x" % lotto.THEMES[k][x] for x in ("top", "low", "line"))) for k, l in COLORS if k in lotto.THEMES],
                            need="me" if not worker.lotto_avatar() else "" if engine else "key", **d)
 
 
@@ -153,11 +159,44 @@ def save_key(k):
 def go():
     text, k = request.form.get("script", ""), request.form.get("gemini_key", "").strip()
     bad = save_key(k) if k else ""
-    i, err = (0, bad) if bad else worker.add_script(text)
+    i, err = (0, bad) if bad else worker.add_script(text, request.form.get("layout", ""), request.form.get("theme", ""), request.form.get("hook", ""))
     if not i:
         session["draft"] = text[:1500]  # never make him paste it again
         return back(err, "bad")
     return back(f"Ginagawa na ang #{i}." + (" Ipapadala ko sa Telegram kapag tapos." if db.get("tg_chat") else " Lalabas ito rito kapag tapos."))
+
+
+@app.post("/preview")
+def preview():
+    """The overlay exactly as it will be burned in, around a stand-in (or his latest) picture."""
+    f, red = request.form, request.form.get("layout") == "red"
+    text, theme = f.get("script", "").strip()[:1500], f.get("theme", "")
+    picks = script.read(text)[0]
+    hook = script.headline(text) or f.get("hook", "")[:60] or "Guide / Hearing"
+    n = f"pv-{uuid.uuid4().hex}.png"
+    p = engines.path(n)
+    try:
+        (lotto.red if red else lotto.frame)(p, script.strip(text, picks, datetime.now(worker.tz())), picks, hook, theme, "" if picks else script.closing(text))
+        top = Image.open(p).convert("RGBA").resize((432, 768))
+    finally:
+        if os.path.exists(p):
+            os.remove(p)
+    box = (0, 0, 432, 768) if red else (0, 228, 432, 471)
+    size = (box[2] - box[0], box[3] - box[1])
+    last = db.one("SELECT still FROM videos WHERE kind!='swap' AND still!='' AND is_test=0 ORDER BY (layout=?) DESC, id DESC LIMIT 1", "red" if red else "sample")
+    if last and os.path.exists(engines.path(last["still"])):
+        pic = ImageOps.fit(Image.open(engines.path(last["still"])).convert("RGB"), size, centering=(.5, .3))
+    else:
+        pic = Image.new("RGB", size, (206, 194, 255))
+        k = 190 if red else 150
+        face = Image.open(os.path.join(app.static_folder, "i", "face.webp")).convert("RGBA").resize((k, k))
+        pic.paste(face, ((size[0] - k) // 2, 120 if red else (size[1] - k) // 2), face)
+    out = Image.new("RGB", (432, 768))
+    out.paste(pic, box[:2])
+    out.paste(top, (0, 0), top)
+    b = io.BytesIO()
+    out.save(b, "JPEG", quality=88)
+    return b.getvalue(), 200, {"Content-Type": "image/jpeg", "Cache-Control": "no-store"}
 
 
 @app.get("/swap")
@@ -324,19 +363,23 @@ def setting_values():
     return s, {k: bool(s.pop(k)) for k in ("gemini_key", "tg_token", "buffer_key")}
 
 
+def setup_steps():
+    steps = [dict(title="Mga litrato mo", icon="face", why="Ito ang mukhang gagamitin sa lotto hints", ok=bool(worker.lotto_avatar())),
+             dict(title="Telegram", icon="phone", why="Dito mo ia-approve ang mga video", ok=bool(db.get("tg_chat"))),
+             dict(title="Facebook page", icon="horn", why="Dito ipo-post, sa pamamagitan ng Buffer", ok=bool(db.jget("buffer_channels"))),
+             dict(title="Google Gemini", icon="banana", why="Gumagawa ng larawan at video mo", ok=bool(db.get("gemini_key"))),
+             dict(title="Higgsfield", icon="swap", why="Para sa pag-swap ng mukha sa Reels", ok=bool(db.get("hf_ok")), optional=db.get("engine") != "hf"),
+             dict(title="ChatGPT (GPT Astra)", icon="robot", why="Nag-e-edit at sumisilip kung may mali", ok=bool(db.get("gpt_ok")), optional=True)]
+    return steps
+
+
 @app.get("/settings")
 def settings():
     editor.login_check()
     s, has = setting_values()
     n, sec = len(worker.times("lotto_slots")), int(s["duration"])
     usd = engines.USD_STILL + engines.USD_SECOND * sec
-    ids = ("me", "telegram", "buffer", "gemini", "higgsfield", "astra")
-    steps = [dict(title="Mga litrato mo", icon="face", why="Ito ang mukhang gagamitin sa lotto hints", ok=bool(worker.lotto_avatar())),
-             dict(title="Telegram", icon="phone", why="Dito mo ia-approve ang mga video", ok=bool(s["tg_chat"])),
-             dict(title="Facebook page", icon="horn", why="Dito ipo-post, sa pamamagitan ng Buffer", ok=bool(db.jget("buffer_channels"))),
-             dict(title="Google Gemini", icon="banana", why="Gumagawa ng larawan at video mo", ok=has["gemini_key"]),
-             dict(title="Higgsfield", icon="swap", why="Para sa pag-swap ng mukha sa Reels", ok=bool(s["hf_ok"]), optional=s["engine"] != "hf"),
-             dict(title="ChatGPT (GPT Astra)", icon="robot", why="Nag-e-edit at sumisilip kung may mali", ok=bool(s["gpt_ok"]), optional=True)]
+    steps, ids = setup_steps(), ("me", "telegram", "buffer", "gemini", "higgsfield", "astra")
     left = [i for i, x in zip(ids, steps) if not x["ok"] and not x.get("optional")]
     want = request.args.get("open")
     return render_template("settings.html", page="settings", s=s, has=has, steps=steps, left=left, done_n=sum(x["ok"] for x in steps), open=want if want in ids else (left or [""])[0],
