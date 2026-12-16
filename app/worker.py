@@ -130,6 +130,15 @@ def reject(i):
     return "Rejected. It will not be posted." if db.move(i, OPEN + ("choosing",), "rejected") else "This video is already done."
 
 
+def delete(i):
+    """Removes the files for good. The empty row stays hidden, so Autopilot does not fill the same time slot again."""
+    v = db.video(i)
+    if not v or not db.move(i, ("review", "still_review", "waiting_flow", "failed", "rejected", "expired"), "deleted"):
+        return False
+    drop_files(v)
+    return True
+
+
 def recreate(i, notes=""):
     v = db.video(i)
     if not v or v["status"] not in ("review", "still_review", "waiting_flow", "failed", "rejected"):
@@ -459,13 +468,17 @@ def recover():
 
 def clean():
     for v in db.rows("SELECT id,file,raw,src,still FROM videos WHERE status IN ('scheduled','rejected','expired') AND updated<? AND slot_at<?", time.time() - 14 * 86400, time.time() - 14 * 86400):
-        for k in ("file", "raw", "src", "still"):
-            if v[k] and os.path.exists(engines.path(v[k])):
-                os.remove(engines.path(v[k]))
-        for k in ("raw", "src"):
-            for f in voice.copies(v[k]) if v[k] else []:
-                os.remove(f)
-        db.run("UPDATE videos SET file='',raw='',src='',still='' WHERE id=?", v["id"])
+        drop_files(v)
+
+
+def drop_files(v):
+    for k in ("raw", "src"):
+        for f in voice.copies(v[k]) if v[k] else []:
+            os.remove(f)
+    for k in ("file", "raw", "src", "still"):
+        if v[k] and os.path.exists(engines.path(v[k])):
+            os.remove(engines.path(v[k]))
+    db.run("UPDATE videos SET file='',raw='',src='',still='' WHERE id=?", v["id"])
 
 
 def loop(step, every):

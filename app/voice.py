@@ -26,7 +26,7 @@ def call(method, path, key="", **k):
         code = msg = ""
     low = (code + " " + msg).lower()
     if "quota" in low or "credit" in low or r.status_code == 402:
-        raise EngineError("your ElevenLabs plan or credits do not cover this")
+        raise EngineError("your ElevenLabs plan or credits do not cover this" + (f" ({msg[:160].rstrip('.')})" if msg else ""))
     if "permission" in low:
         raise EngineError("the ElevenLabs key is missing a permission. Turn on Voices (read) and Voice Changer for it")
     if r.status_code == 401:

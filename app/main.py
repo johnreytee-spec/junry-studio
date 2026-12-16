@@ -316,6 +316,13 @@ def swap():
     return back(f"Added to the queue as #{i}.", to="/swap")
 
 
+@app.post("/rejected/delete")
+def delete_rejected():
+    swaps = request.form.get("swap") == "1"
+    n = sum(worker.delete(v["id"]) for v in db.rows("SELECT id FROM videos WHERE status='rejected' AND (kind='swap')=?", int(swaps)))
+    return back(f"Deleted {n} {'video' if n == 1 else 'videos'}.", to="/swap" if swaps else "/")
+
+
 @app.post("/videos/<int:i>/<act>")
 def act(i, act):
     v = db.video(i) or abort(404)
@@ -326,6 +333,8 @@ def act(i, act):
         return back(worker.approve(i, act == "now"), to=to)
     if act == "still":
         return back(worker.approve_still(i), to=to)
+    if act == "delete":
+        return back(*(("Deleted.", "ok") if worker.delete(i) else ("This video cannot be deleted now.", "bad")), to=to)
     if act == "reject":
         return back(worker.reject(i), to=to)
     if act == "recreate":

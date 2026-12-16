@@ -7,7 +7,7 @@ document.addEventListener('click', e => {
   else { const r = document.createRange(); r.selectNodeContents(el); getSelection().removeAllRanges(); getSelection().addRange(r); if (el.select) el.select(); document.execCommand('copy'); done(); }
 });
 document.addEventListener('submit', e => {
-  const q = e.target.dataset.confirm;
+  const q = (e.submitter && e.submitter.dataset.confirm) || e.target.dataset.confirm;
   if (q && !confirm(q)) return e.preventDefault();
   setTimeout(() => e.target.querySelectorAll('button').forEach(b => b.disabled = true));
 });

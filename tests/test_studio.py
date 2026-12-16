@@ -522,3 +522,15 @@ def test_music(m, tmp_path, monkeypatch):
     for x in M.BUILT:
         full, mid = (float(re.search(r"mean_volume: (-?[\d.]+)", subprocess.run(["ffmpeg", "-hide_banner", "-i", os.path.join(M.HERE, x["file"]), "-af", f + "volumedetect", "-f", "null", "-"], capture_output=True, text=True).stderr)[1]) for f in ("", "highpass=f=300:poles=2,highpass=f=300:poles=2,"))
         assert full - mid < 6, (x["id"], full, mid)
+
+
+def test_delete(m):
+    W, D = m.worker, m.db; D.put("gemini_key", ""); D.put("running", 0); c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    def up(): c.post("/script", data={"csrf": t, "mode": "flow", "script": "Guide boss! 729, 260", "clip": (io.BytesIO(S["mp4"]), "a.mp4")}, content_type="multipart/form-data"); W.step_make(); return last(m)
+    vs = [up() for _ in range(3)]; gone = lambda v: not any(os.path.exists(m.engines.path(v[k])) for k in ("file", "raw", "still"))
+    c.post(f"/videos/{vs[0]['id']}/delete", data={"csrf": t}); assert D.video(vs[0]["id"])["status"] == "deleted" and gone(vs[0]) and not gone(vs[1])
+    c.post(f"/videos/{vs[1]['id']}/reject", data={"csrf": t}); assert "Delete all" in c.get("/").data.decode()
+    assert b"Deleted 1 video." in c.post("/rejected/delete", data={"csrf": t}, follow_redirects=True).data and gone(vs[1]) and D.video(vs[2]["id"])["status"] == "review" and not gone(vs[2])
+    h = c.get("/").data.decode(); assert f"#{vs[0]['id']} " not in h and f"#{vs[1]['id']} " not in h and "Delete all" not in h
+    D.upd(vs[2]["id"], status="generating"); c.post(f"/videos/{vs[2]['id']}/delete", data={"csrf": t}); assert not gone(vs[2])
