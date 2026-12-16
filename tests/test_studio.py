@@ -534,3 +534,14 @@ def test_delete(m):
     assert b"Deleted 1 video." in c.post("/rejected/delete", data={"csrf": t}, follow_redirects=True).data and gone(vs[1]) and D.video(vs[2]["id"])["status"] == "review" and not gone(vs[2])
     h = c.get("/").data.decode(); assert f"#{vs[0]['id']} " not in h and f"#{vs[1]['id']} " not in h and "Delete all" not in h
     D.upd(vs[2]["id"], status="generating"); c.post(f"/videos/{vs[2]['id']}/delete", data={"csrf": t}); assert not gone(vs[2])
+
+
+def test_bisaya_writer(m, tmp_path, monkeypatch):
+    X, D = m.writer, m.db; c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    assert all(X.good(x) for x in X.LINES + X.PASKO) and all(m.worker.script.lang(x, "bisaya") == "bisaya" for x in X.LINES + X.PASKO)
+    ask = lambda: c.post("/write", data={"csrf": t}).get_json()["line"]
+    got = [ask() for _ in range(10)]; assert len(set(got)) >= 9 and not set(got) - set(X.LINES + X.PASKO)
+    for x in X.LINES + X.PASKO: full = x + " 3D: 670. 2D: 21, 23."; assert m.worker.script.seconds(m.worker.script.spoken(full, "bisaya", "spanish", True), 10), x
+    D.put("gpt_ok", 1); X.editor.BIN = fake_codex(tmp_path, monkeypatch, "json.dump(dict(lines=['Boss ayaw sa pagdali kay naa koy ichika nimo','Sigurado gyud ang daog nato karon mga boss ko','Boss 670 ang numero nato karong adlawa ha','Mubo ra']),open(a[a.index('-o')+1],'w'))")
+    X.refill(); assert D.jget("lines_new") == ["Boss ayaw sa pagdali kay naa koy ichika nimo"]; monkeypatch.setattr(X, "refill", lambda: None); assert ask() == "Boss ayaw sa pagdali kay naa koy ichika nimo" and ask() in X.LINES + X.PASKO

@@ -98,3 +98,4 @@ body:has(.rail){padding-left:132px}main{max-width:1640px;padding:20px 24px 40px}
 .tunes{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px;margin:6px 0 18px}.tune{display:grid;gap:8px;padding:14px;border-radius:20px;background:#f6f3ff;box-shadow:var(--in)}.tune .opt{margin:0}.tune audio{width:100%;height:38px}.make p.tunenote{margin:12px 0 0;max-width:none;display:block;font-size:.95rem}.tunenote a{color:#fff;text-decoration:underline}
 #tunes .seg{display:grid;grid-template-columns:repeat(3,1fr);max-width:420px}#music h3{margin:34px 0 10px}#tunes>.opt{margin:14px 0}
 .hd .right{margin-left:auto}
+#write{display:inline-flex;align-items:center;gap:8px;margin-top:12px;min-height:46px;padding:6px 18px 6px 12px;border-radius:18px}#write img{width:30px;height:30px}

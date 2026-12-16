@@ -127,6 +127,21 @@ if (st) {
     sc.value = old ? old + (/[.!?]$/.test(old) ? ' ' : '. ') + t + '.' : `Guide hearing karon boss! ${t}.`;
     sc.dispatchEvent(new Event('input', {bubbles: true})); soon(0);
   });
+  // A new Bisaya script in one press. Numbers already in the box stay; an empty box gets a 3D and a 2D.
+  const wr = document.getElementById('write');
+  wr.onclick = async () => {
+    const t = wr.querySelector('span'), nums = (sc.value.match(/(?:3D|2D|6\/\d\d)\s*:\s*\d[\d, ]*\d/gi) || []).map(x => x.trim()), d = new FormData();
+    if (st.wrote !== sc.value && sc.value.trim() && !confirm('Replace the words in the box? Your numbers stay.')) return;
+    d.set('csrf', st.querySelector('[name=csrf]').value); wr.disabled = true;
+    try {
+      const r = await fetch('/write', {method: 'POST', body: d}); if (!r.ok) throw 0;
+      sc.value = (await r.json()).line + (nums.length ? ' ' + nums.join('. ') + '.' : '');
+      if (!nums.length) ['3D', '2D'].forEach(g => st.querySelector(`[data-game="${g}"]`).click());
+      st.wrote = sc.value; st.filled = false; t.textContent = 'Write another one';
+      sc.dispatchEvent(new Event('input', {bubbles: true})); soon(0);
+    } catch { t.textContent = 'That did not work. Try again'; }
+    wr.disabled = false;
+  };
   const ph = pv.parentElement;
   if (!matchMedia('(prefers-reduced-motion:reduce)').matches) st.addEventListener('pointermove', e => {
     const r = ph.getBoundingClientRect(), c = v => Math.max(-1, Math.min(1, v));

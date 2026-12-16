@@ -46,6 +46,7 @@ SIX = {g.split("/")[1]: g for g in lotto.NIGHT}
 GAME = re.compile(r"\b6\s*/\s*(?P<a>42|45|49|55|58)\b|\b(?:six|sais)[\s/]+(?P<b>forty[\s-]two|forty[\s-]five|forty[\s-]nine|fifty[\s-]five|fifty[\s-]eight)\b"
                   r"|(?P<d3>\b(?:3|three|tres)\s*-?\s*d\b|\bswertres\b|\bsuertres\b|\blast\s+three\b)|(?P<d2>\b(?:2|two|dos)\s*-?\s*d\b|\bez\s?2\b|\blast\s+two\b)", re.I)
 BIS = set("ug karon naa unsa kini kana nato ninyo kamo mo ni ko adlaw gabii ugma hearing banati molusot molusotay bagdokan unta dili wala kay gyud jud imong atong mao tanan".split())
+BIS = set(BIS) | set("atong inyong imong akong nimo naa ania kini kaayo lang karon karong lingaw mo diha pud sab gyud basin andama andam dili nga aron kay hapit pang-noche daghan ug og sa-kadiyot unsa ngano asa kanimo nato mao".split()) - {"nga", "lang", "kay", "mo"}
 TAG = set("ng at po ito natin tayo ninyo kayo ngayon araw gabi bukas sana hindi yung iyong ating lang eto ang aking siya tulad".split())
 
 

@@ -4,7 +4,7 @@ from flask import Flask, abort, flash, redirect, render_template, request, send_
 from PIL import Image, ImageOps
 from pillow_heif import register_heif_opener
 from werkzeug.security import check_password_hash, generate_password_hash
-from . import buffer, db, designs, editor, engines, hf, lotto, music, script, telegram, voice, worker
+from . import buffer, db, designs, editor, engines, hf, lotto, music, script, telegram, voice, worker, writer
 from .common import EngineError
 
 register_heif_opener()  # iPhone photos
@@ -224,6 +224,11 @@ def flow_prompts():
     return dict(seconds=sec, ratio="16:9 landscape" if boxed else "9:16 portrait", place=look["place"].split("|")[0].strip(), wear=look["outfit"], film=worker.looks.film(look)["name"], long=not script.seconds(spoken, cap), photo=f"/media/{a['images'][0]}",
                 picture=worker.looks.still_prompt(look, min(5, len(a["images"])), "", boxed),
                 video=worker.looks.video_prompt(spoken, a, sec, tongue, "", look, db.flag("point")), says=spoken)
+
+
+@app.post("/write")
+def write_line():
+    return {"line": writer.line()}
 
 
 @app.post("/preview")
