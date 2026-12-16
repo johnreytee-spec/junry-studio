@@ -45,12 +45,12 @@ Temple of Leah, Busay, Cebu City | grand Roman-style temple, tall columns, stone
 TAGS = """Pinaskuhan
 Guide ni boss
 Hearing karon
-Para sa mga suki"""
+Para sa mga Boss ug Madam"""
 HOOKS = """Guide / Hearing Karon
 Boss, / Naa na ang Guide
 Unta / Molusot Ni
 Good Luck / Mga Boss
-Andam na / Mga Suki?
+Andam na / Boss ug Madam?
 Hearing / Sa Adlaw
 Naa na / Ang Numero
 Pilia na / Imong Numero
@@ -61,7 +61,7 @@ Kalma lang, / Boss"""
 TAGS = """Pinaskuhan
 Guide ni Boss
 Hearing Karon
-Para sa mga Suki
+Para sa mga Boss ug Madam
 Numero sa Adlaw
 Good Luck, Boss
 Regalo sa Pasko

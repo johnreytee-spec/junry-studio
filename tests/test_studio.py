@@ -543,5 +543,5 @@ def test_bisaya_writer(m, tmp_path, monkeypatch):
     ask = lambda: c.post("/write", data={"csrf": t}).get_json()["line"]
     got = [ask() for _ in range(10)]; assert len(set(got)) >= 9 and not set(got) - set(X.LINES + X.PASKO)
     for x in X.LINES + X.PASKO: full = x + " 3D: 670. 2D: 21, 23."; assert m.worker.script.seconds(m.worker.script.spoken(full, "bisaya", "spanish", True), 10), x
-    D.put("gpt_ok", 1); X.editor.BIN = fake_codex(tmp_path, monkeypatch, "json.dump(dict(lines=['Boss ayaw sa pagdali kay naa koy ichika nimo','Sigurado gyud ang daog nato karon mga boss ko','Boss 670 ang numero nato karong adlawa ha','Mubo ra']),open(a[a.index('-o')+1],'w'))")
+    D.put("gpt_ok", 1); X.editor.BIN = fake_codex(tmp_path, monkeypatch, "json.dump(dict(lines=['Boss ayaw sa pagdali kay naa koy ichika nimo','Sigurado gyud ang daog nato karon mga boss ko','Boss 670 ang numero nato karong adlawa ha','Mubo ra','Mga suki ayaw sa pagdali kay naa koy ichika']),open(a[a.index('-o')+1],'w'))")
     X.refill(); assert D.jget("lines_new") == ["Boss ayaw sa pagdali kay naa koy ichika nimo"]; monkeypatch.setattr(X, "refill", lambda: None); assert ask() == "Boss ayaw sa pagdali kay naa koy ichika nimo" and ask() in X.LINES + X.PASKO
