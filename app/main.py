@@ -345,7 +345,7 @@ def act(i, act):
     if act == "reject":
         return back(worker.reject(i), to=to)
     if act == "recreate":
-        return back(worker.recreate(i, request.form.get("notes", "")), to=to)
+        return back(worker.recreate(i, request.form.get("notes", ""), request.form.get("layout", "")), to=to)
     if act == "repost":
         return back(worker.retry_post(i), to=to)
     if act == "choose":

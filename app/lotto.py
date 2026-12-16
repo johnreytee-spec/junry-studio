@@ -502,6 +502,7 @@ def burn(src, out, draw, picks, hook="", layout="sample", edit=None, theme="red"
         files.append(f"{png}{k}.png")
         it["im"].save(files[-1], compress_level=1)
     fc, n = "", len(parts_in)
+    fx, fy = e.get("face_x", .5), e.get("face_y", .33 if h > w else .4)  # where his face is, from the AI editor when it looked
     for k, (a, b) in enumerate(parts_in):
         fc += f"[0:v]trim={a:.3f}:{b:.3f},setpts=PTS-STARTPTS"
         if k % 2:  # every other piece sits a touch closer, so a cut reads as a new angle and not as a jump
@@ -510,7 +511,7 @@ def burn(src, out, draw, picks, hook="", layout="sample", edit=None, theme="red"
         if sound:
             fc += f"[0:a]atrim={a:.3f}:{b:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.015,afade=t=out:st={max(0, b - a - .015):.3f}:d=0.015[a{k}];"
     fc += "".join(f"[v{k}]" + (f"[a{k}]" if sound else "") for k in range(n)) + f"concat=n={n}:v=1:a={int(sound)}[cut]" + ("[snd];" if sound else ";")
-    fc += (f"[cut]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}:(iw-ow)/2:(ih-oh)*0.25,"
+    fc += (f"[cut]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}:'clip(iw*{fx:.3f}-ow/2,0,iw-ow)':'clip(ih*{fy:.3f}-oh*0.48,0,ih-oh)',"
           f"eq=brightness={e['brightness']:.3f}:contrast={e['contrast']:.3f}:saturation={e['saturation']:.3f}")
     # a quick punch-in on the first frames, then the editor's slow push
     fc += f",scale=w='2*trunc({W}*(1+0.14*exp(-7*t)+{e['zoom']:.3f}*t/{total:.3f})/2)':h=-2:eval=frame,crop={W}:{H}"

@@ -9,8 +9,8 @@ from .common import EngineError
 log = logging.getLogger("editor")
 BIN = os.environ.get("CODEX_BIN", "codex")
 LIMITS = {"trim_start": (0, 2), "trim_end": (0, 2), "zoom": (0, .12), "brightness": (-.06, .06), "contrast": (.92, 1.12), "saturation": (.88, 1.18)}
-SCHEMA = {"type": "object", "additionalProperties": False, "required": [*LIMITS, "keep_pauses", "music", "music_db", "problems", "summary"],
-          "properties": {**{k: {"type": "number"} for k in LIMITS}, "keep_pauses": {"type": "array", "items": {"type": "integer"}}, "music": {"type": "integer"}, "music_db": {"type": "number"}, "problems": {"type": "array", "items": {"type": "string"}}, "summary": {"type": "string"}}}
+SCHEMA = {"type": "object", "additionalProperties": False, "required": [*LIMITS, "keep_pauses", "face_x", "face_y", "music", "music_db", "problems", "summary"],
+          "properties": {**{k: {"type": "number"} for k in LIMITS}, "keep_pauses": {"type": "array", "items": {"type": "integer"}}, "face_x": {"type": "number"}, "face_y": {"type": "number"}, "music": {"type": "integer"}, "music_db": {"type": "number"}, "problems": {"type": "array", "items": {"type": "string"}}, "summary": {"type": "string"}}}
 _login = {}
 
 
@@ -96,6 +96,7 @@ Return the edit:
 keep_pauses: numbers of pauses to leave in, only where the stills show him doing something worth watching, such as pointing down. Usually an empty list, at most one.
 trim_start, trim_end: seconds to cut.
 zoom: extra slow push-in over the clip, 0 to 0.12. Use little or none if the camera already moves in.
+face_x, face_y: where the middle of his face usually is in the stills, as a fraction of the width from the left and of the height from the top, 0 to 1. The clip may be cropped around this point.
 music: the number of the background track that fits the place, the mood and the cuts best: {"; ".join(f"{k}: {t['name']} ({t['mood']})" for k, t in enumerate(songs)) or "none, return 0"}.
 music_db: make that track a little quieter or louder than usual, -3 to 3. Usually 0. His voice must stay clear.
 brightness -0.06 to 0.06, contrast 0.92 to 1.12, saturation 0.88 to 1.18: correct only what the stills need.
@@ -116,6 +117,9 @@ summary: one short plain English sentence on what you changed. You cannot hear t
         e["trim_start"], e["trim_end"] = min(e["trim_start"], head), min(e["trim_end"], tail)
         if gaps:
             e["parts"] = lotto.tighten(src, [k for k in j.get("keep_pauses", []) if isinstance(k, int)][:1])
+        for k in ("face_x", "face_y"):
+            if isinstance(j.get(k), (int, float)) and .05 < j[k] < .95:
+                e[k] = float(j[k])
         if songs:
             k = j.get("music")
             e["music"] = music.bed(songs[k] if isinstance(k, int) and 0 <= k < len(songs) else songs[0], float(j.get("music_db") or 0))

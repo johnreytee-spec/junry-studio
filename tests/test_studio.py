@@ -376,7 +376,7 @@ def test_own_flow_video(m):
     go(clip=(io.BytesIO(b"nope"), "a.mp4")); assert not last(m)
     go(clip=(io.BytesIO(S["mp4"]), "flow.mp4"), layout="viral", theme="gold/dots"); v = last(m); assert v["raw"] and v["still"] and v["layout"] == "viral"
     m.worker.step_make(); v = last(m); assert v["status"] == "review", v["error"]; assert m.lotto.probe(m.engines.path(v["file"]))[:2] == (1080, 1920) and not m.db.rows("SELECT id FROM spend") and not [1 for p, _ in S["calls"] if "interactions" in p]
-    c.post(f"/videos/{v['id']}/recreate", data={"csrf": t}); w = last(m); assert w["status"] == "queued" and w["layout"] != "viral" and not m.worker.designs.wide(w["layout"])
+    c.post(f"/videos/{v['id']}/recreate", data={"csrf": t}); w = last(m); assert w["status"] == "queued" and w["layout"] == "viral" and w["theme"] == v["theme"]
     m.worker.step_make(); assert last(m)["status"] == "review" and not [1 for p, _ in S["calls"] if "interactions" in p]
     d = c.post("/flow", data=dict(csrf=t, script="Guide boss! 729, 260", layout="fire")).get_json(); assert d["ratio"].startswith("16:9") and "Ania ra sa ubos" in d["video"] and "siyete" not in d["video"] and "Cebu" in d["picture"] and not d["long"]
 
@@ -584,3 +584,15 @@ def test_prompts_use_plain_words(m):
     for _ in range(150):
         k = L.pick(); p = (L.still_prompt(k, 2) + L.video_prompt("Boss", a, 10, "bisaya", "", k)).lower()
         assert not re.findall(r"\b(?:casino|cash|skin|chest|throat|secret|shouts?|shoot|blood|naked|nude|sexy|bed|gambl\w*|lotto|bets?)\b", p), re.findall(r"\b(?:casino|cash|skin|chest|throat|secret|shouts?|shoot|bed|lotto)\b", p)
+
+
+def test_template_is_what_he_picked(m):
+    D, W = m.db, m.worker; D.put("gemini_key", ""); D.put("running", 0); c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    wide = next(k for k in W.designs.ALL if W.designs.wide(k)); full = next(k for k in W.designs.ALL if not W.designs.wide(k))
+    c.post("/script", data={"csrf": t, "mode": "flow", "script": "Guide boss! 729, 260", "layout": wide, "theme": "gold/dots", "clip": (io.BytesIO(S["mp4"]), "a.mp4")}, content_type="multipart/form-data"); W.step_make()
+    v = last(m); assert v["layout"] == wide and v["theme"] == "gold/dots" and v["status"] == "review", v["error"]  # the clip is portrait, the template is not: it stays his choice
+    h = c.get("/").data.decode(); assert f'value="{wide}" selected' in h and "Surprise me" in h
+    again = lambda **k: (c.post(f"/videos/{v['id']}/recreate", data={"csrf": t, **k}), W.step_make(), last(m))[2]
+    assert (again()["layout"], last(m)["theme"]) == (wide, "gold/dots") and again(layout=full)["layout"] == full and last(m)["status"] == "review"
+    n = again(layout="new")["layout"]; assert n != full and not W.designs.wide(n)

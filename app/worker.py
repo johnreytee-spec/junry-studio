@@ -139,7 +139,7 @@ def delete(i):
     return True
 
 
-def recreate(i, notes=""):
+def recreate(i, notes="", layout=""):
     v = db.video(i)
     if not v or v["status"] not in ("review", "still_review", "waiting_flow", "failed", "rejected"):
         return "This can no longer be recreated."
@@ -147,18 +147,21 @@ def recreate(i, notes=""):
         return "The draw for this hint is over."
     if v["kind"] == "swap" and not (v["src"] or v["url"]):
         return "The source video is gone. Add the Reel again."
-    notes = notes.strip()[:800]
+    notes, change = notes.strip()[:800], {}
+    if layout == "new":  # only when he asks for a surprise
+        change = dict(theme=theme(), layout=lotto.R.choice([k for k in designs.ALL if designs.wide(k) == designs.wide(v["layout"]) and k != v["layout"] and designs.SEASONAL.get(k, 0) in (0, datetime.now(tz()).month)]))
+    elif layout in designs.ALL:
+        change = dict(layout=layout)
     f = dict(notes=notes, error="", tries=0, retry_at=0, request_id="", file="", prompt="")
     if v["kind"] == "lotto" and not v["still_ok"]:
         if v["still_tries"] >= 2 and v["still"]:
             return "Two pictures were already made for this. Use this one or reject it."
         f.update(still="", look=v["look"] if notes else "")
     elif v["kind"] == "script" and v["src"]:
-        same = [k for k in designs.ALL if designs.wide(k) == designs.wide(v["layout"]) and k != v["layout"] and designs.SEASONAL.get(k, 0) in (0, datetime.now(tz()).month)]
-        f.update(raw=v["src"], layout=lotto.R.choice(same), theme=theme())
-        return "Making it again with a different template." if db.move(i, v["status"], "queued", **f) else "This can no longer be recreated."
+        f.update(raw=v["src"], **change)
+        return f"Making it again with the {designs.ALL[change.get('layout', v['layout'])][0]} template." if db.move(i, v["status"], "queued", **f) else "This can no longer be recreated."
     elif v["kind"] == "script" and v["status"] != "failed" and not notes:
-        f.update(raw="", interaction_id="", still="", still_ok=0, look="", hook=v["hook"] or hook(v["layout"]), theme=theme())
+        f.update(raw="", interaction_id="", still="", still_ok=0, look="", hook=v["hook"] or hook(v["layout"]), **change)
     elif v["status"] != "failed" or v["file"]:
         f["raw"] = ""
         if not notes:

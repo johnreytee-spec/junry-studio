@@ -102,11 +102,14 @@ if (st) {
   };
   const soon = ms => { clearTimeout(timer); timer = setTimeout(draw, ms); };
   const lays = [...document.querySelectorAll('#templates [name=layout]')], at = () => lays.findIndex(x => x.checked);
-  const name = () => { const t = lays[at()].closest('.th'), r = document.getElementById('ratio'); document.getElementById('tname').textContent = t.textContent.trim(); if (r) r.textContent = t.dataset.kind === 'wide' ? '16:9 landscape' : '9:16 portrait'; };
-  const pick = i => { lays[(i + lays.length) % lays.length].checked = true; line(); name(); soon(0); };
+  const name = () => { const t = lays[at()].closest('.th'), r = document.getElementById('ratio'); document.getElementById('tname').textContent = t.textContent.trim(); if (r) r.textContent = t.dataset.kind === 'wide' ? '16:9 landscape' : '9:16 portrait'; if (st.fits) st.fits(); };
+  // Come back to the template and color he used last
+  const keepLook = () => { try { localStorage.setItem('look', JSON.stringify({layout: lays[at()].value, theme: $('theme').value})); } catch {} };
+  try { const was = JSON.parse(localStorage.getItem('look')), x = was && lays.find(l => l.value === was.layout); if (x) { x.checked = true; if (/^\w+\/\w+$/.test(was.theme)) $('theme').value = was.theme; } } catch {}
+  const pick = i => { lays[(i + lays.length) % lays.length].checked = true; line(); name(); keepLook(); soon(0); };
   st.querySelectorAll('[data-go]').forEach(b => b.onclick = () => pick(at() + +b.dataset.go));
   const gal = document.getElementById('templates');
-  gal.addEventListener('input', () => { line(); name(); soon(0); });
+  gal.addEventListener('input', () => { line(); name(); keepLook(); soon(0); });
   gal.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => {
     gal.querySelectorAll('[data-filter]').forEach(x => x.setAttribute('aria-pressed', x === b));
     gal.querySelectorAll('.th').forEach(t => t.hidden = b.dataset.filter !== 'all' && t.dataset.kind !== b.dataset.filter);
@@ -117,7 +120,7 @@ if (st) {
   // Enter in this box must not start a video
   $('hook').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
   document.getElementById('newtext').onclick = () => { const was = $('hook').value; st.own = false; for (let k = 0; k < 9; k++) { line(); if ($('hook').value !== was) break; } st.own = true; soon(0); };
-  st.querySelectorAll('[data-color]').forEach(b => b.onclick = () => { $('theme').value = b.dataset.color + '/' + $('theme').value.split('/')[1]; mark(); soon(0); });
+  st.querySelectorAll('[data-color]').forEach(b => b.onclick = () => { $('theme').value = b.dataset.color + '/' + $('theme').value.split('/')[1]; mark(); keepLook(); soon(0); });
   st.querySelectorAll('[data-draw]').forEach(b => b.onclick = () => { $('draw').value = b.dataset.draw; soon(0); });
   document.getElementById('shuffle').onclick = () => { $('theme').value = any([...st.querySelectorAll('[data-color]')]).dataset.color + '/' + any(data('patterns')); mark(); pick(Math.floor(Math.random() * lays.length)); };
   st.querySelectorAll('[data-game]').forEach(b => b.onclick = () => {
@@ -181,6 +184,12 @@ if (st) {
       st.filled = !!sc.value.trim(); next();
     };
     const keep = () => { try { localStorage.setItem('script', JSON.stringify({text: sc.value, at: Date.now()})); } catch {} };
+    // His template is never changed for him. A clip of the other shape is cropped around his face.
+    const fits = () => {
+      if (!st.shape || !clip.files[0]) return;
+      fit.textContent = kind() === st.shape ? 'Your video fits this template.' : `${document.getElementById('tname').textContent} stays. Your video will be cropped around your face.`;
+    };
+    st.fits = fits;
     clip.addEventListener('change', () => {
       const f = clip.files[0]; document.getElementById('clipname').textContent = f ? f.name : '2. Choose your Flow video';
       if (!f) return next();
@@ -189,9 +198,7 @@ if (st) {
       v.onloadedmetadata = () => {
         URL.revokeObjectURL(v.src);
         const want = v.videoWidth > v.videoHeight ? 'wide' : 'full';
-        gal.querySelector(`[data-filter=${want}]`).click();
-        if (kind() !== want) { const ok = lays.map((x, i) => i).filter(i => lays[i].closest('.th').dataset.kind === want); pick(any(ok)); fit.textContent = 'Template changed to fit your video.'; }
-        else fit.textContent = 'Your video fits this template.';
+        st.shape = want; fits();
         next();
       };
     });
