@@ -158,21 +158,37 @@ def closing(text):
     return s[-1] if s else ""
 
 
-def strip(text, picks, now):
-    """Game and date for the colored strip. The script's own date wins."""
-    games = list(dict.fromkeys(p["game"] for p in picks))
-    name = " + ".join(games) if games and games[0] in ("3D", "2D") else " + ".join(g if g == "LOTTO" else "LOTTO " + g for g in games)
-    d = re.search(DATE, text, re.I)
+def draw_hour(text, picks, now, pick=0):
+    """14, 17 or 21. The owner's button wins, then the script's own words, then the next draw. 0 when there is no draw to show."""
     h = re.search(r"\b(2|5|9)(?::00)?\s*pm\b", text, re.I)
     c = re.search(r"\balas[\s-]+(dos|singko|nuwebe|nwebe)\b", text, re.I)
-    hour = HOUR[int(h[1])] if h else CLOCK[c[1].lower()] if c else None
+    said = HOUR[int(h[1])] if h else CLOCK[c[1].lower()] if c else 0
+    if picks and all(p["game"] not in ("3D", "2D") for p in picks):
+        return 21  # six-number games are only drawn at 9 PM
+    if not picks:
+        return said
+    return pick if pick in (14, 17, 21) else said or next((x for x in (14, 17, 21) if now.hour < x), 14)
+
+
+def strip(text, picks, now, pick=0):
+    """Game, date with year, and draw time for the colored strip. The script's own date wins."""
+    games = list(dict.fromkeys(p["game"] for p in picks))
+    six = [g for g in games if "/" in g]
+    name = " + ".join([g for g in games if g in ("3D", "2D")] + (["LOTTO " + " + ".join(six)] if six else ["LOTTO"] if "LOTTO" in games else []))
+    hour = draw_hour(text, picks, now, pick)
+    d = re.search(DATE, text, re.I)
     if d:
         day = re.sub(r"\s+", " ", d.group())
+        m = re.match(r"[^\W\d_]+", day)[0].lower()
+        n = next((k % 12 + 1 for k, x in enumerate("january february march april may june july august september october november december enero pebrero marso abril mayo hunyo hulyo agosto setyembre oktubre nobyembre disyembre".split()) if x.startswith(m)), now.month)
+        day = datetime(2000, n, 1).strftime("%b") + re.sub(r"^\.", "", day[len(m):])
+        if not re.search(r"20\d\d", day):
+            day += f", {now.year + (n < now.month - 6)}"
     else:
         x = now
         if re.search(r"\b(ugma|bukas|tomorrow)\b", text, re.I) or (hour and now.hour >= hour):
             x = now + timedelta(days=1)
-        day = f"{x.strftime('%b')} {x.day}"
-    when = day + (f", {datetime(2000, 1, 1, hour).strftime('%I%p').lstrip('0')} draw" if hour else "")
+        day = f"{x.strftime('%b')} {x.day}, {x.year}" if picks or hour else ""
+    when = f"{hour - 12}PM DRAW" if hour else ""
     tr = "TR" if re.search(r"\bTR\b", text) else ""
-    return "  •  ".join(x for x in (name, when.upper() if picks or d or hour else "", tr) if x)
+    return "  •  ".join(x for x in (name, day.upper(), when, tr) if x)

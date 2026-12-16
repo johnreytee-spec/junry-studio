@@ -53,12 +53,13 @@ if (st) {
   const mark = () => st.querySelectorAll('[data-color]').forEach(b => b.setAttribute('aria-pressed', b.dataset.color === $('theme').value.split('/')[0]));
   const draw = async () => {
     const me = ++turn, f = new FormData();
-    ['csrf', 'script', 'theme', 'hook', 'layout'].forEach(k => f.set(k, $(k).value));
+    ['csrf', 'script', 'theme', 'hook', 'layout', 'draw'].forEach(k => f.set(k, $(k).value));
     if (!f.get('script').trim()) f.set('script', sc.placeholder);
     pv.classList.add('wait');
     try {
       const r = await fetch('/preview', {method: 'POST', body: f});
       if (!r.ok || me !== turn) return;
+      const h = r.headers.get('X-Draw'); st.querySelectorAll('[data-draw]').forEach(b => b.setAttribute('aria-pressed', b.dataset.draw === h));
       const u = URL.createObjectURL(await r.blob()); pv.src = u; if (url) URL.revokeObjectURL(url); url = u;
     } catch {} finally { if (me === turn) pv.classList.remove('wait'); }
   };
@@ -66,6 +67,7 @@ if (st) {
   const line = () => { $('hook').value = any(data($('layout').value === 'red' ? 'tags' : 'hooks').filter(x => new Date().getMonth() === 11 || !/pasko|pasku/i.test(x))) || ''; };
   st.addEventListener('input', e => { if (e.target.name === 'layout') { line(); soon(0); } else if (e.target.id === 'script') soon(350); });
   st.querySelectorAll('[data-color]').forEach(b => b.onclick = () => { $('theme').value = b.dataset.color + '/' + $('theme').value.split('/')[1]; mark(); soon(0); });
+  st.querySelectorAll('[data-draw]').forEach(b => b.onclick = () => { $('draw').value = b.dataset.draw; soon(0); });
   document.getElementById('shuffle').onclick = () => { $('theme').value = any([...st.querySelectorAll('[data-color]')]).dataset.color + '/' + any(data('patterns')); line(); mark(); soon(0); };
   st.querySelectorAll('[data-game]').forEach(b => b.onclick = () => {
     const g = b.dataset.game, rnd = n => crypto.getRandomValues(new Uint32Array(1))[0] % n, top = g === '2D' ? 31 : +g.split('/')[1];

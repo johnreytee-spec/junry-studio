@@ -72,3 +72,6 @@ body:has(.rail){padding-left:132px}main{max-width:1640px;padding:20px 24px 40px}
 
 .secret{-webkit-text-security:disc}
 .phone img:not([src]){visibility:hidden}
+
+.draws{grid-template-columns:repeat(3,1fr)!important;gap:2px}.draws button{min-height:38px;padding:4px;border-radius:13px;font-size:.95rem;background:none!important;box-shadow:none;transform:none!important}.draws button[aria-pressed=true]{background:linear-gradient(180deg,#ffe06a,#ffb300)!important;color:#4a2500;box-shadow:0 4px 8px -2px #b86e0088}
+@media(min-width:721px) and (max-width:1000px){.phone{height:min(400px,calc(100vh - 312px))}.draws button{min-height:32px}}@media(min-width:1001px){.phone{max-height:calc(100vh - 345px)}}

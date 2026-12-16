@@ -48,7 +48,8 @@ def m(tmp_path, monkeypatch, mp4):
     main = importlib.import_module("app.main"); db = main.db
     open(os.path.join(db.MEDIA, "a.jpg"), "wb").write(PNG)
     db.run("INSERT INTO avatars(name,images) VALUES('Junry','[\"a.jpg\"]')"); db.run("INSERT INTO avatars(name,images) VALUES('Mami','[\"a.jpg\"]')")
-    for k, v in dict(layout="sample", test_mode=0, running=1, lotto_avatar=1, gemini_key="G", hf_ok=1, tg_token="T", tg_chat="77", buffer_key="B", buffer_all=json.dumps([dict(id="c1", org="o", service="facebook", name="FB")]), buffer_channels='["c1"]').items(): db.put(k, v)
+    slots = ",".join(sorted(datetime.fromtimestamp(time.time() + h * 3600, TZ).strftime("%H:%M") for h in (2, 9, 16)))  # never within minutes of now
+    for k, v in dict(lotto_slots=slots, layout="sample", test_mode=0, running=1, lotto_avatar=1, gemini_key="G", hf_ok=1, tg_token="T", tg_chat="77", buffer_key="B", buffer_all=json.dumps([dict(id="c1", org="o", service="facebook", name="FB")]), buffer_channels='["c1"]').items(): db.put(k, v)
     yield main
     srv.shutdown()
 
@@ -264,7 +265,7 @@ def test_script_reader(m):
     s = m.worker.script; now = datetime(2026, 12, 16, 13, tzinfo=TZ); P = lambda t: [(p["game"], p["nums"]) for p in s.read(t)[0]]
     t = "Guide hearing karon boss! 602 953 039 168 TR December 16-17 Pinaskuhan"
     assert P(t) == [("3D", [6, 0, 2]), ("3D", [9, 5, 3]), ("3D", [0, 3, 9]), ("3D", [1, 6, 8])] and "sais, sero, dos. nuwebe, singko, tres" in s.read(t)[1] and "December 16-17" in s.read(t)[1]
-    assert s.strip(t, s.read(t)[0], now) == "3D  •  DECEMBER 16-17  •  TR"
+    assert s.strip(t, s.read(t)[0], now) == "3D  •  DEC 16-17, 2026  •  2PM DRAW  •  TR"
     assert P("729 - 260") == P("siyete dos nuwebe, dos sais sero") == [("3D", [7, 2, 9]), ("3D", [2, 6, 0])] and s.read("729 - 260")[1] == "siyete, dos, nuwebe. dos, sais, sero"
     assert P("Para sa alas nuwebe, 6/45: 03, 11, 20, 28, 37, 45.") == [("6/45", [3, 11, 20, 28, 37, 45])]
     assert P("2D: 14 at 27, 3D: 5-0-9. Isa pa, 500 pesos lang, 18+") == [("2D", [14, 27]), ("3D", [5, 0, 9])] and not P("Isa pa boss, 9PM na, Dec 17 2026")
@@ -333,3 +334,16 @@ def test_autopilot_page(m):
     c.post("/settings/schedule", data={"csrf": t, "lotto": ["09:00"]}); assert m.db.get("lotto_slots") == "09:00" and m.db.get("reel_slots") == "12:00,20:30"
     assert c.post("/settings/reel", data={"csrf": t, "reel": ["13:00"]}).headers["Location"].endswith("/videos#reel") and m.db.get("reel_slots") == "13:00"
     c.post("/power", data={"csrf": t}); assert m.db.flag("running") and m.db.flag("lotto_on"); assert c.get("/videos").status_code == 200
+
+
+def test_draw_time_and_year(m):
+    s = m.worker.script; at = lambda h, d=16: datetime(2026, 12, d, h, 5, tzinfo=TZ); f = lambda x, n, p=0: s.strip(x, s.read(x)[0], n, p)
+    assert [f("729, 260", at(h)) for h in (9, 14, 17, 21)] == ["3D  •  DEC 16, 2026  •  2PM DRAW", "3D  •  DEC 16, 2026  •  5PM DRAW", "3D  •  DEC 16, 2026  •  9PM DRAW", "3D  •  DEC 17, 2026  •  2PM DRAW"]
+    assert f("729, 260. 5PM", at(9)).endswith("5PM DRAW") and f("729, 260. 5PM", at(9), 21).endswith("9PM DRAW") and f("729 alas nuwebe", at(9)).endswith("9PM DRAW")
+    assert f("6/45: 1 2 3 4 5 6. 6/58: 7 8 9 10 11 12", at(9), 14) == "LOTTO 6/45 + 6/58  •  DEC 16, 2026  •  9PM DRAW" and f("729, 260", at(15, 31), 14) == "3D  •  JAN 1, 2027  •  2PM DRAW"
+    assert f("729 Enero 2", at(9)) == "3D  •  JAN 2, 2027  •  2PM DRAW" and f("729 Dec 20 2026", at(9)).count("2026") == 1 and f("Kumusta mga suki", at(9)) == ""
+    assert m.lotto.info(at(17), [{"game": "3D", "nums": [1, 2, 3]}]) == "3D  •  DEC 16, 2026  •  5PM DRAW"
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as x: t = x["csrf"]
+    assert c.post("/preview", data=dict(csrf=t, script="729, 260", draw="17")).headers["X-Draw"] == "17"
+    c.post("/script", data=dict(csrf=t, script="729, 260", draw="17")); assert last(m)["bar"].endswith("5PM DRAW")

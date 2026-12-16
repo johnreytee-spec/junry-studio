@@ -161,7 +161,7 @@ def save_key(k):
 def go():
     text, k = request.form.get("script", ""), request.form.get("gemini_key", "").strip()
     bad = save_key(k) if k else ""
-    i, err = (0, bad) if bad else worker.add_script(text, request.form.get("layout", ""), request.form.get("theme", ""), request.form.get("hook", ""))
+    i, err = (0, bad) if bad else worker.add_script(text, request.form.get("layout", ""), request.form.get("theme", ""), request.form.get("hook", ""), request.form.get("draw", 0, int))
     if not i:
         session["draft"] = text[:1500]  # never make him paste it again
         return back(err, "bad")
@@ -173,12 +173,12 @@ def preview():
     """The overlay exactly as it will be burned in, around a stand-in (or his latest) picture."""
     f, red = request.form, request.form.get("layout") == "red"
     text, theme = f.get("script", "").strip()[:1500], f.get("theme", "")
-    picks = script.read(text)[0]
+    picks, now, pick = script.read(text)[0], datetime.now(worker.tz()), f.get("draw", 0, int)
     hook = script.headline(text) or f.get("hook", "")[:60] or "Guide / Hearing"
     n = f"pv-{uuid.uuid4().hex}.png"
     p = engines.path(n)
     try:
-        (lotto.red if red else lotto.frame)(p, script.strip(text, picks, datetime.now(worker.tz())), picks, hook, theme, "" if picks else script.closing(text))
+        (lotto.red if red else lotto.frame)(p, script.strip(text, picks, now, pick), picks, hook, theme, "" if picks else script.closing(text))
         top = Image.open(p).convert("RGBA").resize((432, 768))
     finally:
         if os.path.exists(p):
@@ -198,7 +198,7 @@ def preview():
     out.paste(top, (0, 0), top)
     b = io.BytesIO()
     out.save(b, "JPEG", quality=88)
-    return b.getvalue(), 200, {"Content-Type": "image/jpeg", "Cache-Control": "no-store"}
+    return b.getvalue(), 200, {"Content-Type": "image/jpeg", "Cache-Control": "no-store", "X-Draw": str(script.draw_hour(text, picks, now, pick))}
 
 
 @app.get("/swap")

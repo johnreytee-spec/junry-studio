@@ -91,7 +91,7 @@ def script(draw, picks, style, lang="bisaya"):
 
 
 def label(draw):
-    return f"{MONTHS[draw.month - 1]} {draw.day}, {draw.strftime('%I:%M %p').lstrip('0')} draw"
+    return f"{MONTHS[draw.month - 1]} {draw.day}, {draw.year}, {draw.strftime('%I:%M %p').lstrip('0')} draw"
 
 
 def show(p):
@@ -104,7 +104,7 @@ def caption(draw, picks):
 
 
 def short(draw):
-    return f"{draw.strftime('%b')} {draw.day}, {draw.strftime('%I%p').lstrip('0')} draw"
+    return f"{draw.strftime('%b')} {draw.day}, {draw.year}  •  {draw.strftime('%I%p').lstrip('0')} draw"
 
 
 _S = os.path.join(os.path.dirname(__file__), "static")

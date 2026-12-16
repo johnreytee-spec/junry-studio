@@ -229,7 +229,7 @@ def script_engine():
     return "omni" if db.get("gemini_key") else ""
 
 
-def add_script(text, layout="", colors="", line=""):
+def add_script(text, layout="", colors="", line="", draw=0):
     """One pasted script = picture, video and overlay with no more questions. Returns (id, error)."""
     text = text.strip()
     cap = int(db.get("duration"))
@@ -249,7 +249,7 @@ def add_script(text, layout="", colors="", line=""):
     cap_text = text + (f"\n\n{lotto.DISCLAIMER}\n#LottoHint #PCSO" if picks else "")
     title = " and ".join(dict.fromkeys(p["game"] for p in picks)) + " hint" if picks else (script.sentences(text) or ["Script"])[0][:60]
     return db.add(kind="script", status="queued", picks=json.dumps(picks), avatars=json.dumps([int(db.get("lotto_avatar"))]), title=title, hook=head or line.strip()[:60] or hook(look), layout=look, theme=colors,
-                  lang=script.lang(text, db.get("lang")), script=text, bar=script.strip(text, picks, now), say="" if picks else script.closing(text), caption=cap_text), ""
+                  lang=script.lang(text, db.get("lang")), script=text, bar=script.strip(text, picks, now, draw), say="" if picks else script.closing(text), caption=cap_text), ""
 
 
 def expire():
