@@ -98,7 +98,9 @@ class Song:
         F = lambda x, c: np.fft.irfft(np.fft.rfft(x) * np.fft.rfft(np.pad(ir[:, c], (0, self.n - L))), self.n)
         mel = np.stack([mel[:, c] + room * hp(F(mel[:, c], c), 250) for c in (0, 1)], 1); dr = self.b["drum"]
         dr = np.stack([dr[:, c] + room * .12 * hp(F(dr[:, c], c), 600) for c in (0, 1)], 1)
-        x = dr + (self.b["low"] + mel) * d[:, None]
+        low = self.b["low"]; low = low + .5 * np.tanh(hp(low[:, 0], 150) * 3)[:, None]  # overtones, so a phone speaker can play the bass line
+        x = dr + (low * .7 + mel * 2.6) * d[:, None]
+        x = np.stack([x[:, c] - .68 * lp(x[:, c], 170) for c in (0, 1)], 1)  # mixed for phone speakers: the tune leads, not the sub
         if warm: x = np.stack([lp(x[:, c], warm) for c in (0, 1)], 1)
         x = np.tanh(x / np.percentile(np.abs(x), 99.5) * .95) * .84
         os.makedirs(OUT, exist_ok=True); w = wave.open("/tmp/_b.wav", "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((x * 32767).astype("<i2").tobytes()); w.close()

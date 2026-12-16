@@ -517,4 +517,8 @@ def test_music(m, tmp_path, monkeypatch):
     a, o = str(tmp_path / "t.mp4"), str(tmp_path / "o.mp4"); talk(a, [(3, 1), (3, 0)], noise=.0001); D.put("music_on", 1); b = M.bed(M.tracks(True)[3])
     for mus, out in ((None, "0"), (b, "1")): L.burn(a, o + out + ".mp4", "x", [{"game": "3D", "nums": [1, 2, 3]}], "Hi / Boss", "fire", None, "red/rays", small=True, music=mus)
     d = {(x, y): loud(L, o + x + ".mp4", *y) for x in "01" for y in ((.5, 2.5), (3.8, 5))}; print(d)
-    assert abs(d["1", (.5, 2.5)] - d["0", (.5, 2.5)]) < 1.5 and d["1", (.5, 2.5)] - d["1", (3.8, 5)] > 5 and -34 < d["1", (3.8, 5)] < -18 and d["0", (3.8, 5)] < d["1", (3.8, 5)] - 8
+    assert abs(d["1", (.5, 2.5)] - d["0", (.5, 2.5)]) < 2 and -26 < d["1", (3.8, 5)] < -16 and d["1", (3.8, 5)] < d["1", (.5, 2.5)] - 2
+    # a phone speaker plays little under 300 Hz, so the tune itself has to be there: once the music was all bass and nobody heard it
+    for x in M.BUILT:
+        full, mid = (float(re.search(r"mean_volume: (-?[\d.]+)", subprocess.run(["ffmpeg", "-hide_banner", "-i", os.path.join(M.HERE, x["file"]), "-af", f + "volumedetect", "-f", "null", "-"], capture_output=True, text=True).stderr)[1]) for f in ("", "highpass=f=300:poles=2,highpass=f=300:poles=2,"))
+        assert full - mid < 6, (x["id"], full, mid)

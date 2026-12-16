@@ -11,7 +11,7 @@ BUILT = [dict(id=k, name=n, mood=m, file=k + ".m4a", start=0) for k, n, m in (
     ("gold-lofi", "Gold lo-fi", "soft lo-fi chords, 84 bpm, calm, hotel, cafe, morning"),
     ("luxury-trap", "Luxury trap", "bell melody and deep 808, 140 bpm, rich and confident"),
     ("good-vibes-house", "Good vibes house", "bright piano house, 124 bpm, happy and positive"))]
-LEVEL = {"soft": -27, "medium": -23, "loud": -19}  # loudness of the music; his voice sits at -14
+LEVEL = {"soft": -24, "medium": -20, "loud": -16}  # loudness of the music; his voice sits at -14
 SECONDS = 150
 
 

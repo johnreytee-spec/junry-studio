@@ -526,9 +526,9 @@ def burn(src, out, draw, picks, hook="", layout="sample", edit=None, theme="red"
     out_fade = lambda d: f"afade=t=out:st={max(0, total - d):.3f}:d={d}"
     if sound:
         fc += f";[snd]loudnorm=I=-14:TP=-1.5:LRA=11,{out_fade(.2)},aresample=48000,aformat=channel_layouts=stereo" + ("[say]" if music else "[a]")
-    if music:  # under the voice: it dips while he talks and comes back up between words
-        fc += (f";[{len(parts) + 2}:a]atrim=start={music['start']},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,aloop=loop=-1:size=20000000,atrim=0:{total:.3f},"
-               f"loudnorm=I={music['level']}:TP=-6:LRA=11,aresample=48000,afade=t=in:d=0.15,{out_fade(.6)}" + ("[bed];[say]asplit[say1][key];[bed][key]sidechaincompress=threshold=0.03:ratio=4:attack=15:release=260[low];[say1][low]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89:level=0[a]" if sound else "[a]"))
+    if music:  # under the voice: it dips a little while he talks and comes back up between words
+        fc += (f";[{len(parts) + 2}:a]atrim=start={music['start']},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,aloop=loop=-1:size=20000000,atrim=0:{total:.3f},highpass=f=110,"
+               f"loudnorm=I={music['level']}:TP=-3:LRA=11,aresample=48000,afade=t=in:d=0.15,{out_fade(.6)}" + ("[bed];[say]asplit[say1][key];[bed][key]sidechaincompress=threshold=0.1:ratio=1.6:attack=20:release=250[low];[say1][low]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89:level=0[a]" if sound else "[a]"))
         files_in = [*files, music["path"]]
     else:
         files_in = files
