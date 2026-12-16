@@ -7,16 +7,11 @@ services:
       COOKIE_SECURE: "1"
     volumes:
       - data:/data
-    networks: [traefik-proxy]
     labels:
       - traefik.enable=true
-      - traefik.docker.network=traefik-proxy
       - traefik.http.routers.junry-studio.rule=Host(`junry-studio.${TRAEFIK_HOST:-srv2162967.hstgr.cloud}`)
       - traefik.http.routers.junry-studio.entrypoints=websecure
       - traefik.http.routers.junry-studio.tls.certresolver=letsencrypt
       - traefik.http.services.junry-studio.loadbalancer.server.port=8091
 volumes:
   data:
-networks:
-  traefik-proxy:
-    external: true
