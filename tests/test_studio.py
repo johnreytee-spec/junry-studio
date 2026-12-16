@@ -576,3 +576,11 @@ def test_text_on_video_is_separate(m):
     with c.session_transaction() as s: t = s["csrf"]
     c.post("/script", data={"csrf": t, "mode": "flow", "script": "Hearing ngayon boss! 729, 260. Good luck sa atin!", "hook": "Banati na boss, bagdokan ta", "clip": (io.BytesIO(S["mp4"]), "a.mp4")}, content_type="multipart/form-data"); v = last(m)
     assert v["hook"] == "Banati na boss, / bagdokan ta" and v["lang"] == "tagalog"; m.worker.step_make(); c.post(f"/videos/{v['id']}/recreate", data={"csrf": t}); assert last(m)["hook"] == v["hook"]
+
+
+def test_prompts_use_plain_words(m):
+    """Google's filters block harmless prompts over single words, even after "no"."""
+    L = m.worker.looks; a = m.db.avatar(1)
+    for _ in range(150):
+        k = L.pick(); p = (L.still_prompt(k, 2) + L.video_prompt("Boss", a, 10, "bisaya", "", k)).lower()
+        assert not re.findall(r"\b(?:casino|cash|skin|chest|throat|secret|shouts?|shoot|blood|naked|nude|sexy|bed|gambl\w*|lotto|bets?)\b", p), re.findall(r"\b(?:casino|cash|skin|chest|throat|secret|shouts?|shoot|bed|lotto)\b", p)
