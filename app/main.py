@@ -140,7 +140,7 @@ def home():
     engine, sec = worker.script_engine(), int(db.get("duration"))
     cost = "Uses your Higgsfield credits" if engine == "hf" else f"About ${engines.USD_STILL + engines.USD_SECOND * sec:.2f} per video, charged by Google"
     mode = session.pop("mode", "") or ("flow" if engine == "" else "auto")
-    return render_template("home.html", page="home", mode=mode, active=active, cost=cost, draft=session.pop("draft", ""), max_words=script.words_limit(sec),
+    return render_template("home.html", page="home", mode=mode, active=active, cost=cost, draft=session.pop("draft", ""), point=db.flag("point"), max_words=script.words_limit(sec),
                            layout=worker.style(), designs=designs.ALL, theme=worker.theme(), hooks=worker.looks.lines("hooks"), tags=worker.looks.lines("tags"), patterns=lotto.PATTERNS,
                            swatches=[(k, l, *("#%02x%02x%02x" % lotto.THEMES[k][x] for x in ("top", "low", "line"))) for k, l in COLORS if k in lotto.THEMES],
                            need="me" if not worker.lotto_avatar() else "" if engine else "key", **d)
@@ -216,10 +216,11 @@ def flow_prompts():
         return {"error": "Add your photo in Characters first."}, 400
     look = worker.looks.pick()
     cap = min(10, int(db.get("duration")))
-    spoken = script.read(text, db.get("num_style"))[1]
+    tongue = script.lang(text, db.get("lang"))
+    spoken = script.spoken(text, tongue, db.get("num_style"), db.flag("point"))
     return dict(ratio="16:9 landscape" if boxed else "9:16 portrait", place=look["place"].split("|")[0].strip(), long=not script.seconds(spoken, cap), photo=f"/media/{a['images'][0]}",
                 picture=worker.looks.still_prompt(look, min(5, len(a["images"])), "", boxed),
-                video=worker.looks.video_prompt(spoken, a, cap, script.lang(text, db.get("lang"))))
+                video=worker.looks.video_prompt(spoken, a, cap, tongue, "", look, db.flag("point")), says=spoken)
 
 
 @app.post("/preview")
@@ -475,7 +476,7 @@ def parse_times(xs):
 def save_settings(part):
     f = request.form
     def ok(m="Saved.", c="ok"):
-        if part in ("schedule", "design", "looks", "engine", "reel"):
+        if part in ("schedule", "design", "looks", "engine", "reel", "rules"):
             return back(m, c, "/videos#" + part)
         here = {"channels": "buffer"}.get(part, part)
         # After a finished step, open the next one; after an error or a half-done step, stay.
@@ -517,6 +518,7 @@ def save_settings(part):
             return ok("That time is not valid.", "bad")
     elif part == "design":
         db.put("ai_tag", int("ai_tag" in f))
+        db.put("point", int(f.get("say") != "1"))
         for k, opts in (("num_style", ("spanish", "english", "tagalog")), ("lang", ("bisaya", "tagalog")), ("color", ("mix", *lotto.THEMES)), ("layout", ("mix", *designs.ALL))):
             if f.get(k) in opts:
                 db.put(k, f[k])
@@ -525,6 +527,8 @@ def save_settings(part):
             v = "\n".join(x.strip() for x in f.get(k, "").splitlines() if x.strip())
             if v or k == "jewelry":
                 db.put(k, v)
+    elif part == "rules":
+        db.put("rules", "\n".join(x.strip(" -\t") for x in f.get("rules", "")[:4000].splitlines() if x.strip(" -\t")))
     elif part in ("higgsfield", "higgsfield-finish"):
         part, step = "higgsfield", part
         try:

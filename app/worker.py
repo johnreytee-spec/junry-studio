@@ -245,9 +245,10 @@ def add_script(text, layout="", colors="", line="", draw=0, clip=""):
         return 0, "Add your photo in Characters first."
     if not clip and not script_engine():
         return 0, "Add your Gemini key first."
-    picks, spoken = script.read(text, db.get("num_style"))
+    picks, tongue = script.read(text)[0], script.lang(text, db.get("lang"))
+    spoken = script.spoken(text, tongue, db.get("num_style"), db.flag("point"))
     if not clip and not script.seconds(spoken, cap):
-        return 0, f"Too long for {cap} seconds. Keep it to about {script.words_limit(cap)} words, counting every number."
+        return 0, f"Too long for {cap} seconds. Keep it to about {script.words_limit(cap)} words."
     look, now = layout if layout in designs.ALL else style(), datetime.now(tz())
     c, _, p = colors.partition("/")
     colors = colors if c in lotto.THEMES and p in lotto.PATTERNS else theme()
@@ -258,7 +259,7 @@ def add_script(text, layout="", colors="", line="", draw=0, clip=""):
     if clip:  # his own video, for example from Google Flow: nothing to generate, only the overlay
         mine = dict(src=clip, raw=clip, still_ok=1, still=engines.first_look(clip))
     return db.add(**mine, kind="script", status="queued", picks=json.dumps(picks), avatars=json.dumps([int(db.get("lotto_avatar"))]), title=title, hook=head or line.strip()[:60] or hook(look), layout=look, theme=colors,
-                  lang=script.lang(text, db.get("lang")), script=text, bar=script.strip(text, picks, now, draw), say="" if picks else script.closing(text), caption=cap_text), ""
+                  lang=tongue, script=text, bar=script.strip(text, picks, now, draw), say="" if picks else script.closing(text), caption=cap_text), ""
 
 
 def expire():
@@ -302,8 +303,6 @@ def make(v):
     i, test, seconds = v["id"], db.flag("test_mode"), int(db.get("duration"))
     if v["kind"] == "script":
         test = False  # Go makes the real thing; test mode only keeps it from being posted
-        spoken = script.read(v["script"], db.get("num_style"))[1]
-        seconds = script.seconds(spoken, seconds) or seconds
     need_still = v["kind"] != "swap" and not v["still_ok"]
     if not db.move(i, "queued", "making_still" if need_still else "generating"):
         return
@@ -329,7 +328,8 @@ def make(v):
             return
         if v["kind"] != "swap":
             if not v["raw"]:
-                db.upd(i, prompt=looks.video_prompt(spoken if v["kind"] == "script" else v["script"], av[0], seconds, v["lang"], v["notes"]))
+                db.upd(i, prompt=looks.video_prompt(script.spoken(v["script"], v["lang"], db.get("num_style"), db.flag("point")), av[0], seconds, v["lang"], v["notes"],
+                                                       json.loads(db.video(i)["look"] or "{}"), db.flag("point")))
                 if engine == "flow":
                     payer(v, "video", test)(0, 0)
                     db.move(i, "generating", "waiting_flow")

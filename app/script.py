@@ -66,6 +66,10 @@ def _blocks(run, game):
 
 
 def read(text, style="spanish"):
+    return _scan(text, style)[:2]
+
+
+def _scan(text, style="spanish"):
     """(picks, spoken text). Only numbers said as a group count; dates, times and prices are left alone."""
     marks = []
     for m in SKIP.finditer(text):
@@ -78,21 +82,29 @@ def read(text, style="spanish"):
     toks = [(m.start(), m.end(), m.group().lower()) for m in re.finditer(r"[^\W\d_]+|\d+|\S|\n", text) if not taken(m.start(), m.end())] + [(a, b, (k, g)) for a, b, k, g in marks]
     toks.sort(key=lambda t: t[0])
     picks, game, run, swaps, k = [], None, [], [], 0
+    at, spans, label = [], [], [None]
 
     def close():
-        picks.extend(_blocks(run, game))
+        got = _blocks(run, game)
+        picks.extend(got)
+        if got:  # remember where the numbers stood, together with the game name in front of them
+            spans.append((label[0][0] if label[0] and not re.search(r"[^\W\d_]", text[label[0][1]:at[0][0]]) else at[0][0], at[-1][1]))
+            label[0] = None
         run.clear()
+        at.clear()
     while k < len(toks):
         a, b, t = toks[k]
         if isinstance(t, tuple):
             close()
             if t[0] == "game":
                 game = t[1]
+                label[0] = (a, b)
                 swaps.append((a, b, lotto.spoken_game(game)))
         elif t.isdigit():
             if len(t) <= 3:
                 n = int(t)
                 run.append((n, t))
+                at.append((a, b))
                 swaps.append((a, b, ", ".join(lotto.say_number(int(c), style) for c in t) if len(t) == 3 else lotto.say_number(n, style) if n < 59 else t))
             else:
                 close()
@@ -106,6 +118,7 @@ def read(text, style="spanish"):
                 w = tuple(x[2] for x in toks[k:k + size] if not isinstance(x[2], tuple))
                 if len(w) == size and w in WORDS:
                     run.append((WORDS[w], ""))
+                    at.append((a, toks[k + size - 1][1]))
                     k += size - 1
                     break
             else:
@@ -118,7 +131,31 @@ def read(text, style="spanish"):
         # Separators typed between digits become pauses; a full 3D number gets a longer one.
         tail = re.match(r"\s*[-–/•|,]?\s*(?=\d)", text[b:]) if text[a:b].isdigit() and not SKIP.match(text[b:].lstrip(" -–/•|,")) else None
         out = out[:a] + new + ((". " if b - a == 3 else ", ") + out[b + tail.end():] if tail else out[b:])
-    return picks[:6], re.sub(r"\s+", " ", out).strip()
+    return picks[:6], re.sub(r"\s+", " ", out).strip(), spans
+
+
+POINT = {"bisaya": "ania ra sa ubos, tan-awa", "tagalog": "nandito sa baba, tingnan ninyo"}
+
+
+def pointed(text, lang="bisaya"):
+    """What he says when he points at the numbers instead of reading them out."""
+    spans = _scan(text)[2]
+    if not spans:
+        return read(text)[1]
+    out = text
+    for k, (a, b) in reversed(list(enumerate(spans))):
+        out = out[:a] + ("\x01" if k == 0 else " ") + out[b:]
+    out = re.sub(r"\bTR\b", " ", out)
+    # words that only joined one group of numbers to the next
+    out = re.sub(r"(\x01)(?:[\s.,;:|•/–-]|\b(?:ug|at|and)\b)*", r"\1. ", out, flags=re.I)
+    out = re.sub(r"\s+", " ", out)
+    start = not re.search(r"[^\s.!?\n]\s*\x01", out) or bool(re.search(r"[.!?]\s*\x01", out))
+    say = POINT[lang if lang in POINT else "bisaya"]
+    return out.replace("\x01", say[0].upper() + say[1:] if start else say).strip()
+
+
+def spoken(text, lang, style, point):
+    return pointed(text, lang) if point else read(text, style)[1]
 
 
 def sentences(text):

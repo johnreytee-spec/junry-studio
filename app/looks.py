@@ -83,20 +83,55 @@ def still_prompt(look, n_photos, notes="", wide=True):
         f"Outfit: {look['outfit']}. Jewelry: {' and '.join(look['jewelry']) or 'none'}. Natural for the place, not a costume.",
         "Framing: " + ("medium shot from the waist up, centered, some room around him" if wide else "waist up, centered, head in the upper half, lower third kept simple") +
         ". Eyes to camera, mouth slightly open as if about to speak, friendly and excited.",
-        "Light: cinematic but real, like a good camera photo. Believable hands, correct fingers.",
+        "Candid, like a frame from a real phone video: natural light, real skin texture with pores, relaxed posture caught mid-movement, believable hands, correct fingers. The background has real depth and everyday activity, like a place in use, never a flat backdrop.",
         "No readable text, signs, numbers, captions, logos or watermark. Nothing covering the face. Other people only small and out of focus.",
         f"Correction from the owner: {notes}" if notes else ""] if x)
 
 
-def video_prompt(script, avatar, seconds, lang, notes=""):
+RULES = """Multi-shot: cut between different camera angles in every video, never one static shot.
+Realistic movement: natural weight shifts, breathing, blinking, small head moves and unplanned hand gestures. Nothing stiff, looping, floating or robotic.
+Realistic voice: an ordinary Filipino man talking to a friend, with breaths, short natural pauses and changing tone. Never an announcer, a narrator or an AI voice.
+Living background: the place keeps moving the whole time, with real depth, real light and real sound. Never a frozen photo behind him.
+Looks filmed on a good phone by a friend: real skin texture, slight handheld movement, natural light. No plastic skin, no over-smooth camera glide."""
+
+# Each set is one way to cut a clip. The opening shot starts on the picture itself; every shot keeps his face clear for lip sync.
+CUTS = [("medium shot, waist up, handheld at eye level, he is already moving as it starts", "closer three-quarter angle from his left, camera shifts a little, {act}", "tight close-up on his face, he leans in toward the camera"),
+        ("medium shot, a slow handheld step toward him", "over-the-shoulder side angle that shows more of the place behind him, {act}", "chest-up shot from slightly below eye level, he points at the camera"),
+        ("medium-wide shot that shows the place, he turns to the camera as he starts", "chest-up shot, eyebrows up, {act}", "medium shot from his right, he relaxes, laughs and waves the viewer in"),
+        ("selfie-style shot at arm's length with natural hand shake", "medium shot from a friend's point of view, he shifts his weight, {act}", "close-up, he lowers his voice for a second like sharing a secret, then smiles")]
+
+
+def rules():
+    return lines("rules")
+
+
+def shots(seconds, point=True):
+    """Time-coded shot list: three shots in ten seconds, two in a very short clip."""
+    act = ("he glances down and points straight down with his index finger, toward something just below the frame, taps the air twice, then looks back up at the camera" if point
+           else "he counts the numbers off on his fingers")
+    cut = tuple(c.replace("{act}", act) for c in random.choice(CUTS))
+    if seconds < 8:
+        cut = cut[:2]
+    n = len(cut)
+    marks = [0, *[round(seconds * (k + 1) / n, 1) for k in range(n - 1)], seconds]
+    return [f"Shot {k + 1} ({marks[k]:g}s to {marks[k + 1]:g}s): {c}." for k, c in enumerate(cut)]
+
+
+def video_prompt(script, avatar, seconds, lang, notes="", look=None, point=True):
     tongue = "Cebuano (Bisaya), Cebu City accent" if lang == "bisaya" else "Tagalog, everyday conversational"
+    name, see = ([x.strip() for x in (look or {}).get("place", "").split("|")] + ["", ""])[:2]
+    cut = shots(seconds, point)
     return "\n".join(x for x in [
-        f"Animate the attached image as the exact first frame. One continuous {seconds}-second shot, no cuts. Keep the same man, face, clothes, jewelry and place.",
-        "Camera: slow, steady push-in from a medium shot to a close-up.",
-        f"He talks to the camera like an energetic radio host sharing a tip with a friend, in natural native {tongue}, with accurate lip sync" + (f". Voice: {avatar['voice']}" if avatar["voice"] else "") + ".",
-        f'He says exactly this, every number clearly and in this order, and nothing else: "{script}"',
-        "Acting: raises his eyebrows, points a finger to his temple midway, then gestures toward the camera, and ends with a short genuine laugh and a big smile.",
-        "Sound: his voice up front, light natural ambience of the place, no music.",
+        f"A realistic {seconds}-second video made of {len(cut)} shots with clean hard cuts. The attached image is the exact first frame of shot 1. Same man, same face, same clothes, jewelry, place and light in every shot.",
+        *cut,
+        "Keep his face inside the upper half of the frame, unobstructed and looking at the camera when he speaks, apart from the quick glance down as he points.",
+        f"Background: {name + ', ' if name else ''}{see or 'the same real place as in the image'}. It is alive in every shot: people pass by, leaves, fabric, water, traffic or lights move as they really would there, with real depth.",
+        f"He speaks natural native {tongue}, relaxed and friendly like a real conversation, with accurate lip sync" + (f". Voice: {avatar['voice']}" if avatar["voice"] else "") + ". It is one unbroken recording: his voice continues smoothly across the cuts, same tone and same room.",
+        f'He says exactly this and nothing else: "{script}"' if point else f'He says exactly this, every number clearly and in this order, and nothing else: "{script}"',
+        "He never says any lotto number. He only points down, because the numbers are added below him later. Do not draw the numbers, balls, cards or a screen." if point else "",
+        "He takes his time, pauses naturally, and ends with a short genuine laugh or smile.",
+        "Sound: his voice up front as a phone would record it in that place, with the real ambience of the place under it. No music.",
+        "Always follow:\n" + "\n".join("- " + r for r in rules()) if rules() else "",
         f"Correction from the owner: {notes}" if notes else "",
         "No text, subtitles, numbers, logos or watermark on screen."] if x)
 

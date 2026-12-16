@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% from "base.html" import tok, btn, ic with context %}{% block body %}<div id="live" data-stamp="{{stamp}}"></div>
 <form method="post" action="/script" enctype="multipart/form-data" class="studio" id="studio" data-hooks='{{ hooks|tojson }}' data-tags='{{ tags|tojson }}' data-patterns='{{ patterns|tojson }}'>{{ tok() }}<input type="hidden" name="theme" value="{{theme}}"><input type="hidden" name="hook" value="">
 <div class="hero make"><h1>Paste your script</h1><p>Press Go. The system makes your picture, the video, and the overlay.</p>
-<textarea name="script" id="script" required aria-label="Script" data-max="{{max_words}}" placeholder="Guide hearing karon boss! 729, 260. Banati boss!">{{draft}}</textarea>
+<textarea name="script" id="script" required aria-label="Script" data-max="{{max_words}}" data-point="{{ 1 if point }}" placeholder="Guide hearing karon boss! 729, 260. Banati boss!">{{draft}}</textarea>
 <div class="adds"><span>Add random numbers</span>{% for g,c in [('3D','#e2101e'),('2D','#0a5ce0'),('6/42','#009640'),('6/45','#ff7a00'),('6/49','#7e28b4'),('6/55','#e0187a'),('6/58','#0891a5')] %}<button type="button" class="ball" data-game="{{g}}" style="--c:{{c}}" aria-label="Add random {{g}} numbers">{{g}}</button>{% endfor %}</div>
 {% if need=='me' %}<p class="need">One-time step: add your photo first.</p><a class="btn big" href="/avatars">Upload my photo</a>{% else %}
 <div class="seg modes" role="radiogroup" aria-label="How to make the video"><label><input type="radio" name="mode" value="auto" {{ 'checked' if mode=='auto' }}><span>Automatic</span></label><label><input type="radio" name="mode" value="flow" {{ 'checked' if mode=='flow' }}><span>My Flow video</span></label></div>
@@ -16,8 +16,8 @@
 <dialog id="flowbox" aria-label="Flow prompts"><div class="dlg"><div class="hd"><h2 tabindex="-1" autofocus>Make it in Google Flow</h2></div>
 <ol class="how"><li>Open <a href="https://labs.google/fx/tools/flow" target="_blank" rel="noopener">Google Flow</a>. Set the size to <b id="fratio"></b>.</li>
 <li>Make your picture with Nano Banana. Add <a id="fphoto" download>your photo</a> as the reference.<textarea id="fpic" readonly rows="4"></textarea><button type="button" data-copy="fpic">Copy picture prompt</button></li>
-<li>Use that picture as the first frame of a 10-second video.<textarea id="fvid" readonly rows="4"></textarea><button type="button" data-copy="fvid">Copy video prompt</button></li>
-<li>Download the video, then choose it here and press Go.</li></ol><p class="note" id="fnote"></p><div class="acts"><button type="button" class="go" data-close>Done</button><button type="button" id="again">Different place</button></div></div></dialog>
+<li>Use that picture as the first frame of a 10-second video. The prompt already has several camera shots.<textarea id="fvid" readonly rows="4"></textarea><button type="button" data-copy="fvid">Copy video prompt</button></li>
+<li>Download the video, then choose it here and press Go.</li></ol><p class="note">You will say: <b id="fsay"></b></p><p class="note" id="fnote"></p><div class="acts"><button type="button" class="go" data-close>Done</button><button type="button" id="again">Different place</button></div></div></dialog>
 {% include "_lists.html" %}
 <section id="templates" class="gal"><div class="hd">{{ ic('palette') }}<h2>Templates</h2><div class="seg pickf" role="group" aria-label="Filter">{% for k,l in [('all','All'),('wide','Framed'),('full','Full screen')] %}<button type="button" data-filter="{{k}}" aria-pressed="{{ 'true' if k=='all' else 'false' }}">{{l}}</button>{% endfor %}</div></div>
 <div class="thumbs">{% for k,d in designs.items() %}<label class="th" data-kind="{{ 'wide' if d[1] else 'full' }}"><input type="radio" form="studio" name="layout" value="{{k}}" {{ 'checked' if layout==k }}><img src="/static/t/{{k}}.webp" alt="" loading="lazy" width="270" height="480"><span>{{d[0]}}</span></label>{% endfor %}</div></section>

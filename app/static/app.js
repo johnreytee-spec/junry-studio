@@ -38,7 +38,7 @@ document.querySelectorAll('input[type=file][name=images]').forEach(i => i.onchan
 const sc = document.getElementById('script'), cn = document.getElementById('count');
 if (sc && cn) {
   const run = () => {
-    const w = (sc.value.match(/\d{3}|\d+|[^\W\d_]+/gu) || []).filter(x => x.toLowerCase() !== 'y').reduce((n, x) => n + (/^\d{3}$/.test(x) ? 3 : 1), 0), max = +sc.dataset.max;
+    const w = (sc.value.match(/\d{3}|\d+|[^\W\d_]+/gu) || []).filter(x => x.toLowerCase() !== 'y').reduce((n, x) => n + (/^\d+$/.test(x) ? (sc.dataset.point ? 0 : x.length === 3 ? 3 : 1) : 1), 0), max = +sc.dataset.max;
     cn.textContent = w ? `${w} of ${max} words` + (w > max ? ', too long' : '') : `Up to ${max} words`;
     cn.className = w > max ? 'over' : '';
   };
@@ -138,7 +138,7 @@ if (st) {
     const ask = async () => {
       const r = await fetch('/flow', {method: 'POST', body: form()}), d = await r.json();
       if (d.error) return alert(d.error);
-      el('fratio').textContent = d.ratio; el('fpic').value = d.picture; el('fvid').value = d.video; el('fphoto').href = d.photo;
+      el('fratio').textContent = d.ratio; el('fpic').value = d.picture; el('fvid').value = d.video; el('fphoto').href = d.photo; el('fsay').textContent = d.says;
       el('fnote').textContent = `Place: ${d.place}.` + (sc.value.trim() ? '' : ' This uses the sample script. Paste yours first.') + (d.long ? ' Your script is long for 10 seconds. Shorten it.' : '');
       if (!box.open) box.showModal();
     };

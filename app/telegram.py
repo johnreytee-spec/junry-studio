@@ -60,9 +60,9 @@ def send_review(i):
     v = db.video(i)
     t = "🧪 TEST " if v["is_test"] else "🎬 "
     if v["kind"] == "script":
-        cap = f"{t}#{i} {v['title']}\n\n🗣 {v['script'][:500]}\n\nCheck the pronunciation before you approve." + (f"\n\n🤖 {v['edit_note']}" if v["edit_note"] else "")
+        cap = f"{t}#{i} {v['title']}\n\n🗣 {v['script'][:500]}\n\nCheck the numbers before you approve." + (f"\n\n🤖 {v['edit_note']}" if v["edit_note"] else "")
     elif v["kind"] == "lotto":
-        cap = f"{t}#{i} {v['title']}\nPosts: {worker.when(v['slot_at'])}\n\n🗣 {v['script']}\n\nCheck that every number is said correctly before you approve." + (f"\n\n🤖 {v['edit_note']}" if v["edit_note"] else "")
+        cap = f"{t}#{i} {v['title']}\nPosts: {worker.when(v['slot_at'])}\n\n🗣 {v['script']}\n\nCheck the numbers before you approve." + (f"\n\n🤖 {v['edit_note']}" if v["edit_note"] else "")
     else:
         names = ", ".join(a["name"] for a in (db.avatar(x) for x in json.loads(v["avatars"])) if a)
         cap = f"{t}#{i} {v['title']}\nCharacter: {names}\n\n📝 {v['caption'] or '(no caption)'}"

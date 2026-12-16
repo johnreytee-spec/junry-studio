@@ -85,7 +85,7 @@ def test_lotto_end_to_end(m):
     assert len({v["slot_at"] for v in st}) == 3 and "Cebu" in json.loads(st[0]["look"])["place"]
     body = json.loads([r for p, r in S["calls"] if p.endswith("/interactions")][0]); assert body["model"] == "gemini-3-pro-image" and body["response_format"]["aspect_ratio"] == "16:9"
     v = max(st, key=lambda x: x["draw_at"]); press(m, f"still:{v['id']}"); m.worker.step_make(); v = m.db.video(v["id"]); assert v["status"] == "review", v["error"]
-    body = json.loads([r for p, r in S["calls"] if p.endswith("/interactions")][-1]); assert body["model"] == "gemini-omni-1.2-flash" and body["input"][0]["type"] == "image" and v["script"] in body["input"][1]["text"]
+    body = json.loads([r for p, r in S["calls"] if p.endswith("/interactions")][-1]); assert body["model"] == "gemini-omni-1.2-flash" and body["input"][0]["type"] == "image" and m.worker.script.pointed(v["script"], v["lang"]) in body["input"][1]["text"] and v["script"] not in body["input"][1]["text"]
     assert m.lotto.probe(m.engines.path(v["file"]))[:2] == (1080, 1920) and v["file"] != v["raw"] and not posts()
     press(m, f"ok:{v['id']}"); press(m, f"ok:{v['id']}"); m.worker.step_publish(); m.worker.step_publish()
     p = posts(); assert len(p) == 1 and "walang garantiya" in p[0]["text"] and "#AIgenerated" in p[0]["text"] and p[0]["metadata"]["facebook"]["type"] == "reel"
@@ -289,7 +289,7 @@ def test_paste_script_go(m):
     go("Guide hearing boss! 729, 260. Banati!"); assert b"Picture</li>" in c.get("/").data
     for _ in range(3): m.worker.step_make()
     v = last(m); assert v["kind"] == "script" and v["status"] == "review" and not v["is_test"] and v["hook"] == "Guide / hearing boss", v["error"]
-    b = [json.loads(r) for p, r in S["calls"] if p.endswith("/interactions")]; assert [x["response_format"]["type"] for x in b] == ["image", "video"] and "siyete, dos, nuwebe. dos, sais, sero" in b[1]["input"][1]["text"]
+    b = [json.loads(r) for p, r in S["calls"] if p.endswith("/interactions")]; assert [x["response_format"]["type"] for x in b] == ["image", "video"] and "Guide hearing boss! Ania ra sa ubos, tan-awa. Banati!" in b[1]["input"][1]["text"] and "siyete" not in b[1]["input"][1]["text"]
     assert m.lotto.probe(m.engines.path(v["file"]))[:2] == (1080, 1920) and b'download="junry' in c.get("/").data
     c.post(f"/videos/{v['id']}/approve", data={"csrf": t}); m.worker.step_publish(); assert last(m)["status"] == "review" and not posts()
     c.post(f"/videos/{v['id']}/recreate", data={"csrf": t}); 
@@ -375,4 +375,32 @@ def test_own_flow_video(m):
     m.worker.step_make(); v = last(m); assert v["status"] == "review", v["error"]; assert m.lotto.probe(m.engines.path(v["file"]))[:2] == (1080, 1920) and not m.db.rows("SELECT id FROM spend") and not [1 for p, _ in S["calls"] if "interactions" in p]
     c.post(f"/videos/{v['id']}/recreate", data={"csrf": t}); w = last(m); assert w["status"] == "queued" and w["layout"] != "viral" and not m.worker.designs.wide(w["layout"])
     m.worker.step_make(); assert last(m)["status"] == "review" and not [1 for p, _ in S["calls"] if "interactions" in p]
-    d = c.post("/flow", data=dict(csrf=t, script="Guide boss! 729, 260", layout="fire")).get_json(); assert d["ratio"].startswith("16:9") and "siyete, dos, nuwebe" in d["video"] and "Cebu" in d["picture"] and not d["long"]
+    d = c.post("/flow", data=dict(csrf=t, script="Guide boss! 729, 260", layout="fire")).get_json(); assert d["ratio"].startswith("16:9") and "Ania ra sa ubos" in d["video"] and "siyete" not in d["video"] and "Cebu" in d["picture"] and not d["long"]
+
+
+def test_learnings_reach_every_video(m):
+    L = m.worker.looks; a = m.db.avatar(1); p = L.video_prompt("siyete, dos", a, 10, "bisaya", "", {"place": "Carbon Market, Cebu City | stalls, vendors | standing"})
+    assert p.count("Shot ") == 3 and "(0s to 3.3s)" in p and "to 10s)" in p and "Carbon Market" in p and "stalls, vendors" in p and "Living background" in p and "no cuts" not in p and p.count("siyete, dos") == 1
+    assert L.video_prompt("x", a, 6, "tagalog").count("Shot ") == 2 and len({L.video_prompt("x", a, 10, "bisaya") for _ in range(30)}) == 4
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    assert c.post("/settings/rules", data={"csrf": t, "rules": "- Always smile\n\nNo sunglasses"}).headers["Location"].endswith("#rules") and L.rules() == ["Always smile", "No sunglasses"]
+    assert "- Always smile" in c.post("/flow", data=dict(csrf=t, script="729, 260")).get_json()["video"] and b"Always smile" in c.get("/videos").data
+    m.worker.step_make(); i = m.db.one("SELECT id FROM videos WHERE status='still_review'")["id"]; m.worker.approve_still(i); m.worker.step_make(); v = m.db.video(i); assert "Always smile" in v["prompt"] and "Shot 2" in v["prompt"] and json.loads(v["look"])["place"].split("|")[0].strip() in v["prompt"]
+
+
+def test_points_instead_of_saying(m):
+    s = m.worker.script; f = s.pointed; P = "ania ra sa ubos, tan-awa"
+    for x, y in (("Guide hearing karon boss! 729, 260. Banati boss!", "Guide hearing karon boss! Ania ra sa ubos, tan-awa. Banati boss!"), ("Para sa alas dos, three D: siyete, dos, nuwebe. Ug dos, sais, sero. Good luck!", f"Para sa alas dos, {P}. Good luck!"),
+                 ("Guide ni boss 602 953 039 168 TR December 16-17 Pinaskuhan", f"Guide ni boss {P}. December 16-17 Pinaskuhan"), ("729 260", "Ania ra sa ubos, tan-awa."), ("6/45: 3 11 20 28 37 45 ug 6/58: 1 2 3 4 5 6. Banati!", "Ania ra sa ubos, tan-awa. Banati!"), ("Kumusta mga suki", "Kumusta mga suki")):
+        assert f(x) == y, (f(x), y)
+    assert f("Boss, eto na! 729", "tagalog") == "Boss, eto na! Nandito sa baba, tingnan ninyo."
+    for lang in ("bisaya", "tagalog"):
+        for h in (14, 17, 21):
+            for _ in range(30):
+                d = datetime(2026, 12, 16, h, tzinfo=TZ); q = f(m.lotto.script(d, m.lotto.pick(d), "spanish", lang), lang); assert not s.read(q)[0] and q.count(s.POINT[lang][6:]) == 1 and "three D" not in q and "six" not in q, q
+    L = m.worker.looks; a = m.db.avatar(1); assert all("points straight down" in L.video_prompt("x", a, n, "bisaya") for n in (6, 10) for _ in range(12)) and "points straight down" not in L.video_prompt("x", a, 10, "bisaya", point=False)
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as x: t = x["csrf"]
+    c.post("/settings/design", data={"csrf": t, "say": "1"}); assert not m.db.flag("point") and "siyete, dos, nuwebe" in c.post("/flow", data=dict(csrf=t, script="729, 260")).get_json()["video"]
+    c.post("/settings/design", data={"csrf": t, "say": "0"}); assert m.db.flag("point")
