@@ -87,3 +87,4 @@ body:has(.rail){padding-left:132px}main{max-width:1640px;padding:20px 24px 40px}
 
 .phone{position:relative;overflow:hidden}.phone video{position:absolute;inset:7px;width:calc(100% - 14px);height:calc(100% - 14px);object-fit:cover;border-radius:20px;cursor:pointer}.phone #play{position:absolute;left:50%;bottom:16px;translate:-50% 0;min-height:42px;padding:6px 18px;border-radius:21px;background:#fff!important;color:var(--vio2);white-space:nowrap;box-shadow:0 6px 16px #1c066088}.phone #play:disabled{opacity:1;filter:none}
 [hidden]{display:none!important}
+.phone #play{left:auto;right:18px;top:18px;bottom:auto;translate:none;min-height:38px;padding:4px 14px;font-size:.92rem}
