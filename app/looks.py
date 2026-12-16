@@ -76,6 +76,7 @@ def still_prompt(look, n_photos, notes="", wide=True):
     name, see, act = ([x.strip() for x in look["place"].split("|")] + ["", ""])[:3]
     return "\n".join(x for x in [
         f"Photorealistic {'horizontal 16:9' if wide else 'vertical 9:16'} photo of the same man shown in the {n_photos} attached reference photo(s)."
+        " A reference may be a character sheet with several panels and labels: use it only to learn how he looks, and output one single photo of him once, never a grid, collage or sheet."
         " Keep his face, age, skin tone, hairline, build and any tattoos exactly as in the references. Do not beautify or blend with anyone else.",
         f"Place: {name}, Philippines. What is visible: {see or 'the real, recognizable setting'}. It must look like a real place in Cebu, not a generic stock background.",
         f"He is {act}." if act else "",
@@ -105,4 +106,4 @@ def swap_prompt(avatars, notes=""):
         p = "Replace the main person in the video with the person in @image1."
     else:
         p = "Replace the people in the video with the people in the photos, main person first: " + ", ".join(f"@image{i + 1}" for i in range(len(avatars))) + "."
-    return p + " Keep each face and outfit exactly as in the photo, at every angle. Keep the motion, timing, background and sound." + (f" {notes}" if notes else "")
+    return p + " If a photo is a character sheet with several panels, it shows one person: use it only for that person's look. Keep each face and outfit exactly as in the photo, at every angle. Keep the motion, timing, background and sound." + (f" {notes}" if notes else "")
