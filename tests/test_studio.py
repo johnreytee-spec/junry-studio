@@ -313,3 +313,13 @@ def test_preview_and_chosen_style(m):
     assert not [x for x in os.listdir(m.db.MEDIA) if x.startswith("pv-")]
     c.post("/script", data=dict(csrf=t, script="729, 260", layout="red", theme="gold/dots", hook="Pinaskuhan")); v = last(m); assert (v["layout"], v["theme"], v["hook"]) == ("red", "gold/dots", "Pinaskuhan")
     c.post("/script", data=dict(csrf=t, script="729, 260", layout="x", theme="bad", hook="")); v = last(m); assert v["layout"] in ("sample", "red") and v["theme"].split("/")[0] in m.lotto.THEMES and v["hook"]
+
+
+def test_lotto_is_always_the_owner(m):
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    up = lambda **k: c.post("/avatars", data={"csrf": t, "consent": "on", **k}, content_type="multipart/form-data")
+    up(id=2, name="Mami", me="on"); up(name="New", me="on", images=[(io.BytesIO(PNG), "1.png")]); up(id=1, name="Junry"); assert m.db.get("lotto_avatar") == "1"
+    assert b'name="me"' not in c.get("/avatars?edit=2").data and b"Naka-lock ka" in c.get("/avatars?edit=1").data
+    c.post("/script", data=dict(csrf=t, script="729, 260")); assert json.loads(last(m)["avatars"]) == [1]
+    c.post("/avatars/1/delete", data={"csrf": t}); assert b'name="me"' in c.get("/avatars").data; up(id=2, name="Mami", me="on"); assert m.db.get("lotto_avatar") == "2"

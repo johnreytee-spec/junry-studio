@@ -310,10 +310,9 @@ def save_avatar():
         db.run("UPDATE avatars SET name=?,voice=?,language=?,images=? WHERE id=?", *vals, i)
     else:
         i = db.run("INSERT INTO avatars(name,voice,language,images) VALUES(?,?,?,?)", *vals)[0]
-    if "me" in f:
+    mine = db.avatar(int(db.get("lotto_avatar") or 0))
+    if "me" in f and not (mine and mine["active"]):  # the lotto face is the owner's; another character can never take it over
         db.put("lotto_avatar", i)
-    elif db.get("lotto_avatar") == str(i):
-        db.put("lotto_avatar", "")
     return back(f"Na-save si {name}." + ("" if imgs else " Lagyan ng litrato bago ito magamit."), to="/avatars")
 
 
