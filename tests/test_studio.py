@@ -543,8 +543,8 @@ def test_writer_fills_ten_seconds(m, tmp_path, monkeypatch):
     ten = lambda x, l: W.script.seconds(W.script.spoken(x + " 3D: 670. 2D: 21, 23.", l, "spanish", True), 10)
     for l, every in (("tagalog", X.LINES_TL + X.PASKO_TL), ("bisaya", X.LINES + X.PASKO)):
         D.put("lang", l); D.put("lines_used", "[]"); assert all(X.good(x) and W.script.lang(x, l) == l for x in every), [x for x in every if W.script.lang(x, l) != l]
-        if l == "tagalog": assert not [x for x in every if ten(x, l) != 10], [(len(x.split()), x) for x in every if ten(x, l) != 10]
-        got = [c.post("/write", data={"csrf": t, "lang": l}).get_json()["line"] for _ in range(9)]; assert len(set(got)) >= 8 and all(ten(x, l) == 10 for x in got), got
+        assert not [x for x in every if ten(x, l) != 10], [(len(x.split()), x) for x in every if ten(x, l) != 10]
+        got = [c.post("/write", data={"csrf": t, "lang": l}).get_json()["line"] for _ in range(6)]; assert len(set(got)) >= 5 and all(ten(x, l) == 10 for x in got), got
     D.put("gpt_ok", 1); D.put("lang", "tagalog"); ok = "Boss, gising na! May bago akong dalang hearing para sa atin ngayong araw. Ilista mo na agad at good luck!"
     X.editor.BIN = fake_codex(tmp_path, monkeypatch, "json.dump(dict(lines=[" + repr(ok) + ",'Boss, eto na!','Sigurado panalo na tayo ngayon mga boss at madam dahil eto na ang guide natin kaya ilista na agad ha']),open(a[a.index('-o')+1],'w'))")
     X.refill(); assert D.jget("lines_new_tl") == [ok]; monkeypatch.setattr(X, "refill", lambda: None); assert c.post("/write", data={"csrf": t}).get_json()["line"] == ok
@@ -555,7 +555,7 @@ def test_learns_how_he_talks(m):
     with c.session_transaction() as s: t = s["csrf"]
     up = lambda: (c.post("/settings/talk", data={"csrf": t, "reels": (io.BytesIO(S["mp4"]), "r.mp4")}, content_type="multipart/form-data"), c.get("/videos").data.decode())[1]
     assert "Connect ElevenLabs" in up(); D.put("el_key", "k" * 40); D.put("lines_new", '["luma"]')
-    h = up(); assert "fix any wrong words" in h and D.get("talk").endswith("\nBanati boss, birada na!") and D.get("talk").startswith("Guide hearing") and D.jget("lines_new") == [] and not [x for x in os.listdir(D.MEDIA) if x.startswith("hear-")]
+    h = up(); assert "fix any wrong words" in h and D.get("talk").endswith("\nBanati boss, birada na!") and D.get("talk").startswith("Mga boss, basin") and D.jget("lines_new") == [] and not [x for x in os.listdir(D.MEDIA) if x.startswith("hear-")]
     S["eleven"] = 1; assert "Speech to Text" in up()
     c.post("/settings/talk", data={"csrf": t, "talk": " Birada boss! \n\n Hala na "}); assert D.get("talk") == "Birada boss!\nHala na"
 

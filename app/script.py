@@ -49,7 +49,7 @@ BIS = set("ug karon naa unsa kini kana nato ninyo kamo mo ni ko adlaw gabii ugma
 BIS = set(BIS) | set("atong inyong imong akong nimo naa ania kini kaayo lang karon karong lingaw mo diha pud sab gyud basin andama andam dili nga aron kay hapit pang-noche daghan ug og sa-kadiyot unsa ngano asa kanimo nato mao".split()) - {"nga", "lang", "kay", "mo"}
 TAG = set("to atin makalimutan sayo eto nandito tingnan mong huwag may kanina pa baka sana lumusot agad saglit handa maagang pamasko natin yo ng at po ito natin tayo ninyo kayo ngayon araw gabi bukas sana hindi yung iyong ating lang eto ang aking siya tulad".split()) - {"ang", "lang", "pa"}
 BIS -= {"hearing"}
-BIS |= set("ayaw awahi birada dayon palabya bagdokan".split())
+BIS |= set("basin mogawas mosabay ganahan imoha walay atoa bayad anang og tay pinaskuhan mohatag ayaw awahi birada dayon palabya bagdokan".split())
 
 
 def _blocks(run, game):

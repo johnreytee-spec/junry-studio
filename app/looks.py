@@ -46,7 +46,8 @@ TAGS = """Pinaskuhan
 Guide ni boss
 Hearing karon
 Para sa mga Boss ug Madam"""
-HOOKS = """Guide / Hearing Karon
+HOOKS = """Basin Karon / Ni Mogawas
+Guide / Hearing Karon
 Boss, / Naa na ang Guide
 Unta / Molusot Ni
 Good Luck / Mga Boss
@@ -58,7 +59,8 @@ Guide / Para Sa Tanan
 Hoy Boss! / Tan-awa Ni
 Oras na / Sa Hearing
 Kalma lang, / Boss"""
-TAGS = """Pinaskuhan
+TAGS = """Basin Karon Ni Mogawas
+Pinaskuhan
 Guide ni Boss
 Hearing Karon
 Para sa mga Boss ug Madam
