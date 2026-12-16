@@ -2,7 +2,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-copy]');
   if (!b) return;
   const el = document.getElementById(b.dataset.copy), text = el.value || el.textContent;
-  const done = () => { b.textContent = 'Nakopya'; };
+  const done = () => { b.textContent = 'Copied'; };
   if (navigator.clipboard) navigator.clipboard.writeText(text).then(done);
   else { const r = document.createRange(); r.selectNodeContents(el); getSelection().removeAllRanges(); getSelection().addRange(r); if (el.select) el.select(); document.execCommand('copy'); done(); }
 });

@@ -53,7 +53,7 @@ def send_still(i):
     big = os.path.getsize(engines.path(v["still"])) > 9_000_000
     send_file(i, "sendDocument" if big else "sendPhoto", "document" if big else "photo", v["still"],
               f"🖼 #{i} {v['title']}\n📍 {look['place'].split('|')[0].strip()}\n\nKamukha mo ba? Kung oo, gagawin kong video.",
-              kb([("✅ Gawing video", f"still:{i}"), ("🔁 Ibang larawan", f"redo:{i}")], [("❌ Reject", f"no:{i}")]))
+              kb([("✅ Make video", f"still:{i}"), ("🔁 New image", f"redo:{i}")], [("❌ Reject", f"no:{i}")]))
 
 
 def send_review(i):
@@ -76,12 +76,12 @@ def send_flow(i):
 
 def notify_failed(i):
     v = db.video(i)
-    say(f"⚠️ #{i} {v['title']}: {v['error']}", reply_markup=kb([("🔁 Recreate", f"redo:{i}"), ("❌ Huwag na", f"no:{i}")]))
+    say(f"⚠️ #{i} {v['title']}: {v['error']}", reply_markup=kb([("🔁 Recreate", f"redo:{i}"), ("❌ Cancel", f"no:{i}")]))
 
 
 def notify_post_failed(i):
     v = db.video(i)
-    say(f"⚠️ #{i} hindi na-post:\n{v['error']}", reply_markup=kb([("🔁 Subukan ulit", f"post:{i}")]))
+    say(f"⚠️ #{i} hindi na-post:\n{v['error']}", reply_markup=kb([("🔁 Try again", f"post:{i}")]))
 
 
 def ask_avatar(i):
@@ -90,7 +90,7 @@ def ask_avatar(i):
         say("Wala ka pang character. Magdagdag muna sa Character Bank.")
         return
     b = [(a["name"][:30], f"av:{i}:{a['id']}") for a in av]
-    remember(i, say(f"Natanggap ang Reel (#{i}). Sino ang ipapalit?", reply_markup=kb(*[b[k:k + 2] for k in range(0, len(b), 2)], [("❌ Huwag na", f"no:{i}")])))
+    remember(i, say(f"Natanggap ang Reel (#{i}). Sino ang ipapalit?", reply_markup=kb(*[b[k:k + 2] for k in range(0, len(b), 2)], [("❌ Cancel", f"no:{i}")])))
 
 
 HELP = "Mag-paste ng Facebook Reel link para mag-swap.\n/status  kalagayan ngayon\n/pause  ihinto\n/resume  ituloy"

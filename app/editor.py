@@ -95,7 +95,7 @@ summary: one short Taglish sentence on what you changed. You cannot hear the cli
         if r.returncode:
             if re.search(r"not logged in|log ?in again|401|unauthorized", r.stderr, re.I):
                 db.put("gpt_ok", "")
-                return base, "Na-log out si Astra. Ikonekta ulit sa Settings. Standard na edit ang ginamit."
+                return base, "Na-log out si Astra. Pindutin ang Reconnect sa Setup. Standard na edit ang ginamit."
             log.warning("astra: %s", r.stderr[-400:])
             return base, "Hindi sumagot si Astra. Standard na edit ang ginamit."
         j = json.load(open(out))

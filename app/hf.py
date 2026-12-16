@@ -35,7 +35,7 @@ def cli(*a, timeout=300):
         msg = re.sub(r"\s+", " ", (r.stderr or r.stdout)).strip()[:300]
         if re.search(r"not authenticated|session expired|auth login", msg, re.I):
             db.put("hf_ok", "")
-            msg = "Na-log out ang Higgsfield. Ikonekta ulit sa Settings."
+            msg = "Na-log out ang Higgsfield. Pindutin ang Reconnect sa Setup."
         raise EngineError("Higgsfield: " + msg)
     try:
         return json.loads(r.stdout)
@@ -84,7 +84,7 @@ def login_finish(pasted):
     p = _login.get("p")
     q = parse_qs(urlparse(pasted.strip()).query)
     if not p or p.poll() is not None:
-        raise EngineError("Nag-expire ang sign-in. Pindutin ulit ang Ikonekta.")
+        raise EngineError("Nag-expire ang sign-in. Pindutin ulit ang Connect.")
     if not q.get("code") or not q.get("state"):
         raise EngineError("Hindi iyon ang tamang address. Kopyahin ang buong address na nagsisimula sa http://localhost:8765/callback")
     requests.get(f"http://localhost:{PORT}/callback", params={"code": q["code"][0], "state": q["state"][0]}, timeout=60)
@@ -95,7 +95,7 @@ def login_finish(pasted):
     ok = p.returncode == 0
     login_cancel()
     if not ok:
-        raise EngineError("Hindi natuloy ang sign-in. Pindutin ulit ang Ikonekta.")
+        raise EngineError("Hindi natuloy ang sign-in. Pindutin ulit ang Connect.")
     setup()
 
 

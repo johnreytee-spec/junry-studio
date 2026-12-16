@@ -14,9 +14,9 @@ Bubukas ang app sa `https://junry-studio.<hostname ng VPS>`. Sa unang bukas, hih
 
 1. **Avatar:** mga litrato mo (markahan bilang lotto) at ang iba pang avatar.
 2. **Start** habang Test mode. Libre at walang mapo-post.
-3. **Higgsfield:** Settings > Ikonekta. Plan credits ang gagamitin.
+3. **Higgsfield:** Setup > Connect. Plan credits ang gagamitin.
 4. **Gemini API key:** mula sa aistudio.google.com, naka-on ang billing. Hiwalay ito sa Google AI subscription.
-5. **GPT-6.3 Astra (editor):** Settings > Ikonekta, tapos ilagay ang code sa ChatGPT. Plus plan mo ang gagamitin. Kung ayaw, i-on muna ang device code login sa ChatGPT security settings.
+5. **GPT-6.3 Astra (editor):** Setup > Connect, tapos ilagay ang code sa ChatGPT. Plus plan mo ang gagamitin. Kung ayaw, i-on muna ang device code login sa ChatGPT security settings.
 6. **Telegram:** bagong bot mula sa @BotFather, tapos i-send ang code.
 7. **Buffer:** API key, tapos piliin ang page.
 8. **Live.**

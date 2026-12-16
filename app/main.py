@@ -32,9 +32,9 @@ def password_ok(x):
 
 
 _fails = []
-LABEL = {"choosing": "Pumili ng avatar", "queued": "Nasa pila", "making_still": "Ginagawa ang larawan", "still_review": "I-check ang larawan", "generating": "Ginagawa ang video",
-         "waiting_flow": "Hintay ng clip mula sa Flow", "review": "Para sa approval", "approved": "Ipinapasa sa Buffer", "scheduled": "Naka-schedule", "rejected": "Rejected",
-         "failed": "Nag-error", "post_failed": "Hindi na-post", "expired": "Lumipas ang draw"}
+LABEL = {"choosing": "Choose a character", "queued": "In queue", "making_still": "Making image", "still_review": "Check the image", "generating": "Making video",
+         "waiting_flow": "Waiting for Flow clip", "review": "For approval", "approved": "Sending to Buffer", "scheduled": "Scheduled", "rejected": "Rejected",
+         "failed": "Failed", "post_failed": "Not posted", "expired": "Draw has passed"}
 
 
 @app.before_request
