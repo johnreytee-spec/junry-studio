@@ -176,7 +176,7 @@ def test_places_hooks_and_layouts_vary(m):
         x = m.looks.pick() if hasattr(m, "looks") else m.worker.looks.pick(); seen.append(x["place"]); m.db.add(kind="lotto", status="expired", look=json.dumps(x), hook=m.worker.hook())
     assert len(set(seen)) == 7 and all("Cebu" in p for p in seen)
     h = [r["hook"] for r in m.db.rows("SELECT hook FROM videos ORDER BY id")]; assert all(a != b for a, b in zip(h, h[1:]))
-    m.db.put("layout", "full"); m.worker.step_make(); assert json.loads([r for p, r in S["calls"] if p.endswith("/interactions")][0])["response_format"]["aspect_ratio"] == "9:16"
+    m.db.put("layout", "red"); m.worker.step_make(); assert json.loads([r for p, r in S["calls"] if p.endswith("/interactions")][0])["response_format"]["aspect_ratio"] == "9:16"
 
 
 def test_red_style_and_mix(m, tmp_path):
@@ -362,3 +362,17 @@ def test_every_template(m, tmp_path):
     m.db.put("layout", "mix"); seen = []
     for _ in range(30): seen.append(m.worker.style()); m.db.add(kind="lotto", status="expired", layout=seen[-1])
     assert len(set(seen[:27])) >= 26 and all(x != y for x, y in zip(seen, seen[1:]))
+
+
+def test_own_flow_video(m):
+    m.db.put("gemini_key", ""); m.db.put("running", 0); c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    go = lambda **k: c.post("/script", data={"csrf": t, "mode": "flow", "script": "Guide hearing boss! 729, 260. " + "salita " * 50, **k}, content_type="multipart/form-data")
+    h = c.get("/").data.decode(); assert 'value="flow" checked' in h
+    go(); assert not last(m) and "Choose your Flow video" in c.get("/").data.decode()
+    go(clip=(io.BytesIO(b"nope"), "a.mp4")); assert not last(m)
+    go(clip=(io.BytesIO(S["mp4"]), "flow.mp4"), layout="viral", theme="gold/dots"); v = last(m); assert v["raw"] and v["still"] and v["layout"] == "viral"
+    m.worker.step_make(); v = last(m); assert v["status"] == "review", v["error"]; assert m.lotto.probe(m.engines.path(v["file"]))[:2] == (1080, 1920) and not m.db.rows("SELECT id FROM spend") and not [1 for p, _ in S["calls"] if "interactions" in p]
+    c.post(f"/videos/{v['id']}/recreate", data={"csrf": t}); w = last(m); assert w["status"] == "queued" and w["layout"] != "viral" and not m.worker.designs.wide(w["layout"])
+    m.worker.step_make(); assert last(m)["status"] == "review" and not [1 for p, _ in S["calls"] if "interactions" in p]
+    d = c.post("/flow", data=dict(csrf=t, script="Guide boss! 729, 260", layout="fire")).get_json(); assert d["ratio"].startswith("16:9") and "siyete, dos, nuwebe" in d["video"] and "Cebu" in d["picture"] and not d["long"]

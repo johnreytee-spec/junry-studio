@@ -121,6 +121,10 @@ def recreate(i, notes=""):
         if v["still_tries"] >= 2 and v["still"]:
             return "Two pictures were already made for this. Use this one or reject it."
         f.update(still="", look=v["look"] if notes else "")
+    elif v["kind"] == "script" and v["src"]:
+        same = [k for k in designs.ALL if designs.wide(k) == designs.wide(v["layout"]) and k != v["layout"] and designs.SEASONAL.get(k, 0) in (0, datetime.now(tz()).month)]
+        f.update(raw=v["src"], layout=lotto.R.choice(same), theme=theme())
+        return "Making it again with a different template." if db.move(i, v["status"], "queued", **f) else "This can no longer be recreated."
     elif v["kind"] == "script" and v["status"] != "failed" and not notes:
         f.update(raw="", interaction_id="", still="", still_ok=0, look="", hook=script.headline(v["script"]) and v["hook"] or hook(v["layout"]), theme=theme())
     elif v["status"] != "failed" or v["file"]:
@@ -144,13 +148,13 @@ def retry_post(i):
     return "Trying to post again."
 
 
-def clip_error(path):
+def clip_error(path, lo=4, hi=30, why="Higgsfield can only swap 4 to 30 seconds."):
     try:
         s = lotto.probe(path)[2]
     except Exception:
         return "The video file could not be read."
-    if not 4 <= s <= 30:
-        return f"This video is {s:.0f} seconds long. Higgsfield can only swap 4 to 30 seconds. Trim it and upload it again."
+    if not lo <= s <= hi:
+        return f"This video is {s:.0f} seconds long. {why} Trim it and upload it again."
 
 
 def add_swap(avatars=(), url="", src="", caption="", title=""):
@@ -231,7 +235,7 @@ def script_engine():
     return "omni" if db.get("gemini_key") else ""
 
 
-def add_script(text, layout="", colors="", line="", draw=0):
+def add_script(text, layout="", colors="", line="", draw=0, clip=""):
     """One pasted script = picture, video and overlay with no more questions. Returns (id, error)."""
     text = text.strip()
     cap = int(db.get("duration"))
@@ -239,10 +243,10 @@ def add_script(text, layout="", colors="", line="", draw=0):
         return 0, "Paste a script first."
     if not lotto_avatar():
         return 0, "Add your photo in Characters first."
-    if not script_engine():
+    if not clip and not script_engine():
         return 0, "Add your Gemini key first."
     picks, spoken = script.read(text, db.get("num_style"))
-    if not script.seconds(spoken, cap):
+    if not clip and not script.seconds(spoken, cap):
         return 0, f"Too long for {cap} seconds. Keep it to about {script.words_limit(cap)} words, counting every number."
     look, now = layout if layout in designs.ALL else style(), datetime.now(tz())
     c, _, p = colors.partition("/")
@@ -250,7 +254,10 @@ def add_script(text, layout="", colors="", line="", draw=0):
     head = script.headline(text)
     cap_text = text + (f"\n\n{lotto.DISCLAIMER}\n#LottoHint #PCSO" if picks else "")
     title = " and ".join(dict.fromkeys(p["game"] for p in picks)) + " hint" if picks else (script.sentences(text) or ["Script"])[0][:60]
-    return db.add(kind="script", status="queued", picks=json.dumps(picks), avatars=json.dumps([int(db.get("lotto_avatar"))]), title=title, hook=head or line.strip()[:60] or hook(look), layout=look, theme=colors,
+    mine = {}
+    if clip:  # his own video, for example from Google Flow: nothing to generate, only the overlay
+        mine = dict(src=clip, raw=clip, still_ok=1, still=engines.first_look(clip))
+    return db.add(**mine, kind="script", status="queued", picks=json.dumps(picks), avatars=json.dumps([int(db.get("lotto_avatar"))]), title=title, hook=head or line.strip()[:60] or hook(look), layout=look, theme=colors,
                   lang=script.lang(text, db.get("lang")), script=text, bar=script.strip(text, picks, now, draw), say="" if picks else script.closing(text), caption=cap_text), ""
 
 
@@ -300,7 +307,7 @@ def make(v):
     need_still = v["kind"] != "swap" and not v["still_ok"]
     if not db.move(i, "queued", "making_still" if need_still else "generating"):
         return
-    engine = script_engine() or "omni" if v["kind"] == "script" else "demo" if test else ("hf" if v["kind"] == "swap" else db.get("engine"))
+    engine = "flow" if v["src"] and v["kind"] == "script" else script_engine() or "omni" if v["kind"] == "script" else "demo" if test else ("hf" if v["kind"] == "swap" else db.get("engine"))
     if v["engine"] and v["engine"] != engine:
         v["interaction_id"] = v["request_id"] = ""
         db.upd(i, interaction_id="", request_id="")

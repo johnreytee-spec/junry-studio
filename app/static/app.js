@@ -81,7 +81,7 @@ if (st) {
   };
   const soon = ms => { clearTimeout(timer); timer = setTimeout(draw, ms); };
   const lays = [...document.querySelectorAll('#templates [name=layout]')], at = () => lays.findIndex(x => x.checked);
-  const name = () => { document.getElementById('tname').textContent = lays[at()].closest('.th').textContent.trim(); };
+  const name = () => { const t = lays[at()].closest('.th'), r = document.getElementById('ratio'); document.getElementById('tname').textContent = t.textContent.trim(); if (r) r.textContent = t.dataset.kind === 'wide' ? '16:9 landscape' : '9:16 portrait'; };
   const pick = i => { lays[(i + lays.length) % lays.length].checked = true; line(); name(); soon(0); };
   st.querySelectorAll('[data-go]').forEach(b => b.onclick = () => pick(at() + +b.dataset.go));
   const gal = document.getElementById('templates');
@@ -111,6 +111,40 @@ if (st) {
     const r = ph.getBoundingClientRect(), c = v => Math.max(-1, Math.min(1, v));
     ph.style.setProperty('--x', c((e.clientX - r.x - r.width / 2) / 500)); ph.style.setProperty('--y', c((e.clientY - r.y - r.height / 2) / 500));
   });
+  // Automatic, or his own clip from Google Flow
+  const kind = () => lays[at()].closest('.th').dataset.kind, modes = [...st.querySelectorAll('[name=mode]')], clip = st.querySelector('[name=clip]');
+  const ratio = () => { const r = document.getElementById('ratio'); if (r) r.textContent = kind() === 'wide' ? '16:9 landscape' : '9:16 portrait'; };
+  const mode = () => {
+    const m = modes.find(x => x.checked).value;
+    st.querySelectorAll('[data-mode]').forEach(x => { x.hidden = x.dataset.mode !== m; x.querySelectorAll('input').forEach(i => i.disabled = x.hidden); });
+    ratio();
+  };
+  if (modes.length) {
+    modes.forEach(x => x.addEventListener('change', mode)); mode();
+    const fit = document.getElementById('fit');
+    clip.addEventListener('change', () => {
+      const f = clip.files[0]; document.getElementById('clipname').textContent = f ? f.name : '2. Choose your Flow video';
+      if (!f) return;
+      const v = document.createElement('video'); v.preload = 'metadata'; v.src = URL.createObjectURL(f);
+      v.onloadedmetadata = () => {
+        URL.revokeObjectURL(v.src);
+        const want = v.videoWidth > v.videoHeight ? 'wide' : 'full';
+        gal.querySelector(`[data-filter=${want}]`).click();
+        if (kind() !== want) { const ok = lays.map((x, i) => i).filter(i => lays[i].closest('.th').dataset.kind === want); pick(any(ok)); fit.textContent = 'Template changed to fit your video.'; }
+        else fit.textContent = 'Your video fits this template.';
+      };
+    });
+    const box = document.getElementById('flowbox'), el = n => document.getElementById(n);
+    const ask = async () => {
+      const r = await fetch('/flow', {method: 'POST', body: form()}), d = await r.json();
+      if (d.error) return alert(d.error);
+      el('fratio').textContent = d.ratio; el('fpic').value = d.picture; el('fvid').value = d.video; el('fphoto').href = d.photo;
+      el('fnote').textContent = `Place: ${d.place}.` + (sc.value.trim() ? '' : ' This uses the sample script. Paste yours first.') + (d.long ? ' Your script is long for 10 seconds. Shorten it.' : '');
+      if (!box.open) box.showModal();
+    };
+    el('prompts').onclick = ask; el('again').onclick = ask;
+    st.addEventListener('submit', () => { if (modes.find(x => x.checked).value === 'flow') setTimeout(() => { st.querySelector('.goo').textContent = 'Uploading…'; }); });
+  }
   line(); name(); mark(); draw();
 }
 

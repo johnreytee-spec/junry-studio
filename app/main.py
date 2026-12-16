@@ -139,7 +139,8 @@ def home():
     active, d["queue"] = [v for v in d["queue"] if busy(v)], [v for v in d["queue"] if not busy(v)]
     engine, sec = worker.script_engine(), int(db.get("duration"))
     cost = "Uses your Higgsfield credits" if engine == "hf" else f"About ${engines.USD_STILL + engines.USD_SECOND * sec:.2f} per video, charged by Google"
-    return render_template("home.html", page="home", active=active, cost=cost, draft=session.pop("draft", ""), max_words=script.words_limit(sec),
+    mode = session.pop("mode", "") or ("flow" if engine == "" else "auto")
+    return render_template("home.html", page="home", mode=mode, active=active, cost=cost, draft=session.pop("draft", ""), max_words=script.words_limit(sec),
                            layout=worker.style(), designs=designs.ALL, theme=worker.theme(), hooks=worker.looks.lines("hooks"), tags=worker.looks.lines("tags"), patterns=lotto.PATTERNS,
                            swatches=[(k, l, *("#%02x%02x%02x" % lotto.THEMES[k][x] for x in ("top", "low", "line"))) for k, l in COLORS if k in lotto.THEMES],
                            need="me" if not worker.lotto_avatar() else "" if engine else "key", **d)
@@ -160,9 +161,22 @@ def save_key(k):
 @app.post("/script")
 def go():
     text, k = request.form.get("script", ""), request.form.get("gemini_key", "").strip()
-    bad = save_key(k) if k else ""
-    i, err = (0, bad) if bad else worker.add_script(text, request.form.get("layout", ""), request.form.get("theme", ""), request.form.get("hook", ""), request.form.get("draw", 0, int))
+    clip, bad = "", ""
+    if request.form.get("mode") == "flow":
+        up = request.files.get("clip")
+        if not up or not up.filename:
+            bad = "Choose your Flow video first."
+        elif not text.strip():
+            bad = "Paste a script first."
+        else:
+            clip, bad = save_clip(up, lo=3, hi=60, why="Use a video of 3 to 60 seconds.")
+    elif k:
+        bad = save_key(k)
+    i, err = (0, bad) if bad else worker.add_script(text, request.form.get("layout", ""), request.form.get("theme", ""), request.form.get("hook", ""), request.form.get("draw", 0, int), clip or "")
     if not i:
+        session["mode"] = request.form.get("mode", "")
+        if clip:
+            os.remove(engines.path(clip))
         session["draft"] = text[:1500]  # never make him paste it again
         return back(err, "bad")
     return back(f"Making #{i} now." + (" I will send it to Telegram when it is done." if db.get("tg_chat") else " It will show up here when it is done."))
@@ -191,6 +205,21 @@ def stand_in(boxed, size):
         face = Image.open(os.path.join(app.static_folder, "i", "face.webp")).convert("RGBA").resize((k, k))
         pic.paste(face, ((size[0] - k) // 2, (size[1] - k) // 2 if boxed else int(size[1] * .16)), face)
     return pic
+
+
+@app.post("/flow")
+def flow_prompts():
+    """What to paste in Google Flow so the clip matches the script and the chosen template."""
+    lay, boxed, y, text, *_ = choice()
+    a = worker.lotto_avatar()
+    if not a:
+        return {"error": "Add your photo in Characters first."}, 400
+    look = worker.looks.pick()
+    cap = min(10, int(db.get("duration")))
+    spoken = script.read(text, db.get("num_style"))[1]
+    return dict(ratio="16:9 landscape" if boxed else "9:16 portrait", place=look["place"].split("|")[0].strip(), long=not script.seconds(spoken, cap), photo=f"/media/{a['images'][0]}",
+                picture=worker.looks.still_prompt(look, min(5, len(a["images"])), "", boxed),
+                video=worker.looks.video_prompt(spoken, a, cap, script.lang(text, db.get("lang"))))
 
 
 @app.post("/preview")
@@ -242,12 +271,12 @@ def swap_page():
     return render_template("swap.html", page="swap", hf_ok=db.get("hf_ok"), **lists("kind='swap'"))
 
 
-def save_clip(f):
+def save_clip(f, **limits):
     if not f or not f.filename.lower().endswith((".mp4", ".mov", ".m4v")):
         return None, "Only MP4 or MOV videos are accepted."
     n, p = engines.new(0, "mp4", "up")
     f.save(p)
-    bad = worker.clip_error(p)
+    bad = worker.clip_error(p, **limits)
     if bad:
         os.remove(p)
         return None, bad

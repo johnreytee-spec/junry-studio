@@ -31,6 +31,13 @@ def path(n):
     return os.path.join(db.MEDIA, n)
 
 
+def first_look(clip):
+    """A frame from an uploaded video, for the progress card and the preview."""
+    n, p = new(0, "jpg", "still")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", "1", "-i", path(clip), "-frames:v", "1", p], timeout=60)
+    return n if os.path.exists(p) else ""
+
+
 def check(r):
     if r.ok:
         return r

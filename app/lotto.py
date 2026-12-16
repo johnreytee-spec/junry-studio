@@ -429,7 +429,7 @@ def burn(src, out, draw, picks, hook="", layout="sample", edit=None, theme="red"
     for k, it in enumerate(parts):
         files.append(f"{png}{k}.png")
         it["im"].save(files[-1], compress_level=1)
-    fc = (f"[0:v]trim={t0:.3f}:{t1:.3f},setpts=PTS-STARTPTS,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
+    fc = (f"[0:v]trim={t0:.3f}:{t1:.3f},setpts=PTS-STARTPTS,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}:(iw-ow)/2:(ih-oh)*0.25,"
           f"eq=brightness={e['brightness']:.3f}:contrast={e['contrast']:.3f}:saturation={e['saturation']:.3f}")
     # a quick punch-in on the first frames, then the editor's slow push
     fc += f",scale=w='2*trunc({W}*(1+0.14*exp(-7*t)+{e['zoom']:.3f}*t/{t1 - t0:.3f})/2)':h=-2:eval=frame,crop={W}:{H}"
