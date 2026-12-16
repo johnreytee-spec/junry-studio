@@ -51,10 +51,26 @@ if (st) {
   const $ = n => st.elements[n], pv = document.getElementById('pv'), data = k => JSON.parse(st.dataset[k]), any = a => a[Math.floor(Math.random() * a.length)];
   let timer, turn = 0, url;
   const mark = () => st.querySelectorAll('[data-color]').forEach(b => b.setAttribute('aria-pressed', b.dataset.color === $('theme').value.split('/')[0]));
-  const draw = async () => {
-    const me = ++turn, f = new FormData();
+  const mv = document.getElementById('mv'), play = document.getElementById('play');
+  const still = () => { mv.pause(); mv.hidden = true; play.hidden = false; play.disabled = false; play.firstChild.textContent = '▶ Play'; };
+  const form = () => {
+    const f = new FormData();
     ['csrf', 'script', 'theme', 'hook', 'layout', 'draw'].forEach(k => f.set(k, $(k).value));
     if (!f.get('script').trim()) f.set('script', sc.placeholder);
+    return f;
+  };
+  play.onclick = async () => {
+    const me = turn; play.disabled = true; play.firstChild.textContent = 'Loading…';
+    try {
+      const r = await fetch('/motion', {method: 'POST', body: form()});
+      if (me !== turn) return;
+      if (!r.ok) throw 0;
+      mv.src = URL.createObjectURL(await r.blob()); mv.hidden = false; play.hidden = true; await mv.play();
+    } catch { if (me === turn) still(); }
+  };
+  mv.onclick = still;
+  const draw = async () => {
+    const me = ++turn, f = form(); still();
     pv.classList.add('wait');
     try {
       const r = await fetch('/preview', {method: 'POST', body: f});

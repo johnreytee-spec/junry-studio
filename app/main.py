@@ -1,4 +1,4 @@
-import hmac, io, json, logging, os, secrets, threading, time, uuid
+import hmac, io, json, logging, os, secrets, subprocess, threading, time, uuid
 from datetime import datetime
 from flask import Flask, abort, flash, redirect, render_template, request, send_from_directory, session, url_for
 from PIL import Image, ImageOps
@@ -168,15 +168,35 @@ def go():
     return back(f"Making #{i} now." + (" I will send it to Telegram when it is done." if db.get("tg_chat") else " It will show up here when it is done."))
 
 
-@app.post("/preview")
-def preview():
-    """The overlay exactly as it will be burned in, around a stand-in (or his latest) picture."""
+def choice():
+    """What the Home form has selected right now."""
     f = request.form
     lay = f.get("layout") if f.get("layout") in designs.ALL else "sample"
     boxed, y = designs.wide(lay), designs.clip_top(lay)
     text, theme = f.get("script", "").strip()[:1500], f.get("theme", "")
     picks, now, pick = script.read(text)[0], datetime.now(worker.tz()), f.get("draw", 0, int)
     hook = script.headline(text) or f.get("hook", "")[:60] or "Guide / Hearing"
+    return lay, boxed, y, text, theme, picks, now, pick, hook
+
+
+def stand_in(boxed, size):
+    """His latest picture of the right shape, or a friendly placeholder."""
+    last = next((v["still"] for v in db.rows("SELECT still,layout FROM videos WHERE kind!='swap' AND still!='' AND is_test=0 ORDER BY id DESC LIMIT 20")
+                 if designs.wide(v["layout"]) == boxed and os.path.exists(engines.path(v["still"]))), None)
+    if last:
+        pic = ImageOps.fit(Image.open(engines.path(last)).convert("RGB"), size, centering=(.5, .3))
+    else:
+        pic = Image.new("RGB", size, (206, 194, 255))
+        k = int(size[1] * (.62 if boxed else .25))
+        face = Image.open(os.path.join(app.static_folder, "i", "face.webp")).convert("RGBA").resize((k, k))
+        pic.paste(face, ((size[0] - k) // 2, (size[1] - k) // 2 if boxed else int(size[1] * .16)), face)
+    return pic
+
+
+@app.post("/preview")
+def preview():
+    """The overlay exactly as it will be burned in."""
+    lay, boxed, y, text, theme, picks, now, pick, hook = choice()
     p = engines.path(f"pv-{uuid.uuid4().hex}.png")
     try:
         designs.render(lay, p, script.strip(text, picks, now, pick), picks, hook, theme, "" if picks else script.closing(text))
@@ -185,22 +205,36 @@ def preview():
         if os.path.exists(p):
             os.remove(p)
     box = (0, round(y * .4), 432, round((y + 608) * .4)) if boxed else (0, 0, 432, 768)
-    size = (box[2] - box[0], box[3] - box[1])
-    last = next((v["still"] for v in db.rows("SELECT still,layout FROM videos WHERE kind!='swap' AND still!='' AND is_test=0 ORDER BY id DESC LIMIT 20")
-                 if designs.wide(v["layout"]) == boxed and os.path.exists(engines.path(v["still"]))), None)
-    if last:
-        pic = ImageOps.fit(Image.open(engines.path(last)).convert("RGB"), size, centering=(.5, .3))
-    else:
-        pic = Image.new("RGB", size, (206, 194, 255))
-        k = 150 if boxed else 190
-        face = Image.open(os.path.join(app.static_folder, "i", "face.webp")).convert("RGBA").resize((k, k))
-        pic.paste(face, ((size[0] - k) // 2, (size[1] - k) // 2 if boxed else 120), face)
+    pic = stand_in(boxed, (box[2] - box[0], box[3] - box[1]))
     out = Image.new("RGB", (432, 768))
     out.paste(pic, box[:2])
     out.paste(top, (0, 0), top)
     b = io.BytesIO()
     out.save(b, "JPEG", quality=88)
     return b.getvalue(), 200, {"Content-Type": "image/jpeg", "Cache-Control": "no-store", "X-Draw": str(script.draw_hour(text, picks, now, pick))}
+
+
+_playing = threading.Semaphore(1)
+
+
+@app.post("/motion")
+def moving():
+    """A short clip of the same overlay, made by the same code as the real video."""
+    lay, boxed, y, text, theme, picks, now, pick, hook = choice()
+    if not _playing.acquire(timeout=20):
+        return "busy", 429
+    n = engines.path(f"pv-{uuid.uuid4().hex}")
+    try:
+        stand_in(boxed, (720, 406) if boxed else (720, 1280)).save(n + ".jpg")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-i", n + ".jpg", "-t", "5", "-r", "24", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", n + ".mp4"], check=True, timeout=60)
+        lotto.burn(n + ".mp4", n + "o.mp4", script.strip(text, picks, now, pick), picks, hook, lay, None, theme, "" if picks else script.closing(text), small=True)
+        with open(n + "o.mp4", "rb") as f:
+            return f.read(), 200, {"Content-Type": "video/mp4", "Cache-Control": "no-store"}
+    finally:
+        _playing.release()
+        for e in (".jpg", ".mp4", "o.mp4"):
+            if os.path.exists(n + e):
+                os.remove(n + e)
 
 
 @app.get("/swap")

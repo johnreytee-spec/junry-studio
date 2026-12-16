@@ -54,7 +54,6 @@ def next_draw(ts, tz):
 def pick(draw, layout="sample"):
     """2 PM: two 3D numbers. 5 PM: 3D plus 2D. 9 PM: one of tonight's six-number games."""
     d3 = lambda: {"game": "3D", "nums": [R.randrange(10) for _ in range(3)]}
-    from . import designs
     if not designs.wide(layout) and draw.hour != 21:
         return [d3() for _ in range(4)]
     if draw.hour == 14:
@@ -212,6 +211,12 @@ def backdrop(w, h, color, cy, kind, seed=0):
     return im
 
 
+def done(im, path):
+    if path:
+        im.save(path)
+    return im
+
+
 class Page:
     def __init__(self, theme, clear=False):
         name, self.pattern = split_theme(theme)
@@ -250,8 +255,9 @@ class Page:
                 c = self.colors[start % len(self.colors)]
                 sh = Image.new("RGBA", (size + 60, size + 60), (0, 0, 0, 0))
                 ImageDraw.Draw(sh).ellipse((30, 38, 30 + size, 38 + size), fill=(0, 0, 0, 120))
-                self.im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(9)), (int(x) - 30, int(y) - 30))
-                self.im.alpha_composite(ball(size, c, t), (int(x), int(y)))
+                sh = sh.filter(ImageFilter.GaussianBlur(9))
+                sh.alpha_composite(ball(size, c, t), (30, 30))
+                designs.place(self.im, sh, int(x) - 30, int(y) - 30)
                 x += size + gap
                 start += 1
             x += apart - gap
@@ -336,7 +342,7 @@ def frame(path, draw, picks, hook, theme="blue", say=""):
             if len({q["game"] for q in picks}) > 1:
                 ImageDraw.Draw(pg.im).text((56, 1216 + k * 216 + 100), p["game"], font=black(64), fill="white", anchor="lm", stroke_width=5, stroke_fill=(10, 10, 24))
     pg.im.paste((0, 0, 0, 0), (0, VIDEO_Y, 1080, VIDEO_Y + 608))
-    pg.im.save(path)
+    return done(pg.im, path)
 
 
 def red(path, draw, picks, tag, theme="red", say=""):
@@ -374,7 +380,7 @@ def red(path, draw, picks, tag, theme="red", say=""):
     t = info(draw, picks) + ("  •  TR" if not isinstance(draw, str) and picks[0]["game"] == "3D" else "")
     if t:
         pg.bar(y, t)
-    pg.im.save(path)
+    return done(pg.im, path)
 
 
 def probe(path):
@@ -409,29 +415,42 @@ def has_audio(src):
     return bool(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", src], capture_output=True, text=True).stdout.strip())
 
 
-def burn(src, out, draw, picks, hook="", layout="sample", edit=None, theme="red", say=""):
+def burn(src, out, draw, picks, hook="", layout="sample", edit=None, theme="red", say="", small=False):
     """Final edit. `edit` comes from the AI editor and only touches trim, zoom and color; numbers are always drawn here."""
     e = {"trim_start": 0, "trim_end": 0, "zoom": 0, "brightness": 0, "contrast": 1, "saturation": 1, **(edit or {})}
     w, h, dur = probe(src)
     t0, t1 = e["trim_start"], dur - e["trim_end"]
     png = out + ".png"
-    from . import designs
     boxed, y0 = designs.wide(layout), designs.clip_top(layout)
     W, H = (1080, 608) if boxed else (1080, 1920)
-    designs.render(layout, png, draw, picks, hook, theme, say)
+    base, parts = designs.compose(layout, draw, picks, hook, theme, say)
+    base.save(png, compress_level=1)
+    files, seen = [png], {}
+    for k, it in enumerate(parts):
+        files.append(f"{png}{k}.png")
+        it["im"].save(files[-1], compress_level=1)
     fc = (f"[0:v]trim={t0:.3f}:{t1:.3f},setpts=PTS-STARTPTS,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
           f"eq=brightness={e['brightness']:.3f}:contrast={e['contrast']:.3f}:saturation={e['saturation']:.3f}")
-    if e["zoom"] > .001:
-        fc += f",scale=w='2*trunc({W}*(1+{e['zoom']:.3f}*t/{t1 - t0:.3f})/2)':h=-2:eval=frame,crop={W}:{H}"
+    # a quick punch-in on the first frames, then the editor's slow push
+    fc += f",scale=w='2*trunc({W}*(1+0.14*exp(-7*t)+{e['zoom']:.3f}*t/{t1 - t0:.3f})/2)':h=-2:eval=frame,crop={W}:{H}"
     if boxed:
         fc += ",pad=1080:1920:0:%d:0x%02x%02x%02x" % (y0, *designs.edge(layout, theme))
-    fc += "[b];[b][1:v]overlay=0:0,format=yuv420p[v]"
+    fc += "[b];[b][1:v]overlay=0:0[o0]"
+    for k, it in enumerate(parts):
+        n = seen[it["kind"]] = seen.get(it["kind"], -1) + 1
+        x, y, on = designs.motion(it, n)
+        fc += f";[o{k}][{k + 2}:v]overlay=x='{x}':y='{y}'" + (f":enable='{on}'" if on else "") + f"[o{k + 1}]"
+    fc += f";[o{len(parts)}]" + ("scale=432:768," if small else "") + "format=yuv420p[v]"
     maps = ["-map", "[v]"]
     if has_audio(src):
         fc += f";[0:a]atrim={t0:.3f}:{t1:.3f},asetpts=PTS-STARTPTS,loudnorm=I=-14:TP=-1.5:LRA=11,afade=t=out:st={max(0, t1 - t0 - .2):.3f}:d=0.2,aresample=48000[a]"
         maps += ["-map", "[a]", "-c:a", "aac", "-b:a", "160k"]
     try:
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-i", png, "-filter_complex", fc, *maps, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, *[x for f in files for x in ("-i", f)], "-filter_complex", fc, *maps, "-c:v", "libx264", "-preset", "ultrafast" if small else "veryfast", "-crf", "24" if small else "18",
                         "-movflags", "+faststart", out], check=True, timeout=900, capture_output=True)
     finally:
-        os.remove(png)
+        for f in files:
+            os.remove(f)
+
+
+from . import designs  # noqa: E402  designs draws with the helpers above

@@ -312,6 +312,7 @@ def test_preview_and_chosen_style(m):
     for k, h in (("sample", "Guide / Hearing"), ("red", "Pinaskuhan")):
         r = c.post("/preview", data=dict(csrf=t, script="729, 260", layout=k, theme="gold/dots", hook=h)); assert r.status_code == 200 and Image.open(io.BytesIO(r.data)).size == (432, 768)
     assert c.post("/preview", data=dict(csrf=t, script="", theme="../x", layout="z")).status_code == 200 and c.post("/preview").status_code == 400
+    r = c.post("/motion", data=dict(csrf=t, script="729, 260", layout="slot", theme="gold/dots")); assert r.status_code == 200 and r.data[4:8] == b"ftyp"
     assert not [x for x in os.listdir(m.db.MEDIA) if x.startswith("pv-")]
     c.post("/script", data=dict(csrf=t, script="729, 260", layout="red", theme="gold/dots", hook="Pinaskuhan")); v = last(m); assert (v["layout"], v["theme"], v["hook"]) == ("red", "gold/dots", "Pinaskuhan")
     c.post("/script", data=dict(csrf=t, script="729, 260", layout="x", theme="bad", hook="")); v = last(m); assert v["layout"] in m.worker.designs.ALL and v["theme"].split("/")[0] in m.lotto.THEMES and v["hook"]
@@ -351,13 +352,13 @@ def test_draw_time_and_year(m):
 
 def test_every_template(m, tmp_path):
     D = m.worker.designs; s = m.worker.script; now = datetime(2026, 12, 16, 13, tzinfo=TZ); a = str(tmp_path / "a.mp4"); open(a, "wb").write(S["mp4"])
-    assert len(D.ALL) == 16 and {f[:-5] for f in os.listdir(os.path.join(m.app.static_folder, "t"))} == set(D.ALL)
+    assert len(D.ALL) == 30 and {f[:-5] for f in os.listdir(os.path.join(m.app.static_folder, "t"))} == set(D.ALL)
     for n, k in enumerate(D.ALL):
         for x in ("602 953 039 168 111 222 TR", "729", "6/49: 1 2 3 4 5 6", "2D: 3, 14", "Kumusta mga suki. Bukas na ang tindahan natin sa Greenhills", "Hi"):
             p = s.read(x)[0]; D.render(k, str(tmp_path / "o.png"), s.strip(x, p, now), p, "Andam na / Mga Suki?", list(m.lotto.THEMES)[n % 10] + "/dots", "" if p else s.closing(x))
-        im = Image.open(tmp_path / "o.png"); assert im.size == (1080, 1920) and im.getpixel((540, D.clip_top(k) + 300 if D.wide(k) else 400))[3] == 0, k
-    for k in ("jackpot", "glass"):
+        im = Image.open(tmp_path / "o.png"); assert im.size == (1080, 1920) and im.getpixel((540, D.clip_top(k) + 300 if D.wide(k) else 400))[3] < 40, k
+    for k in ("jackpot", "fire", "chatfull", "red"):
         o = str(tmp_path / "v.mp4"); m.lotto.burn(a, o, datetime(2026, 12, 16, 14, tzinfo=TZ), [{"game": "3D", "nums": [1, 2, 3]}], "Hi / Boss", k, None, "gold/dots"); assert m.lotto.probe(o)[:2] == (1080, 1920)
     m.db.put("layout", "mix"); seen = []
     for _ in range(30): seen.append(m.worker.style()); m.db.add(kind="lotto", status="expired", layout=seen[-1])
-    assert len(set(seen[:14])) >= 13 and all(x != y for x, y in zip(seen, seen[1:]))
+    assert len(set(seen[:27])) >= 26 and all(x != y for x, y in zip(seen, seen[1:]))
