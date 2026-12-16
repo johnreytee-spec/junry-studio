@@ -262,11 +262,53 @@ def items(p):
 
 
 def info(draw, picks):
+    if isinstance(draw, str):  # ready-made strip from a pasted script
+        return draw
     g = list(dict.fromkeys(p["game"] for p in picks))
     return f"{' + '.join(g) if g[0] in ('3D', '2D') else 'LOTTO ' + g[0]}  •  {short(draw).upper()}"
 
 
-def frame(path, draw, picks, hook, theme="blue"):
+def grid(picks):
+    """Rows for any mix of numbers. Each row is a list of groups."""
+    g = [items(p) for p in picks]
+    if len(g) == 1:
+        n = g[0]
+        return [[[t] for t in n]] if len(n) <= 3 else [[[t] for t in n[:(len(n) + 1) // 2]], [[t] for t in n[(len(n) + 1) // 2:]]]
+    if len(g) > 2 and max(map(len, g)) <= 3:
+        return [g[k:k + 2] for k in range(0, len(g), 2)]
+    return [[x] for x in g]
+
+
+def fill(pg, picks, top, bottom):
+    rows, k = grid(picks), 0
+    gap = 16
+    size = int(min(200, (bottom - top - gap * (len(rows) - 1)) / len(rows), min((980 - 12 * (sum(map(len, r)) - len(r)) - 46 * (len(r) - 1)) / sum(map(len, r)) for r in rows)))
+    y = top + (bottom - top - len(rows) * size - (len(rows) - 1) * gap) // 2
+    for r in rows:
+        pg.balls(y, r, size, gap=12, apart=26 if max(map(len, r)) == 1 else 46, start=k)
+        k += sum(map(len, r))
+        y += size + gap
+
+
+def words(pg, text, top, bottom):
+    """Big wrapped text where the numbers would be."""
+    size = 124
+    while size > 40:
+        f, out = head(size), [""]
+        for w in text.upper().split():
+            if out[-1] and f.getlength(out[-1] + " " + w) > 940:
+                out.append(w)
+            else:
+                out[-1] = (out[-1] + " " + w).strip()
+        if len(out) * size * 1.08 <= bottom - top and max(f.getlength(x) for x in out) <= 960:
+            break
+        size -= 6
+    y = top + (bottom - top - len(out) * size * 1.08) / 2 + size * .86
+    for k, x in enumerate(out):
+        pg.text(int(y + k * size * 1.08), x, f, W_ if sum(pg.t["low"]) < 420 else (0, 44, 150))
+
+
+def frame(path, draw, picks, hook, theme="blue", say=""):
     """Multi-color lotto page: headline, wide clip, then two big rows of balls."""
     pg = Page(theme)
     a, _, b = [x.strip() for x in hook.partition("/")]
@@ -275,8 +317,14 @@ def frame(path, draw, picks, hook, theme="blue"):
         pg.text(432, b.upper(), fit(b.upper(), head, 124, 960), pg.t["two"])
     else:
         pg.text(390, a.upper(), fit(a.upper(), head, 140, 960), pg.t["two"])
-    pg.bar(462, info(draw, picks))
-    if len(picks) == 1:
+    if info(draw, picks):
+        pg.bar(462, info(draw, picks))
+    if isinstance(draw, str):
+        if picks:
+            fill(pg, picks, 1216, 1640)
+        elif say:
+            words(pg, say, 1216, 1640)
+    elif len(picks) == 1:
         n = items(picks[0])
         rows = [n[:3], n[3:]]
         for k, r in enumerate(rows):
@@ -290,7 +338,7 @@ def frame(path, draw, picks, hook, theme="blue"):
     pg.im.save(path)
 
 
-def red(path, draw, picks, tag, theme="red"):
+def red(path, draw, picks, tag, theme="red", say=""):
     """Full-screen clip with a solid color fade at the bottom."""
     g = Image.new("L", (1, 1920), 0)
     for y in range(900, 1920):
@@ -302,10 +350,17 @@ def red(path, draw, picks, tag, theme="red"):
     d = ImageDraw.Draw(pg.im)
     d.rectangle((0, 1716, 1080, 1920), fill=pg.t["top"])
     d.rectangle((0, 1704, 1080, 1728), fill=pg.t["line"])
+    tag = tag.replace(" / ", " ")
     if tag:
         light = sum(pg.t["low"]) < 420
         pg.text(1206, tag.upper(), fit(tag.upper(), head, 112, 960), Y_ if light else R_)
-    if len(picks) == 4:
+    if isinstance(draw, str):
+        y = 1588
+        if picks:
+            fill(pg, picks, 1244, 1570)
+        elif say:
+            words(pg, say, 1244, 1570)
+    elif len(picks) == 4:
         for k in (0, 1):
             pg.balls(1240 + k * 166, [items(p) for p in picks[k * 2:k * 2 + 2]], 152, gap=8, apart=52, start=k * 6)
         y = 1584
@@ -315,7 +370,9 @@ def red(path, draw, picks, tag, theme="red"):
         y = 1456
     if pg.t["bar"] == pg.t["low"]:
         pg.t = {**pg.t, "bar": pg.t["line"], "bar_ink": W_}
-    pg.bar(y, info(draw, picks) + ("  •  TR" if picks[0]["game"] == "3D" else ""))
+    t = info(draw, picks) + ("  •  TR" if not isinstance(draw, str) and picks[0]["game"] == "3D" else "")
+    if t:
+        pg.bar(y, t)
     pg.im.save(path)
 
 
@@ -351,7 +408,7 @@ def has_audio(src):
     return bool(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", src], capture_output=True, text=True).stdout.strip())
 
 
-def burn(src, out, draw, picks, hook="", layout="sample", edit=None, theme="red"):
+def burn(src, out, draw, picks, hook="", layout="sample", edit=None, theme="red", say=""):
     """Final edit. `edit` comes from the AI editor and only touches trim, zoom and color; numbers are always drawn here."""
     e = {"trim_start": 0, "trim_end": 0, "zoom": 0, "brightness": 0, "contrast": 1, "saturation": 1, **(edit or {})}
     w, h, dur = probe(src)
@@ -359,9 +416,9 @@ def burn(src, out, draw, picks, hook="", layout="sample", edit=None, theme="red"
     png = out + ".png"
     W, H = (1080, 608) if layout == "sample" else (1080, 1920)
     if layout == "sample":
-        frame(png, draw, picks, hook, theme)
+        frame(png, draw, picks, hook, theme, say)
     elif layout == "red":
-        red(png, draw, picks, hook, theme)
+        red(png, draw, picks, hook, theme, say)
     else:
         overlay(png, draw, picks, W, H)
     fc = (f"[0:v]trim={t0:.3f}:{t1:.3f},setpts=PTS-STARTPTS,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"

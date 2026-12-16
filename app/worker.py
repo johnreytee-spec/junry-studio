@@ -2,7 +2,7 @@
 import json, logging, os, sqlite3, threading, time
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
-from . import buffer, db, editor, engines, hf, looks, lotto, telegram
+from . import buffer, db, editor, engines, hf, looks, lotto, script, telegram
 from .common import EngineError
 
 log = logging.getLogger("worker")
@@ -78,6 +78,12 @@ def approve(i, now=False):
     v = db.video(i)
     if not v or v["status"] != "review":
         return "Tapos na ang video na ito."
+    if v["kind"] == "script":
+        if db.flag("test_mode"):
+            return "Naka-test mode pa, kaya hindi ito ipo-post. Pindutin ang Go live sa Setup kapag gusto mo nang mag-post."
+        if not db.jget("buffer_channels"):
+            return "Ikonekta muna ang Facebook page sa Setup."
+        now, slot = True, time.time()
     if v["kind"] == "lotto":
         if v["draw_at"] - CUTOFF < time.time():
             db.move(i, "review", "expired")
@@ -115,6 +121,8 @@ def recreate(i, notes=""):
         if v["still_tries"] >= 2 and v["still"]:
             return "Dalawang larawan na ang nagawa para rito. Gamitin ang larawan o i-reject."
         f.update(still="", look=v["look"] if notes else "")
+    elif v["kind"] == "script" and v["status"] != "failed" and not notes:
+        f.update(raw="", interaction_id="", still="", still_ok=0, look="", hook=script.headline(v["script"]) and v["hook"] or hook(v["layout"]), theme=theme())
     elif v["status"] != "failed" or v["file"]:
         f["raw"] = ""
         if not notes:
@@ -173,13 +181,13 @@ def style():
     """"mix" alternates between the two sample looks."""
     if db.get("layout") != "mix":
         return db.get("layout")
-    last = db.one("SELECT layout FROM videos WHERE kind='lotto' ORDER BY id DESC LIMIT 1")
+    last = db.one("SELECT layout FROM videos WHERE kind!='swap' ORDER BY id DESC LIMIT 1")
     return "red" if last and last["layout"] == "sample" else "sample"
 
 
 def theme():
     """A random color and pattern, skipping whatever the last few videos used."""
-    last = [r["theme"] for r in db.rows("SELECT theme FROM videos WHERE kind='lotto' ORDER BY id DESC LIMIT 6")]
+    last = [r["theme"] for r in db.rows("SELECT theme FROM videos WHERE kind!='swap' ORDER BY id DESC LIMIT 6")]
     pick = db.get("color")
     colors = [pick] if pick in lotto.THEMES else [c for c in lotto.THEMES if c != "pasko" or datetime.now(tz()).month == 12]
     fresh = [c for c in colors if c not in [t.partition("/")[0] for t in last]] or colors
@@ -192,7 +200,7 @@ def hook(layout="sample"):
     h = looks.lines("tags" if layout == "red" else "hooks")
     if datetime.now(tz()).month != 12:
         h = [x for x in h if "pasku" not in x.lower()] or h
-    last = [r["hook"] for r in db.rows("SELECT hook FROM videos WHERE kind='lotto' AND layout=? ORDER BY id DESC LIMIT ?", layout, max(1, len(h) // 2))]
+    last = [r["hook"] for r in db.rows("SELECT hook FROM videos WHERE kind!='swap' AND layout=? ORDER BY id DESC LIMIT ?", layout, max(1, len(h) // 2))]
     return lotto.R.choice([x for x in h if x not in last] or h or [""])
 
 
@@ -214,6 +222,34 @@ def plan():
             pass
 
 
+def script_engine():
+    """Where a pasted script is made. Never the manual Flow route: pressing Go must finish by itself."""
+    if db.get("engine") == "hf" and db.get("hf_ok"):
+        return "hf"
+    return "omni" if db.get("gemini_key") else ""
+
+
+def add_script(text):
+    """One pasted script = picture, video and overlay with no more questions. Returns (id, error)."""
+    text = text.strip()
+    cap = int(db.get("duration"))
+    if not text:
+        return 0, "I-paste muna ang script."
+    if not lotto_avatar():
+        return 0, "Magdagdag muna ng litrato mo sa Characters."
+    if not script_engine():
+        return 0, "Ilagay muna ang Gemini key."
+    picks, spoken = script.read(text, db.get("num_style"))
+    if not script.seconds(spoken, cap):
+        return 0, f"Masyadong mahaba para sa {cap} segundo. Hanggang mga {script.words_limit(cap)} salita lang, kasama ang bawat number."
+    look, now = style(), datetime.now(tz())
+    head = script.headline(text)
+    cap_text = text + (f"\n\n{lotto.DISCLAIMER}\n#LottoHint #PCSO" if picks else "")
+    title = " at ".join(dict.fromkeys(p["game"] for p in picks)) + " hint" if picks else (script.sentences(text) or ["Script"])[0][:60]
+    return db.add(kind="script", status="queued", picks=json.dumps(picks), avatars=json.dumps([int(db.get("lotto_avatar"))]), title=title, hook=head or hook(look), layout=look, theme=theme(),
+                  lang=script.lang(text, db.get("lang")), script=text, bar=script.strip(text, picks, now), say="" if picks else script.closing(text), caption=cap_text), ""
+
+
 def expire():
     for v in db.rows("SELECT id,status FROM videos WHERE kind='lotto' AND draw_at<? AND status IN ('queued','still_review','waiting_flow','review','failed')", time.time() + CUTOFF):
         db.move(v["id"], v["status"], "expired")
@@ -221,11 +257,13 @@ def expire():
 
 def pick_job():
     expire()
-    if not db.flag("running") or missing():
-        return None
-    plan()
+    auto = db.flag("running") and not missing()  # the daily hints; scripts and swaps start when the owner sends them
+    if auto:
+        plan()
     full = made_today() >= int(db.get("daily_cap"))
-    for v in db.rows("SELECT * FROM videos WHERE status='queued' AND retry_at<=? ORDER BY (kind='lotto') DESC, slot_at, id", time.time()):
+    for v in db.rows("SELECT * FROM videos WHERE status='queued' AND retry_at<=? ORDER BY (kind='script') DESC, (kind='lotto') DESC, slot_at, id", time.time()):
+        if v["kind"] == "lotto" and not auto:
+            continue
         if v["kind"] == "lotto" and not v["still_ok"] and not v["still"]:
             return v  # stills have their own limit of two per script
         if full and not v["raw"] and not v["request_id"]:
@@ -245,16 +283,20 @@ def payer(v, what, test):
 def finish_lotto(v):
     edit, note = editor.plan(v, db.avatar(json.loads(v["avatars"])[0]))
     name, out = engines.new(v["id"], "mp4")
-    lotto.burn(engines.path(v["raw"]), out, local(v["draw_at"]), json.loads(v["picks"]), v["hook"], v["layout"], edit, v["theme"])
+    lotto.burn(engines.path(v["raw"]), out, v["bar"] if v["kind"] == "script" else local(v["draw_at"]), json.loads(v["picks"]), v["hook"], v["layout"], edit, v["theme"], v["say"])
     db.upd(v["id"], file=name, edit_note=note)
 
 
 def make(v):
     i, test, seconds = v["id"], db.flag("test_mode"), int(db.get("duration"))
-    need_still = v["kind"] == "lotto" and not v["still_ok"]
+    if v["kind"] == "script":
+        test = False  # Go makes the real thing; test mode only keeps it from being posted
+        spoken = script.read(v["script"], db.get("num_style"))[1]
+        seconds = script.seconds(spoken, seconds) or seconds
+    need_still = v["kind"] != "swap" and not v["still_ok"]
     if not db.move(i, "queued", "making_still" if need_still else "generating"):
         return
-    engine = "demo" if test else ("hf" if v["kind"] == "swap" else db.get("engine"))
+    engine = script_engine() or "omni" if v["kind"] == "script" else "demo" if test else ("hf" if v["kind"] == "swap" else db.get("engine"))
     if v["engine"] and v["engine"] != engine:
         v["interaction_id"] = v["request_id"] = ""
         db.upd(i, interaction_id="", request_id="")
@@ -267,16 +309,16 @@ def make(v):
             look = json.loads(v["look"]) if v["look"] else looks.pick()
             db.upd(i, look=json.dumps(look), still_tries=v["still_tries"] + (0 if v["tries"] else 1))
             name = engines.still(v, av[0], looks.still_prompt(look, min(5, len(av[0]["images"])), v["notes"], engines.wide(v)), "demo" if test else ("hf" if engine == "hf" else "omni"), payer(v, "still", test))
-            if db.flag("still_gate"):
+            if v["kind"] == "lotto" and db.flag("still_gate"):
                 db.move(i, "making_still", "still_review", still=name, tries=0)
                 telegram.send_still(i)
             else:
                 db.move(i, "making_still", "queued", still=name, still_ok=1, notes="", tries=0)
             db.put("fail_streak", 0)
             return
-        if v["kind"] == "lotto":
+        if v["kind"] != "swap":
             if not v["raw"]:
-                db.upd(i, prompt=looks.video_prompt(v["script"], av[0], seconds, v["lang"], v["notes"]))
+                db.upd(i, prompt=looks.video_prompt(spoken if v["kind"] == "script" else v["script"], av[0], seconds, v["lang"], v["notes"]))
                 if engine == "flow":
                     payer(v, "video", test)(0, 0)
                     db.move(i, "generating", "waiting_flow")

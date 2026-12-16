@@ -33,3 +33,14 @@ document.querySelectorAll('input[type=file][name=images]').forEach(i => i.onchan
   const box = i.closest('form').querySelector('.prev'); box.replaceChildren();
   [...i.files].slice(0, 10).forEach(f => { const m = new Image(); m.alt = f.name; m.src = URL.createObjectURL(f); box.append(m); });
 });
+
+// Script length, counted roughly the way it will be spoken
+const sc = document.getElementById('script'), cn = document.getElementById('count');
+if (sc && cn) {
+  const run = () => {
+    const w = (sc.value.match(/\d{3}|\d+|[^\W\d_]+/gu) || []).filter(x => x.toLowerCase() !== 'y').reduce((n, x) => n + (/^\d{3}$/.test(x) ? 3 : 1), 0), max = +sc.dataset.max;
+    cn.textContent = w ? `${w} sa ${max} na salita` + (w > max ? ', masyadong mahaba' : '') : `Hanggang ${max} na salita`;
+    cn.className = w > max ? 'over' : '';
+  };
+  sc.addEventListener('input', run); run();
+}

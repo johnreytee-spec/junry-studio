@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% from "base.html" import tok, btn, ic with context %}{% block body %}<div id="live" data-stamp="{{stamp}}"></div>
+<div class="hd">{{ ic('swap') }}<div><h1>Reel swap</h1><p class="lead">I-paste ang Reel, pumili ng character, tapos Swap.</p></div></div>
+<form method="post" action="/swap" enctype="multipart/form-data" class="card swapform">{{ tok() }}
+<label>1. I-paste ang Facebook Reel link<input type="url" name="url" placeholder="https://www.facebook.com/reel/..."></label>
+<fieldset><legend>2. Sino ang ipapalit?</legend>{% if avatars %}<div class="faces">{% for a in avatars %}<label class="face"><input type="checkbox" name="avatar" value="{{a.id}}"><img src="/media/{{a.images[0]}}" alt=""><span>{{a.name}}</span></label>{% endfor %}</div>{% else %}<a class="btn" href="/avatars">Add a character first</a>{% endif %}</fieldset>
+<label>3. Caption (opsyonal)<textarea name="caption" rows="2"></textarea></label><details><summary>No link? Upload a video</summary><label>MP4 o MOV, 4 hanggang 30 segundo<input type="file" name="clip" accept="video/mp4,video/quicktime"></label></details>
+<button class="go big">Swap</button><p class="note" style="margin-top:16px">Gamitin lang ang Reels na may pahintulot ka.{% if not hf_ok and not test_mode %} Maghihintay ito sa pila hanggang makonekta ang Higgsfield sa Setup.{% endif %}</p></form>
+{% include "_lists.html" %}
+{% endblock %}

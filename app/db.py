@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS videos(
   script TEXT DEFAULT '', caption TEXT DEFAULT '', notes TEXT DEFAULT '', prompt TEXT DEFAULT '',
   request_id TEXT DEFAULT '', interaction_id TEXT DEFAULT '', raw TEXT DEFAULT '', edit_note TEXT DEFAULT '', file TEXT DEFAULT '',
   tg_message INTEGER DEFAULT 0, slot_at REAL DEFAULT 0, post_now INTEGER DEFAULT 0, asset_id TEXT DEFAULT '{}', posts TEXT DEFAULT '{}',
-  error TEXT DEFAULT '', retry_at REAL DEFAULT 0, tries INTEGER DEFAULT 0, created REAL, updated REAL);
+  bar TEXT DEFAULT '', say TEXT DEFAULT '', error TEXT DEFAULT '', retry_at REAL DEFAULT 0, tries INTEGER DEFAULT 0, created REAL, updated REAL);
 CREATE UNIQUE INDEX IF NOT EXISTS one_per_slot ON videos(slot_at) WHERE kind='lotto' AND slot_at>0;
 CREATE TABLE IF NOT EXISTS spend(id INTEGER PRIMARY KEY, video_id INTEGER, at REAL, what TEXT, usd REAL DEFAULT 0, credits REAL DEFAULT 0, is_test INTEGER);
 """
@@ -49,6 +49,10 @@ def init():
     with conn() as c:
         c.execute("PRAGMA journal_mode=WAL")
         c.executescript(SCHEMA)
+        have = {r["name"] for r in c.execute("PRAGMA table_info(videos)")}
+        for k in ("bar", "say"):  # added after the first release
+            if k not in have:
+                c.execute(f"ALTER TABLE videos ADD COLUMN {k} TEXT DEFAULT ''")
 
 
 def get(k):

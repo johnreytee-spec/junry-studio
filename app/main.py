@@ -3,7 +3,7 @@ from flask import Flask, abort, flash, redirect, render_template, request, send_
 from PIL import Image, ImageOps
 from pillow_heif import register_heif_opener
 from werkzeug.security import check_password_hash, generate_password_hash
-from . import buffer, db, editor, engines, hf, lotto, telegram, worker
+from . import buffer, db, editor, engines, hf, lotto, script, telegram, worker
 from .common import EngineError
 
 register_heif_opener()  # iPhone photos
@@ -121,17 +121,48 @@ def avatars():
     return [db.avatar(r["id"]) for r in db.rows("SELECT id FROM avatars WHERE active=1 ORDER BY name")]
 
 
+def lists(where):
+    q = lambda s, o="id", n=40: db.rows(f"SELECT * FROM videos WHERE {where} AND status IN ({s}) ORDER BY {o} LIMIT {n}")
+    return dict(review=q("'still_review','waiting_flow','review','choosing'", "id DESC"), trouble=q("'failed','post_failed'", "id DESC"), queue=q("'queued','making_still','generating','approved'"),
+                later=[v for v in q("'scheduled'", "slot_at DESC") if v["slot_at"] > time.time()], rejected=q("'rejected'", "updated DESC", 5),
+                avatars=[a for a in avatars() if a["images"]], names={a["id"]: a["name"] for a in avatars()})
+
+
 @app.get("/")
 def home():
-    start = worker.day_start()
-    slots = [dict(t=t, v=db.one("SELECT * FROM videos WHERE kind='lotto' AND slot_at=?", t), draw=lotto.label(lotto.next_draw(t, worker.tz()))) for t in worker.upcoming("lotto_slots", len(worker.times("lotto_slots")), start - 1)]
-    q = lambda s, o="id", n=40: db.rows(f"SELECT * FROM videos WHERE status IN ({s}) ORDER BY {o} LIMIT {n}")
-    sp = db.one("SELECT COALESCE(SUM(usd),0) u, COALESCE(SUM(credits),0) c FROM spend WHERE at>? AND is_test=0", time.time() - 30 * 86400)
-    return render_template("home.html", page="home", slots=slots, missing=worker.missing(), hf_ok=db.get("hf_ok"), lotto_on=db.flag("lotto_on"),
-                           review=q("'still_review','waiting_flow','review','choosing'", "kind,slot_at,id"), trouble=q("'failed','post_failed'"),
-                           queue=q("'queued','making_still','generating','approved'"), later=[v for v in q("'scheduled'", "slot_at DESC") if v["slot_at"] > time.time()],
-                           rejected=q("'rejected'", "updated DESC", 8), avatars=[a for a in avatars() if a["images"]], names={a["id"]: a["name"] for a in avatars()},
-                           made=worker.made_today(), cap=db.get("daily_cap"), usd=sp["u"], credits=sp["c"])
+    d = lists("kind!='swap'")
+    busy = lambda v: v["kind"] == "script" and v["status"] != "approved"
+    active, d["queue"] = [v for v in d["queue"] if busy(v)], [v for v in d["queue"] if not busy(v)]
+    engine, sec = worker.script_engine(), int(db.get("duration"))
+    cost = "Higgsfield credits ang gagamitin" if engine == "hf" else f"Mga ${engines.USD_STILL + engines.USD_SECOND * sec:.2f} ang singil ng Google bawat video"
+    return render_template("home.html", page="home", active=active, cost=cost, draft=session.pop("draft", ""), max_words=script.words_limit(sec),
+                           need="me" if not worker.lotto_avatar() else "" if engine else "key", **d)
+
+
+def save_key(k):
+    """Error text, or empty when saved."""
+    if not k:
+        return "I-paste muna ang key."
+    if engines.key_works(k) is False:
+        return "Hindi tinanggap ng Google ang key. Kopyahin ulit nang buo."
+    db.put("gemini_key", k)
+    return ""
+
+
+@app.post("/script")
+def go():
+    text, k = request.form.get("script", ""), request.form.get("gemini_key", "").strip()
+    bad = save_key(k) if k else ""
+    i, err = (0, bad) if bad else worker.add_script(text)
+    if not i:
+        session["draft"] = text[:1500]  # never make him paste it again
+        return back(err, "bad")
+    return back(f"Ginagawa na ang #{i}." + (" Ipapadala ko sa Telegram kapag tapos." if db.get("tg_chat") else " Lalabas ito rito kapag tapos."))
+
+
+@app.get("/swap")
+def swap_page():
+    return render_template("swap.html", page="swap", hf_ok=db.get("hf_ok"), **lists("kind='swap'"))
 
 
 def save_clip(f):
@@ -151,44 +182,45 @@ def swap():
     ids = [a["id"] for a in avatars() if str(a["id"]) in request.form.getlist("avatar") and a["images"]]
     url, f, cap = request.form.get("url", "").strip(), request.files.get("clip"), request.form.get("caption", "")
     if not ids:
-        return back("Pumili ng kahit isang character.", "bad")
+        return back("Pumili ng kahit isang character.", "bad", to="/swap")
     if f and f.filename:
         n, bad = save_clip(f)
         if bad:
-            return back(bad, "bad")
+            return back(bad, "bad", to="/swap")
         i = worker.add_swap(ids[:10], src=n, caption=cap)
     elif engines.reel_host(url):
         i = worker.add_swap(ids[:10], url=url, caption=cap)
     else:
-        return back("Mag-paste ng Facebook Reel link, o mag-upload ng video.", "bad")
-    return back(f"Nasa pila na bilang #{i}." + ("" if db.flag("running") else " Pindutin ang Start para gawin."))
+        return back("Mag-paste ng Facebook Reel link, o mag-upload ng video.", "bad", to="/swap")
+    return back(f"Nasa pila na bilang #{i}.", to="/swap")
 
 
 @app.post("/videos/<int:i>/<act>")
 def act(i, act):
     v = db.video(i) or abort(404)
+    to = "/swap" if v["kind"] == "swap" else "/"
     if act in ("approve", "now"):
         if v["status"] == "review" and "caption" in request.form:
             db.upd(i, caption=request.form["caption"].strip())
-        return back(worker.approve(i, act == "now"))
+        return back(worker.approve(i, act == "now"), to=to)
     if act == "still":
-        return back(worker.approve_still(i))
+        return back(worker.approve_still(i), to=to)
     if act == "reject":
-        return back(worker.reject(i))
+        return back(worker.reject(i), to=to)
     if act == "recreate":
-        return back(worker.recreate(i, request.form.get("notes", "")))
+        return back(worker.recreate(i, request.form.get("notes", "")), to=to)
     if act == "repost":
-        return back(worker.retry_post(i))
+        return back(worker.retry_post(i), to=to)
     if act == "choose":
-        return back(worker.choose(i, request.form.get("avatar", 0, int)))
+        return back(worker.choose(i, request.form.get("avatar", 0, int)), to=to)
     if act == "clip":
         n, bad = save_clip(request.files.get("clip"))
         if bad:
-            return back(bad, "bad")
+            return back(bad, "bad", to=to)
         if v["kind"] == "swap" and v["status"] == "failed":
             db.upd(i, src=n)
-            return back(worker.recreate(i))
-        return back(worker.attach_clip(i, n))
+            return back(worker.recreate(i), to=to)
+        return back(worker.attach_clip(i, n), to=to)
     abort(404)
 
 
@@ -201,12 +233,12 @@ def media(name):
 def power():
     if db.flag("running"):
         db.put("running", 0)
-        return back("Nakahinto na. Ang mga nasa Buffer na ay lalabas pa rin sa oras nila.")
+        return back("Nakahinto na. Ang mga nasa Buffer na ay lalabas pa rin sa oras nila.", to="/videos")
     if worker.missing():
-        return back("May kulang pa sa setup.", "bad")
+        return back("May kulang pa sa setup.", "bad", to="/videos")
     db.put("running", 1)
     db.put("fail_streak", 0)
-    return back("Tumatakbo na.")
+    return back("Tumatakbo na.", to="/videos")
 
 
 @app.get("/avatars")
@@ -313,7 +345,8 @@ def settings():
 
 @app.get("/videos")
 def video_settings():
-    return render_template("videos.html", page="videos", s=setting_values()[0], colors=COLORS)
+    slots = [dict(t=t, v=db.one("SELECT * FROM videos WHERE kind='lotto' AND slot_at=?", t), draw=lotto.label(lotto.next_draw(t, worker.tz()))) for t in worker.upcoming("lotto_slots", len(worker.times("lotto_slots")), worker.day_start() - 1)]
+    return render_template("videos.html", page="videos", s=setting_values()[0], colors=COLORS, slots=slots, lotto_on=db.flag("lotto_on"), missing=worker.missing())
 
 
 def parse_times(xs):
@@ -355,13 +388,9 @@ def save_settings(part):
         db.put("daily_cap", min(50, max(1, f.get("daily_cap", 8, int))))
         db.put("duration", min(15, max(6, f.get("duration", 10, int))))
     elif part == "gemini":
-        k = f.get("gemini_key", "").strip()
-        if not k:
-            return ok("I-paste muna ang key.", "bad")
-        good = engines.key_works(k)
-        if good is False:
-            return ok("Hindi tinanggap ng Google ang key. Kopyahin ulit nang buo.", "bad")
-        db.put("gemini_key", k)
+        bad = save_key(f.get("gemini_key", "").strip())
+        if bad:
+            return ok(bad, "bad")
     elif part == "schedule":
         try:
             a, b = parse_times(f.getlist("lotto")), parse_times(f.getlist("reel"))

@@ -1,8 +1,8 @@
 <!doctype html><html lang="tl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Junry Studio</title><link rel="icon" href="{{ url_for('static', filename='i/slot.webp') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}?v=5"></head><body>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}?v=6"></head><body>
 {% macro tok() %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endmacro %}
 {% macro ic(n) %}<img src="/static/i/{{n}}.webp" alt="" width="64" height="64">{% endmacro %}
 {% macro btn(v, act, text, cls='') %}<form method="post" action="/videos/{{v.id}}/{{act}}">{{ tok() }}<button class="{{cls}}">{{text}}</button></form>{% endmacro %}
-{% block shell %}<nav class="rail" aria-label="Menu">{% for p,l,u,i in [('home','Home','/','home'),('avatars','Characters','/avatars','people'),('videos','Videos','/videos','film'),('settings','Setup','/settings','tools')] %}<a href="{{u}}" {% if page==p %}aria-current="page"{% endif %}>{{ ic(i) }}{{l}}</a>{% endfor %}</nav>{% endblock %}
+{% block shell %}<nav class="rail" aria-label="Menu">{% for p,l,u,i in [('home','Home','/','home'),('avatars','Characters','/avatars','people'),('videos','Videos','/videos','film'),('settings','Setup','/settings','tools'),('swap','Reel swap','/swap','swap')] %}<a href="{{u}}" {% if page==p %}aria-current="page"{% endif %}>{{ ic(i) }}{{l}}</a>{% endfor %}</nav>{% endblock %}
 <main>{% for c,m in get_flashed_messages(with_categories=true) %}<p class="flash {{c}}" role="status">{{m}}</p>{% endfor %}{% block body %}{% endblock %}</main>
-<script src="{{ url_for('static', filename='app.js') }}?v=5"></script></body></html>
+<script src="{{ url_for('static', filename='app.js') }}?v=6"></script></body></html>

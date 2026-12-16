@@ -183,7 +183,7 @@ def test_red_style_and_mix(m, tmp_path):
     d = datetime(2026, 12, 16, 14, tzinfo=TZ); p = m.lotto.pick(d, "red"); assert len(p) == 4 and {x["game"] for x in p} == {"3D"}
     s = m.lotto.script(d, p, "spanish"); assert len(s.split()) <= 25
     a, o = str(tmp_path / "a.mp4"), str(tmp_path / "o.mp4"); open(a, "wb").write(S["mp4"]); m.lotto.burn(a, o, d, p, "Pinaskuhan", "red"); assert m.lotto.probe(o)[:2] == (1080, 1920)
-    looks = [m.worker.looks.pick() for _ in range(200)]; assert any("hard hat" in x["outfit"] and "Construction" in x["place"] for x in looks) and all("hard hat" not in x["outfit"] or "Construction" in x["place"] for x in looks)
+    m.db.run("UPDATE videos SET look=''"); looks = [m.worker.looks.pick() for _ in range(200)]; assert any("hard hat" in x["outfit"] and "Construction" in x["place"] for x in looks) and all("hard hat" not in x["outfit"] or "Construction" in x["place"] for x in looks)
 
 
 def fake_codex(tmp_path, monkeypatch, body):
@@ -258,3 +258,47 @@ def test_character_bank(m):
     c.post(f"/avatars/{i}/photo", data={"csrf": t, "drop": "../app.db"}); assert os.path.exists(os.path.join(m.db.DATA, "app.db"))
     v = m.worker.add_swap([i], src="s.mp4"); assert b"Boss Atan" in c.get(f"/avatars?edit={i}").data
     c.post(f"/avatars/{i}/delete", data={"csrf": t}); assert not m.db.avatar(i)["active"] and m.db.video(v)["status"] == "rejected" and not os.path.exists(os.path.join(m.db.MEDIA, a["images"][1])) and b"Boss Atan</h3>" not in c.get("/avatars").data
+
+
+def test_script_reader(m):
+    s = m.worker.script; now = datetime(2026, 12, 16, 13, tzinfo=TZ); P = lambda t: [(p["game"], p["nums"]) for p in s.read(t)[0]]
+    t = "Guide hearing karon boss! 602 953 039 168 TR December 16-17 Pinaskuhan"
+    assert P(t) == [("3D", [6, 0, 2]), ("3D", [9, 5, 3]), ("3D", [0, 3, 9]), ("3D", [1, 6, 8])] and "sais, sero, dos. nuwebe, singko, tres" in s.read(t)[1] and "December 16-17" in s.read(t)[1]
+    assert s.strip(t, s.read(t)[0], now) == "3D  •  DECEMBER 16-17  •  TR"
+    assert P("729 - 260") == P("siyete dos nuwebe, dos sais sero") == [("3D", [7, 2, 9]), ("3D", [2, 6, 0])] and s.read("729 - 260")[1] == "siyete, dos, nuwebe. dos, sais, sero"
+    assert P("Para sa alas nuwebe, 6/45: 03, 11, 20, 28, 37, 45.") == [("6/45", [3, 11, 20, 28, 37, 45])]
+    assert P("2D: 14 at 27, 3D: 5-0-9. Isa pa, 500 pesos lang, 18+") == [("2D", [14, 27]), ("3D", [5, 0, 9])] and not P("Isa pa boss, 9PM na, Dec 17 2026")
+    assert s.lang("ang mga numero ngayon po", "bisaya") == "tagalog" and s.lang("hearing karon ug banati", "tagalog") == "bisaya"
+    for x in ("bisaya", "tagalog"):  # everything the app itself writes must read back the same
+        for _ in range(40):
+            for h in (14, 17, 21):
+                d = datetime(2026, 12, 16, h, tzinfo=TZ); p = m.lotto.pick(d); q = m.lotto.script(d, p, "spanish", x)
+                assert s.read(q)[0] == p, q
+                assert s.seconds(s.read(q)[1], 10)
+
+
+def test_paste_script_go(m):
+    for k in ("running", "tg_chat", "buffer_channels"): m.db.put(k, "" if k != "buffer_channels" else "[]")
+    m.db.put("test_mode", 1); c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    go = lambda x, **k: c.post("/script", data={"csrf": t, "script": x, **k})
+    m.db.put("gemini_key", ""); go("Guide hearing boss! 729, 260"); assert not last(m); h = c.get("/").data.decode(); assert "Guide hearing boss! 729, 260</textarea>" in h and 'name="gemini_key"' in h
+    go("salita " * 60, gemini_key="K"); assert not last(m) and m.db.get("gemini_key") == "K" and "Masyadong mahaba" in c.get("/").data.decode()
+    go("Guide hearing boss! 729, 260. Banati!"); assert b"Picture</li>" in c.get("/").data
+    for _ in range(3): m.worker.step_make()
+    v = last(m); assert v["kind"] == "script" and v["status"] == "review" and not v["is_test"] and v["hook"] == "Guide / hearing boss", v["error"]
+    b = [json.loads(r) for p, r in S["calls"] if p.endswith("/interactions")]; assert [x["response_format"]["type"] for x in b] == ["image", "video"] and "siyete, dos, nuwebe. dos, sais, sero" in b[1]["input"][1]["text"]
+    assert m.lotto.probe(m.engines.path(v["file"]))[:2] == (1080, 1920) and b'download="junry' in c.get("/").data
+    c.post(f"/videos/{v['id']}/approve", data={"csrf": t}); m.worker.step_publish(); assert last(m)["status"] == "review" and not posts()
+    c.post(f"/videos/{v['id']}/recreate", data={"csrf": t}); 
+    for _ in range(3): m.worker.step_make()
+    assert last(m)["status"] == "review" and len([1 for p, _ in S["calls"] if p.endswith("/interactions")]) == 4
+    m.db.put("test_mode", 0); m.db.put("buffer_channels", '["c1"]'); c.post(f"/videos/{v['id']}/approve", data={"csrf": t}); m.worker.step_publish(); assert posts()[0]["mode"] == "shareNow" and "walang garantiya" in posts()[0]["text"]
+    assert c.get("/swap").status_code == 200 and b"/swap" in c.get("/").data
+
+
+def test_script_overlays(m):
+    L, s = m.lotto, m.worker.script
+    for k, x in enumerate(["602 953 039 168 111 222", "602 953 039", "729", "6/49: 1 2 3 4 5 6. 6/58: 7 8 9 10 11 12", "Kumusta mga suki. Bukas na ang tindahan natin sa Greenhills", "Hello"]):
+        p = s.read(x)[0]
+        for f in (L.frame, L.red): f(f"/tmp/ov{k}{f.__name__}.png", s.strip(x, p, datetime.now(TZ)), p, "Guide / Hearing", "red/rays", "" if p else s.closing(x))

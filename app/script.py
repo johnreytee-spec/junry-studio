@@ -1,0 +1,178 @@
+"""Reads a pasted script: which numbers go on screen, the headline, the date strip, and how it should be spoken."""
+import math, re
+from datetime import datetime, timedelta
+from . import lotto
+
+RATE, FAST = 2.6, 3.4  # words per second: comfortable, and the most that stays clear
+WORDS = {}
+
+
+def _tok(t):
+    return re.findall(r"[a-zà-ÿñ]+|\d+|\S", t.lower().replace("’", "'"))
+
+
+def _learn():
+    for n in range(59):
+        for s in ("spanish", "english", "tagalog"):
+            w = lotto.say_number(n, s)
+            WORDS[tuple(_tok(w))] = n
+            WORDS[tuple(_tok(w.replace(" ", "-")))] = n
+    alt = {"zero": 0, "cero": 0, "wala": None, "usa": 1, "duha": 2, "tulo": 3, "upat": 4, "unom": 6, "napulo": 10, "una": None, "cuatro": 4, "kwatro": 4, "quatro": 4, "cinco": 5, "seis": 6, "siete": 7,
+           "syete": 7, "ocho": 8, "nueve": 9, "nwebe": 9, "nuebe": 9, "nuybe": 9, "dies": 10, "dyes": 10, "diez": 10, "once": 11, "doce": 12, "trece": 13, "catorce": 14, "quince": 15,
+           "disisyete": 17, "disinwebe": 19, "disinuebe": 19}
+    for w, n in alt.items():
+        if n is not None:
+            WORDS[(w,)] = n
+    ones = {1: ("uno",), 2: ("dos",), 3: ("tres",), 4: ("kuwatro", "kwatro", "cuatro"), 5: ("singko", "cinco"), 6: ("sais", "seis"), 7: ("siyete", "syete", "siete"), 8: ("otso", "ocho"), 9: ("nuwebe", "nwebe", "nuebe", "nueve")}
+    tens = {20: ("baynte", "bente", "beynte", "beinte", "veinte"), 30: ("trenta", "treynta", "treinta", "traynta"), 40: ("kuwarenta", "kwarenta", "cuarenta"), 50: ("singkuwenta", "singkwenta", "cincuenta")}
+    for t, names in tens.items():
+        for a in names:
+            WORDS[(a,)] = t
+            for o, forms in ones.items():
+                for b in forms:
+                    for mid in (("y",), ("i",), (), ("-",)):
+                        WORDS[(a, *mid, b)] = t + o
+
+
+_learn()
+LONGEST = max(map(len, WORDS))
+MONTH = "|".join(("january february march april may june july august september october november december " + " ".join(lotto.MONTHS).lower() + " jan feb mar apr jun jul aug sept sep oct nov dec").split())
+HOUR = {2: 14, 5: 17, 9: 21}
+CLOCK = {"dos": 14, "singko": 17, "nuwebe": 21, "nwebe": 21}
+DATE = rf"\b(?:{MONTH})\.?\s+\d{{1,2}}(?:\s*(?:-|–|to|hanggang|ug|at|&)\s*\d{{1,2}}\b)?(?:,?\s*20\d\d)?"
+SKIP = re.compile("|".join([DATE, r"\b\d{1,2}(?::\d\d)?\s*(?:am|pm)\b", r"\bala(?:s)?[\s-]+(?:una|dos|tres|kuwatro|kwatro|singko|sais|siyete|syete|otso|nuwebe|nwebe|diyes|onse|dose)\b",
+                            r"\b20\d\d\b", r"(?:₱|php\s*)\s*[\d,]+", r"\b[\d,]+\s*(?:pesos|piso|k|x|araw|adlaw|days?)\b", r"\b\d+\s*(?:\+|%)", r"\b\d{4,}\b"]), re.I)
+SIX = {g.split("/")[1]: g for g in lotto.NIGHT}
+GAME = re.compile(r"\b6\s*/\s*(?P<a>42|45|49|55|58)\b|\b(?:six|sais)[\s/]+(?P<b>forty[\s-]two|forty[\s-]five|forty[\s-]nine|fifty[\s-]five|fifty[\s-]eight)\b"
+                  r"|(?P<d3>\b(?:3|three|tres)\s*-?\s*d\b|\bswertres\b|\bsuertres\b|\blast\s+three\b)|(?P<d2>\b(?:2|two|dos)\s*-?\s*d\b|\bez\s?2\b|\blast\s+two\b)", re.I)
+BIS = set("ug karon naa unsa kini kana nato ninyo kamo mo ni ko adlaw gabii ugma hearing banati molusot molusotay bagdokan unta dili wala kay gyud jud imong atong mao tanan".split())
+TAG = set("ng at po ito natin tayo ninyo kayo ngayon araw gabi bukas sana hindi yung iyong ating lang eto ang aking siya tulad".split())
+
+
+def _blocks(run, game):
+    """A run of spoken or typed numbers becomes one or more picks."""
+    wide = [len(t) == 3 and t.isdigit() for _, t in run]
+    vals = [n for n, _ in run]
+    if len(run) < 2 and not any(wide):
+        return []
+    if game == "3D" or (not game and all(wide)) or (not game and len(vals) % 3 == 0 and all(n <= 9 and len(t) != 2 for n, t in run)):
+        d = [int(c) for n, t in run for c in (t if t.isdigit() else str(n))]
+        return [{"game": "3D", "nums": d[k:k + 3]} for k in range(0, len(d), 3) if len(d[k:k + 3]) == 3]
+    if any(wide):
+        return [{"game": "3D", "nums": [int(c) for c in t]} for (n, t), w in zip(run, wide) if w]
+    size = {"2D": 2, None: 2 if len(vals) == 2 else 6}.get(game, 6)
+    name = game or ("2D" if len(vals) == 2 and max(vals) <= 31 else "LOTTO")
+    return [{"game": name, "nums": vals[k:k + size]} for k in range(0, len(vals), size) if len(vals[k:k + size]) == size or name == "LOTTO"]
+
+
+def read(text, style="spanish"):
+    """(picks, spoken text). Only numbers said as a group count; dates, times and prices are left alone."""
+    marks = []
+    for m in SKIP.finditer(text):
+        marks.append((m.start(), m.end(), "skip", None))
+    taken = lambda a, b: any(a < y and b > x for x, y, *_ in marks)
+    for m in GAME.finditer(text):
+        if not taken(m.start(), m.end()):
+            g = "3D" if m["d3"] else "2D" if m["d2"] else SIX[m["a"] or {"two": "42", "nine": "49"}.get(re.split(r"[\s-]", m["b"].lower())[1]) or ("45" if m["b"].lower().startswith("forty") else "55" if m["b"].lower().endswith("five") else "58")]
+            marks.append((m.start(), m.end(), "game", g))
+    toks = [(m.start(), m.end(), m.group().lower()) for m in re.finditer(r"[^\W\d_]+|\d+|\S|\n", text) if not taken(m.start(), m.end())] + [(a, b, (k, g)) for a, b, k, g in marks]
+    toks.sort(key=lambda t: t[0])
+    picks, game, run, swaps, k = [], None, [], [], 0
+
+    def close():
+        picks.extend(_blocks(run, game))
+        run.clear()
+    while k < len(toks):
+        a, b, t = toks[k]
+        if isinstance(t, tuple):
+            close()
+            if t[0] == "game":
+                game = t[1]
+                swaps.append((a, b, lotto.spoken_game(game)))
+        elif t.isdigit():
+            if len(t) <= 3:
+                n = int(t)
+                run.append((n, t))
+                swaps.append((a, b, ", ".join(lotto.say_number(int(c), style) for c in t) if len(t) == 3 else lotto.say_number(n, style) if n < 59 else t))
+            else:
+                close()
+        elif t in (",", "-", "–", "/", "•", "|", "*", ":", "y"):
+            pass
+        elif t in (".", ";", "\n") and run and not game:
+            # "602. 953." stays one list; a fresh group still starts after the stop
+            close()
+        else:
+            for size in range(min(LONGEST, len(toks) - k), 0, -1):
+                w = tuple(x[2] for x in toks[k:k + size] if not isinstance(x[2], tuple))
+                if len(w) == size and w in WORDS:
+                    run.append((WORDS[w], ""))
+                    k += size - 1
+                    break
+            else:
+                if t not in ("ug", "at", "and", "o", "or") or not run:
+                    close()
+        k += 1
+    close()
+    out = text
+    for a, b, new in sorted(swaps, reverse=True):
+        # Separators typed between digits become pauses; a full 3D number gets a longer one.
+        tail = re.match(r"\s*[-–/•|,]?\s*(?=\d)", text[b:]) if text[a:b].isdigit() and not SKIP.match(text[b:].lstrip(" -–/•|,")) else None
+        out = out[:a] + new + ((". " if b - a == 3 else ", ") + out[b + tail.end():] if tail else out[b:])
+    return picks[:6], re.sub(r"\s+", " ", out).strip()
+
+
+def sentences(text):
+    return [s.strip(" .,!?-") for s in re.split(r"[.!?\n]+", text) if s.strip(" .,!?-")]
+
+
+def seconds(spoken, cap):
+    """Clip length, or None when the script cannot be said in time."""
+    n = len([w for w in re.findall(r"[^\W\d_]+(?:['-][^\W\d_]+)*|\d+", spoken) if w.lower() != "y"])  # "kuwarenta y dos" flows as two
+    need = math.ceil(n / RATE)
+    return None if n > words_limit(cap) else max(6, min(cap, need + 1))
+
+
+def words_limit(cap):
+    return int(cap * FAST)
+
+
+def lang(text, default):
+    w = re.findall(r"[^\W\d_]+", text.lower())
+    b, t = sum(x in BIS for x in w), sum(x in TAG for x in w)
+    return default if b == t else "bisaya" if b > t else "tagalog"
+
+
+def headline(text):
+    """The opening line when it is short and has no numbers, split in two rows."""
+    s = (sentences(text) or [""])[0]
+    w = s.split()
+    if not 2 <= len(w) <= 7 or len(s) > 40 or re.search(r"\d", s) or read(s)[0] or GAME.search(s):
+        return ""
+    cut = min(range(1, len(w)), key=lambda k: abs(len(" ".join(w[:k])) - len(" ".join(w[k:]))))
+    return " ".join(w[:cut]) + " / " + " ".join(w[cut:])
+
+
+def closing(text):
+    """One short line for the lower part when a script has no numbers."""
+    s = [x for x in sentences(text)[1:] if len(x) <= 60]
+    return s[-1] if s else ""
+
+
+def strip(text, picks, now):
+    """Game and date for the colored strip. The script's own date wins."""
+    games = list(dict.fromkeys(p["game"] for p in picks))
+    name = " + ".join(games) if games and games[0] in ("3D", "2D") else " + ".join(g if g == "LOTTO" else "LOTTO " + g for g in games)
+    d = re.search(DATE, text, re.I)
+    h = re.search(r"\b(2|5|9)(?::00)?\s*pm\b", text, re.I)
+    c = re.search(r"\balas[\s-]+(dos|singko|nuwebe|nwebe)\b", text, re.I)
+    hour = HOUR[int(h[1])] if h else CLOCK[c[1].lower()] if c else None
+    if d:
+        day = re.sub(r"\s+", " ", d.group())
+    else:
+        x = now
+        if re.search(r"\b(ugma|bukas|tomorrow)\b", text, re.I) or (hour and now.hour >= hour):
+            x = now + timedelta(days=1)
+        day = f"{x.strftime('%b')} {x.day}"
+    when = day + (f", {datetime(2000, 1, 1, hour).strftime('%I%p').lstrip('0')} draw" if hour else "")
+    tr = "TR" if re.search(r"\bTR\b", text) else ""
+    return "  •  ".join(x for x in (name, when.upper() if picks or d or hour else "", tr) if x)

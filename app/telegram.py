@@ -59,7 +59,9 @@ def send_still(i):
 def send_review(i):
     v = db.video(i)
     t = "🧪 TEST " if v["is_test"] else "🎬 "
-    if v["kind"] == "lotto":
+    if v["kind"] == "script":
+        cap = f"{t}#{i} {v['title']}\n\n🗣 {v['script'][:500]}\n\nPakinggan kung tama ang bigkas bago i-approve." + (f"\n\n🤖 {v['edit_note']}" if v["edit_note"] else "")
+    elif v["kind"] == "lotto":
         cap = f"{t}#{i} {v['title']}\nLalabas: {worker.when(v['slot_at'])}\n\n🗣 {v['script']}\n\nPakinggan kung tama ang bigkas ng bawat number bago i-approve." + (f"\n\n🤖 {v['edit_note']}" if v["edit_note"] else "")
     else:
         names = ", ".join(a["name"] for a in (db.avatar(x) for x in json.loads(v["avatars"])) if a)
@@ -141,7 +143,7 @@ def on_button(q, chat):
         return
     msg = fn(*ids)
     call("answerCallbackQuery", callback_query_id=q["id"], text=msg[:190])
-    again = act == "no" and db.video(ids[0])["status"] == "rejected" and (db.video(ids[0])["kind"] == "lotto" or db.video(ids[0])["avatars"] != "[]")
+    again = act == "no" and db.video(ids[0])["status"] == "rejected" and (db.video(ids[0])["kind"] != "swap" or db.video(ids[0])["avatars"] != "[]")
     call("editMessageReplyMarkup", chat_id=chat, message_id=m["message_id"], reply_markup=kb([("🔁 Recreate", f"redo:{ids[0]}")]) if again else kb())
     say(f"#{ids[0]}: {msg}" + (" Pindutin ang Recreate, o i-reply sa video kung ano ang babaguhin." if again else ""))
 
