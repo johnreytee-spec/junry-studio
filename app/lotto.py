@@ -485,7 +485,7 @@ def has_audio(src):
     return bool(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", src], capture_output=True, text=True).stdout.strip())
 
 
-def burn(src, out, draw, picks, hook="", layout="sample", edit=None, theme="red", say="", small=False, on=None):
+def burn(src, out, draw, picks, hook="", layout="sample", edit=None, theme="red", say="", small=False, on=None, music=None):
     """Final edit. `edit` comes from the AI editor and only touches trim, zoom and color; numbers are always drawn here."""
     e = {"trim_start": 0, "trim_end": 0, "zoom": 0, "brightness": 0, "contrast": 1, "saturation": 1, **(edit or {})}
     w, h, dur = probe(src)
@@ -523,11 +523,19 @@ def burn(src, out, draw, picks, hook="", layout="sample", edit=None, theme="red"
         fc += f";[o{k}][{k + 2}:v]overlay=x='{x}':y='{y}'" + (f":enable='{when}'" if when else "") + f"[o{k + 1}]"
     fc += f";[o{len(parts)}]" + ("scale=432:768," if small else "") + "format=yuv420p[v]"
     maps = ["-map", "[v]"]
+    out_fade = lambda d: f"afade=t=out:st={max(0, total - d):.3f}:d={d}"
     if sound:
-        fc += f";[snd]loudnorm=I=-14:TP=-1.5:LRA=11,afade=t=out:st={max(0, total - .2):.3f}:d=0.2,aresample=48000[a]"
+        fc += f";[snd]loudnorm=I=-14:TP=-1.5:LRA=11,{out_fade(.2)},aresample=48000,aformat=channel_layouts=stereo" + ("[say]" if music else "[a]")
+    if music:  # under the voice: it dips while he talks and comes back up between words
+        fc += (f";[{len(parts) + 2}:a]atrim=start={music['start']},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,aloop=loop=-1:size=20000000,atrim=0:{total:.3f},"
+               f"loudnorm=I={music['level']}:TP=-6:LRA=11,aresample=48000,afade=t=in:d=0.15,{out_fade(.6)}" + ("[bed];[say]asplit[say1][key];[bed][key]sidechaincompress=threshold=0.03:ratio=4:attack=15:release=260[low];[say1][low]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89:level=0[a]" if sound else "[a]"))
+        files_in = [*files, music["path"]]
+    else:
+        files_in = files
+    if sound or music:
         maps += ["-map", "[a]", "-c:a", "aac", "-b:a", "160k"]
     try:
-        run(["ffmpeg", "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats", "-i", src, *[x for f in files for x in ("-i", f)], "-filter_complex", fc, *maps, "-c:v", "libx264", "-preset", "ultrafast" if small else "veryfast", "-crf", "24" if small else "18",
+        run(["ffmpeg", "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats", "-i", src, *[x for f in files_in for x in ("-i", f)], "-filter_complex", fc, *maps, "-c:v", "libx264", "-preset", "ultrafast" if small else "veryfast", "-crf", "24" if small else "18",
                         "-movflags", "+faststart", out], total, on)
     finally:
         for f in files:

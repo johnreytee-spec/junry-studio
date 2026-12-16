@@ -3,14 +3,14 @@
 Astra looks at stills from the clip and returns a small edit plan plus anything that looks wrong. It gets no shell and no files.
 It never writes the numbers. If it is unavailable, the clip still gets the standard edit."""
 import json, logging, os, re, shutil, subprocess, tempfile, time
-from . import db, designs, lotto
+from . import db, designs, lotto, music
 from .common import EngineError
 
 log = logging.getLogger("editor")
 BIN = os.environ.get("CODEX_BIN", "codex")
 LIMITS = {"trim_start": (0, 2), "trim_end": (0, 2), "zoom": (0, .12), "brightness": (-.06, .06), "contrast": (.92, 1.12), "saturation": (.88, 1.18)}
-SCHEMA = {"type": "object", "additionalProperties": False, "required": [*LIMITS, "keep_pauses", "problems", "summary"],
-          "properties": {**{k: {"type": "number"} for k in LIMITS}, "keep_pauses": {"type": "array", "items": {"type": "integer"}}, "problems": {"type": "array", "items": {"type": "string"}}, "summary": {"type": "string"}}}
+SCHEMA = {"type": "object", "additionalProperties": False, "required": [*LIMITS, "keep_pauses", "music", "music_db", "problems", "summary"],
+          "properties": {**{k: {"type": "number"} for k in LIMITS}, "keep_pauses": {"type": "array", "items": {"type": "integer"}}, "music": {"type": "integer"}, "music_db": {"type": "number"}, "problems": {"type": "array", "items": {"type": "string"}}, "summary": {"type": "string"}}}
 _login = {}
 
 
@@ -68,7 +68,12 @@ def plan(v, avatar):
     base = {"trim_start": min(head, 2), "trim_end": min(tail, 2), "zoom": .04}
     if gaps:
         base["parts"] = lotto.tighten(src)
+    songs = [] if v["is_test"] else music.choices()
+    if songs:
+        base["music"] = music.bed(songs[0])
     cut = lambda e: f"Dead air removed: {max(0, dur - sum(b - a for a, b in e['parts'])):.1f}s." if e.get("parts") else ""
+    tune = lambda e: f" Music: {e['music']['name']}." if e.get("music") else ""
+    cut, gap = (lambda e: (gap(e) + tune(e)).strip()), cut
     if v["is_test"] or not db.flag("gpt_on") or not db.get("gpt_ok"):
         return base, cut(base)
     d = tempfile.mkdtemp(prefix="edit-", dir=db.DATA)
@@ -91,9 +96,11 @@ Return the edit:
 keep_pauses: numbers of pauses to leave in, only where the stills show him doing something worth watching, such as pointing down. Usually an empty list, at most one.
 trim_start, trim_end: seconds to cut.
 zoom: extra slow push-in over the clip, 0 to 0.12. Use little or none if the camera already moves in.
+music: the number of the background track that fits the place, the mood and the cuts best: {"; ".join(f"{k}: {t['name']} ({t['mood']})" for k, t in enumerate(songs)) or "none, return 0"}.
+music_db: make that track a little quieter or louder than usual, -3 to 3. Usually 0. His voice must stay clear.
 brightness -0.06 to 0.06, contrast 0.92 to 1.12, saturation 0.88 to 1.18: correct only what the stills need.
 problems: in short plain English, only real defects a viewer would notice: the face stops matching image 1, broken hands or mouth, a sudden change of place or clothes, stray text. Empty if none.
-summary: one short plain English sentence on what you changed. You cannot hear the clip, so say nothing about the audio."""
+summary: one short plain English sentence on what you changed. You cannot hear the clip or the music, so say nothing about the audio."""
         out = os.path.join(d, "out.json")
         imgs = [x for f in [ref] + [s for s, _ in shots] for x in ("-i", f)]
         r = subprocess.run([BIN, "exec", "-", "-m", db.get("gpt_model"), "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "-s", "read-only", "--disable", "shell_tool",
@@ -109,6 +116,9 @@ summary: one short plain English sentence on what you changed. You cannot hear t
         e["trim_start"], e["trim_end"] = min(e["trim_start"], head), min(e["trim_end"], tail)
         if gaps:
             e["parts"] = lotto.tighten(src, [k for k in j.get("keep_pauses", []) if isinstance(k, int)][:1])
+        if songs:
+            k = j.get("music")
+            e["music"] = music.bed(songs[k] if isinstance(k, int) and 0 <= k < len(songs) else songs[0], float(j.get("music_db") or 0))
         bad = [str(x)[:140] for x in j["problems"]][:4]
         return e, (cut(e) + " Astra: ").lstrip() + str(j["summary"])[:200] + ("\n⚠️ " + "; ".join(bad) if bad else "")
     except (subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError) as x:

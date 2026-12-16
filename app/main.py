@@ -4,7 +4,7 @@ from flask import Flask, abort, flash, redirect, render_template, request, send_
 from PIL import Image, ImageOps
 from pillow_heif import register_heif_opener
 from werkzeug.security import check_password_hash, generate_password_hash
-from . import buffer, db, designs, editor, engines, hf, lotto, script, telegram, voice, worker
+from . import buffer, db, designs, editor, engines, hf, lotto, music, script, telegram, voice, worker
 from .common import EngineError
 
 register_heif_opener()  # iPhone photos
@@ -472,7 +472,7 @@ def settings():
 @app.get("/videos")
 def video_settings():
     slots = [dict(t=t, v=db.one("SELECT * FROM videos WHERE kind='lotto' AND slot_at=?", t), draw=lotto.label(lotto.next_draw(t, worker.tz()))) for t in worker.upcoming("lotto_slots", len(worker.times("lotto_slots")), worker.day_start() - 1)]
-    return render_template("videos.html", page="videos", s=setting_values()[0], colors=COLORS, designs=designs.ALL, slots=slots, lotto_on=db.flag("lotto_on"), missing=worker.missing(),
+    return render_template("videos.html", page="videos", s=setting_values()[0], colors=COLORS, designs=designs.ALL, slots=slots, tracks=music.tracks(True), lotto_on=db.flag("lotto_on"), missing=worker.missing(),
                            n=len(worker.times("lotto_slots")), day=len(worker.times("lotto_slots")) * (engines.USD_STILL + engines.USD_SECOND * int(db.get("duration"))))
 
 
@@ -555,6 +555,24 @@ def save_settings(part):
             return ok("Higgsfield is connected." + (f" Balance: {b:g} credits." if b is not None else ""))
         except EngineError as e:
             return ok(str(e), "bad")
+    elif part == "music":
+        if f.get("delete"):
+            music.remove(f["delete"])
+            return back("Track deleted.", to="/videos#music")
+        up = [x for x in request.files.getlist("songs") if x.filename][:20]
+        if up:
+            good, bad = [], []
+            for x in up:
+                try:
+                    good.append(music.add(x))
+                except EngineError as e:
+                    bad.append(str(e))
+            return back(" ".join(([f"Added {len(good)} {'track' if len(good) == 1 else 'tracks'}."] if good else []) + bad[:3]), "bad" if bad else "ok", to="/videos#music")
+        db.put("music_on", int("music_on" in f))
+        if f.get("music_level") in music.LEVEL:
+            db.put("music_level", f["music_level"])
+        db.put("music_off", json.dumps([t["id"] for t in music.tracks(True) if t["id"] not in f.getlist("use")]))
+        return back("Music saved.", to="/videos#music")
     elif part == "voice":
         k = f.get("el_key", "").strip()
         if k:

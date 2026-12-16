@@ -325,9 +325,9 @@ def finish_lotto(v):
     stage(i, "Finding dead air" + (" and planning the edit with GPT Astra" if db.flag("gpt_on") and db.get("gpt_ok") else ""), lo + 2, lo + (100 - lo) * .35, 45 if db.get("gpt_ok") else 4)
     edit, note = editor.plan(v, db.avatar(json.loads(v["avatars"])[0]))
     name, out = engines.new(v["id"], "mp4")
-    stage(i, "Adding the template, numbers and motion", lo + (100 - lo) * .35, 99)
-    lotto.burn(engines.path(v["raw"]), out, v["bar"] if v["kind"] == "script" else local(v["draw_at"]), json.loads(v["picks"]), v["hook"], v["layout"], edit, v["theme"], v["say"], on=part(i))
-    db.upd(v["id"], file=name, edit_note=f"{said} {note}".strip())
+    stage(i, "Adding the template, numbers, motion" + (" and music" if edit.get("music") else ""), lo + (100 - lo) * .35, 99)
+    lotto.burn(engines.path(v["raw"]), out, v["bar"] if v["kind"] == "script" else local(v["draw_at"]), json.loads(v["picks"]), v["hook"], v["layout"], edit, v["theme"], v["say"], on=part(i), music=edit.get("music"))
+    db.upd(v["id"], file=name, edit_note=f"{said} {note}".strip(), music=(edit.get("music") or {}).get("id", ""))
 
 
 def make(v):

@@ -203,3 +203,6 @@ st.addEventListener('submit', e => {
 // A link or a save that points inside a closed section opens it
 const hit = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
 if (hit) { for (let d = hit.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; hit.scrollIntoView(); }
+
+// Show how many songs were chosen
+document.querySelectorAll('input[type=file][name=songs]').forEach(i => i.onchange = () => { i.closest('label').querySelector('span').textContent = i.files.length === 1 ? i.files[0].name : `${i.files.length} songs chosen`; });
