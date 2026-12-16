@@ -158,7 +158,7 @@ def test_flow_manual(m):
 
 def test_web(m):
     c = m.app.test_client(); assert c.get("/").status_code == 302 and c.get("/media/a.jpg").status_code == 302; c.post("/login", data={"password": "test-password-1"})
-    for p in ("/", "/avatars?edit=1", "/settings"): assert c.get(p).status_code == 200
+    for p in ("/", "/avatars?edit=1", "/settings", "/videos"): assert c.get(p).status_code == 200
     assert c.post("/power").status_code == 400 and b'value="G"' not in c.get("/settings").data
     ok = m.engines.reel_host; assert ok("https://www.facebook.com/reel/1") and ok("https://fb.watch/x") and not ok("https://facebook.com.evil.io/x") and not ok("http://127.0.0.1/") and not ok("file:///etc/passwd")
     with c.session_transaction() as s: t = s["csrf"]
@@ -235,3 +235,26 @@ def test_first_open_setup(tmp_path, monkeypatch):
     f["code"] = code; c.post("/setup", data=f); assert not m.needs_setup() and "my-long-pass" not in m.db.get("pw_hash")
     c.post("/login", data={"password": "nope-nope-nope"}); assert c.get("/").status_code == 302
     c.post("/login", data={"password": "my-long-pass"}); assert c.get("/").status_code == 200 and c.get("/setup").headers["Location"] == "/login"
+
+
+def test_setup_steps(m):
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    m.db.put("gemini_key", ""); h = c.get("/settings").data.decode(); assert 'id="gemini" name="setup" open' in h and h.count('name="setup" open') == 1
+    assert "/settings?open=gemini" in c.post("/settings/gemini", data={"csrf": t, "gemini_key": ""}).headers["Location"]
+    c.post("/settings/gemini", data={"csrf": t, "gemini_key": "K2"}); assert m.db.get("gemini_key") == "K2"
+    c.post("/settings/engine", data={"csrf": t, "engine": "hf", "duration": "10", "daily_cap": "6", "max_credits": "50"}); assert m.db.get("gemini_key") == "K2" and m.db.get("daily_cap") == "6" and not m.db.flag("still_gate")
+    c.post("/settings/schedule", data={"csrf": t, "lotto": ["10:00", ""], "reel": ["12:00"], "lotto_on": "on"}); assert m.db.get("lotto_slots") == "10:00" and m.db.get("daily_cap") == "6"
+    c.post("/settings/design", data={"csrf": t, "layout": "red", "color": "gold", "lang": "tagalog", "num_style": "english"}); assert m.db.get("color") == "gold" and m.db.get("lotto_slots") == "10:00"
+
+
+def test_character_bank(m):
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    up = lambda **k: c.post("/avatars", data={"csrf": t, "consent": "on", **k}, content_type="multipart/form-data")
+    up(name="Boss Atan", images=[(io.BytesIO(PNG), "1.png"), (io.BytesIO(PNG), "2.png")]); i = m.db.one("SELECT MAX(id) i FROM avatars")["i"]; a = m.db.avatar(i); assert len(a["images"]) == 2
+    c.post(f"/avatars/{i}/photo", data={"csrf": t, "main": a["images"][1]}); assert m.db.avatar(i)["images"][0] == a["images"][1]
+    c.post(f"/avatars/{i}/photo", data={"csrf": t, "drop": a["images"][0]}); assert m.db.avatar(i)["images"] == [a["images"][1]] and not os.path.exists(os.path.join(m.db.MEDIA, a["images"][0]))
+    c.post(f"/avatars/{i}/photo", data={"csrf": t, "drop": "../app.db"}); assert os.path.exists(os.path.join(m.db.DATA, "app.db"))
+    v = m.worker.add_swap([i], src="s.mp4"); assert b"Boss Atan" in c.get(f"/avatars?edit={i}").data
+    c.post(f"/avatars/{i}/delete", data={"csrf": t}); assert not m.db.avatar(i)["active"] and m.db.video(v)["status"] == "rejected" and not os.path.exists(os.path.join(m.db.MEDIA, a["images"][1])) and b"Boss Atan</h3>" not in c.get("/avatars").data

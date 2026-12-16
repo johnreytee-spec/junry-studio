@@ -1,10 +1,12 @@
 import hmac, json, logging, os, secrets, threading, time, uuid
 from flask import Flask, abort, flash, redirect, render_template, request, send_from_directory, session, url_for
 from PIL import Image, ImageOps
+from pillow_heif import register_heif_opener
 from werkzeug.security import check_password_hash, generate_password_hash
 from . import buffer, db, editor, engines, hf, lotto, telegram, worker
 from .common import EngineError
 
+register_heif_opener()  # iPhone photos
 db.init()
 app = Flask(__name__)
 if not db.get("secret"):
@@ -149,7 +151,7 @@ def swap():
     ids = [a["id"] for a in avatars() if str(a["id"]) in request.form.getlist("avatar") and a["images"]]
     url, f, cap = request.form.get("url", "").strip(), request.files.get("clip"), request.form.get("caption", "")
     if not ids:
-        return back("Pumili ng kahit isang avatar.", "bad")
+        return back("Pumili ng kahit isang character.", "bad")
     if f and f.filename:
         n, bad = save_clip(f)
         if bad:
@@ -220,14 +222,14 @@ def save_avatar():
         return back("Ilagay ang pangalan.", "bad", "/avatars")
     if "consent" not in f:
         return back("Kailangang markahan na sa iyo ang mukha, AI character ito, o may pahintulot ang tao.", "bad", "/avatars")
-    imgs = [x for x in (old["images"] if old else []) if x not in f.getlist("drop")]
+    imgs = list(old["images"]) if old else []
     for u in request.files.getlist("images"):
-        if not u.filename or len(imgs) >= 5:
+        if not u.filename or len(imgs) >= 10:
             continue
         try:
             im = ImageOps.exif_transpose(Image.open(u.stream)).convert("RGB")
         except Exception:
-            return back("Hindi mabasa ang isang larawan. JPG, PNG o WEBP lang. Kung HEIC mula sa iPhone, i-screenshot muna.", "bad", "/avatars")
+            return back("Hindi mabasa ang isang larawan. Subukan ang ibang litrato.", "bad", "/avatars")
         im.thumbnail((2048, 2048))
         n = f"avatar-{uuid.uuid4().hex[:10]}.jpg"
         im.save(os.path.join(db.MEDIA, n), quality=94)
@@ -241,23 +243,77 @@ def save_avatar():
         db.put("lotto_avatar", i)
     elif db.get("lotto_avatar") == str(i):
         db.put("lotto_avatar", "")
-    return back("Na-save ang avatar." + ("" if imgs else " Lagyan ng larawan bago ito magamit."), to="/avatars")
+    return back(f"Na-save si {name}." + ("" if imgs else " Lagyan ng litrato bago ito magamit."), to="/avatars")
+
+
+def forget_photos(names):
+    for n in names:
+        try:
+            os.remove(os.path.join(db.MEDIA, n))
+        except FileNotFoundError:
+            pass
+
+
+@app.post("/avatars/<int:i>/photo")
+def photo(i):
+    a = db.avatar(i) or abort(404)
+    main, drop = request.form.get("main"), request.form.get("drop")
+    if main in a["images"]:
+        a["images"].sort(key=lambda x: x != main)
+    elif drop in a["images"]:
+        a["images"].remove(drop)
+        forget_photos([drop])
+    db.run("UPDATE avatars SET images=? WHERE id=?", json.dumps(a["images"]), i)
+    return back("Na-update ang mga litrato.", to=f"/avatars?edit={i}")
 
 
 @app.post("/avatars/<int:i>/delete")
 def del_avatar(i):
-    db.run("UPDATE avatars SET active=0 WHERE id=?", i)
-    return back("Inalis ang avatar.", to="/avatars")
+    a = db.avatar(i) or abort(404)
+    busy = [v for v in db.rows("SELECT id,avatars FROM videos WHERE status IN ('making_still','generating')") if i in json.loads(v["avatars"])]
+    if busy:
+        return back(f"May ginagawa pang video gamit si {a['name']}. Subukan ulit kapag tapos na.", "bad", "/avatars")
+    for v in db.rows("SELECT id,avatars FROM videos WHERE status='queued'"):
+        if i in json.loads(v["avatars"]):
+            db.move(v["id"], "queued", "rejected", error="Binura ang character nito.")
+    db.run("UPDATE avatars SET active=0, images='[]' WHERE id=?", i)
+    forget_photos(a["images"])
+    if db.get("lotto_avatar") == str(i):
+        db.put("lotto_avatar", "")
+    return back(f"Nabura si {a['name']} at ang mga litrato niya.", to="/avatars")
+
+
+COLORS = (("mix", "Random lahat"), ("blue", "Asul at pula"), ("red", "Pula at asul"), ("yellow", "Dilaw at berde"), ("green", "Berde at dilaw"), ("purple", "Lila at orange"),
+          ("orange", "Orange at asul"), ("gold", "Dilaw at pula"), ("navy", "Navy at berde"), ("pasko", "Pula at berde (Pasko)"), ("sunset", "Asul at lila"))
+
+
+def setting_values():
+    s = {k: db.get(k) for k in db.defaults()}
+    return s, {k: bool(s.pop(k)) for k in ("gemini_key", "tg_token", "buffer_key")}
 
 
 @app.get("/settings")
 def settings():
     editor.login_check()
-    s = {k: db.get(k) for k in db.defaults()}
-    has = {k: bool(s.pop(k)) for k in ("gemini_key", "tg_token", "buffer_key")}
+    s, has = setting_values()
     n, sec = len(worker.times("lotto_slots")), int(s["duration"])
-    return render_template("settings.html", page="settings", s=s, has=has, ENGINES=engines.ENGINES, channels=db.jget("buffer_all"), chosen=db.jget("buffer_channels"),
-                           usd=engines.USD_STILL + engines.USD_SECOND * sec, month=(engines.USD_STILL + engines.USD_SECOND * sec) * n * 30, n=n, login_url=hf._login.get("url"), gpt=editor._login)
+    usd = engines.USD_STILL + engines.USD_SECOND * sec
+    ids = ("me", "telegram", "buffer", "gemini", "higgsfield", "astra")
+    steps = [dict(title="Mga litrato mo", icon="face", why="Ito ang mukhang gagamitin sa lotto hints", ok=bool(worker.lotto_avatar())),
+             dict(title="Telegram", icon="phone", why="Dito mo ia-approve ang mga video", ok=bool(s["tg_chat"])),
+             dict(title="Facebook page", icon="horn", why="Dito ipo-post, sa pamamagitan ng Buffer", ok=bool(db.jget("buffer_channels"))),
+             dict(title="Google Gemini", icon="banana", why="Gumagawa ng larawan at video mo", ok=has["gemini_key"]),
+             dict(title="Higgsfield", icon="swap", why="Para sa pag-swap ng mukha sa Reels", ok=bool(s["hf_ok"]), optional=s["engine"] != "hf"),
+             dict(title="ChatGPT (GPT Astra)", icon="robot", why="Nag-e-edit at sumisilip kung may mali", ok=bool(s["gpt_ok"]), optional=True)]
+    left = [i for i, x in zip(ids, steps) if not x["ok"] and not x.get("optional")]
+    want = request.args.get("open")
+    return render_template("settings.html", page="settings", s=s, has=has, steps=steps, left=left, done_n=sum(x["ok"] for x in steps), open=want if want in ids else (left or [""])[0],
+                           channels=db.jget("buffer_all"), chosen=db.jget("buffer_channels"), usd=usd, month=usd * n * 30, n=n, login_url=hf._login.get("url"), gpt=editor._login)
+
+
+@app.get("/videos")
+def video_settings():
+    return render_template("videos.html", page="videos", s=setting_values()[0], colors=COLORS)
 
 
 def parse_times(xs):
@@ -274,7 +330,12 @@ def parse_times(xs):
 @app.post("/settings/<part>")
 def save_settings(part):
     f = request.form
-    ok = lambda m="Na-save.", c="ok": back(m, c, "/settings#" + part)
+    def ok(m="Na-save.", c="ok"):
+        if part in ("schedule", "design", "looks", "engine"):
+            return back(m, c, "/videos#" + part)
+        here = {"channels": "buffer"}.get(part, part)
+        # After a finished step, open the next one; after an error or a half-done step, stay.
+        return back(m, c, "/settings" if m == "Na-save." else f"/settings?open={here}#{here}")
     if part == "mode":
         was = db.flag("test_mode")
         db.put("test_mode", int(f.get("test_mode") == "1"))
@@ -288,10 +349,19 @@ def save_settings(part):
         if f.get("engine") not in engines.ENGINES:
             abort(400)
         db.put("engine", f["engine"])
-        if f.get("gemini_key", "").strip():
-            db.put("gemini_key", f["gemini_key"].strip())
-        db.put("still_gate", int("still_gate" in f))
+        for k in ("still_gate", "gpt_on"):
+            db.put(k, int(k in f))
+        db.put("max_credits", min(1000, max(1, f.get("max_credits", 80, int))))
+        db.put("daily_cap", min(50, max(1, f.get("daily_cap", 8, int))))
         db.put("duration", min(15, max(6, f.get("duration", 10, int))))
+    elif part == "gemini":
+        k = f.get("gemini_key", "").strip()
+        if not k:
+            return ok("I-paste muna ang key.", "bad")
+        good = engines.key_works(k)
+        if good is False:
+            return ok("Hindi tinanggap ng Google ang key. Kopyahin ulit nang buo.", "bad")
+        db.put("gemini_key", k)
     elif part == "schedule":
         try:
             a, b = parse_times(f.getlist("lotto")), parse_times(f.getlist("reel"))
@@ -301,35 +371,29 @@ def save_settings(part):
             return ok("Maglagay ng kahit isang oras para sa lotto.", "bad")
         db.put("lotto_slots", a)
         db.put("reel_slots", b)
-        for k in ("lotto_on", "ai_tag"):
-            db.put(k, int(k in f))
-        for k, opts in (("num_style", ("spanish", "english", "tagalog")), ("lang", ("bisaya", "tagalog")), ("color", ("mix", *lotto.THEMES)), ("layout", ("mix", "sample", "red", "full"))):
+        db.put("lotto_on", int("lotto_on" in f))
+    elif part == "design":
+        db.put("ai_tag", int("ai_tag" in f))
+        for k, opts in (("num_style", ("spanish", "english", "tagalog")), ("lang", ("bisaya", "tagalog")), ("color", ("mix", *lotto.THEMES)), ("layout", ("mix", "sample", "red"))):
             if f.get(k) in opts:
                 db.put(k, f[k])
-        db.put("daily_cap", min(50, max(1, f.get("daily_cap", 8, int))))
     elif part == "looks":
         for k in ("places", "outfits", "jewelry", "hooks", "tags"):
             v = "\n".join(x.strip() for x in f.get(k, "").splitlines() if x.strip())
             if v or k == "jewelry":
                 db.put(k, v)
-    elif part in ("higgsfield", "higgsfield-finish", "higgsfield-limit"):
+    elif part in ("higgsfield", "higgsfield-finish"):
         part, step = "higgsfield", part
         try:
             if step == "higgsfield":
                 hf.login_start()
-                return ok("Buksan ang sign-in link sa ibaba.")
-            if step == "higgsfield-limit":
-                db.put("max_credits", min(1000, max(1, f.get("max_credits", 80, int))))
-                return ok()
+                return ok("Sundan ang tatlong hakbang sa ibaba.")
             hf.login_finish(f.get("callback", ""))
             b = hf.balance()
             return ok("Konektado na ang Higgsfield." + (f" Balance: {b:g} credits." if b is not None else ""))
         except EngineError as e:
             return ok(str(e), "bad")
     elif part == "astra":
-        if "toggle" in f:
-            db.put("gpt_on", int("gpt_on" in f))
-            return ok()
         try:
             editor.login_start()
         except EngineError as e:

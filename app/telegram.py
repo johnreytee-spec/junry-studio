@@ -63,7 +63,7 @@ def send_review(i):
         cap = f"{t}#{i} {v['title']}\nLalabas: {worker.when(v['slot_at'])}\n\n🗣 {v['script']}\n\nPakinggan kung tama ang bigkas ng bawat number bago i-approve." + (f"\n\n🤖 {v['edit_note']}" if v["edit_note"] else "")
     else:
         names = ", ".join(a["name"] for a in (db.avatar(x) for x in json.loads(v["avatars"])) if a)
-        cap = f"{t}#{i} {v['title']}\nAvatar: {names}\n\n📝 {v['caption'] or '(walang caption)'}"
+        cap = f"{t}#{i} {v['title']}\nCharacter: {names}\n\n📝 {v['caption'] or '(walang caption)'}"
     send_file(i, "sendVideo", "video", v["file"], cap + "\n\nMay ipapabago? Mag-reply sa video na ito.",
               kb([("✅ Approve", f"ok:{i}"), ("⚡ Post now", f"now:{i}")], [("❌ Reject", f"no:{i}")]))
 
@@ -87,7 +87,7 @@ def notify_post_failed(i):
 def ask_avatar(i):
     av = [a for a in (db.avatar(r["id"]) for r in db.rows("SELECT id FROM avatars WHERE active=1 ORDER BY name")) if a["images"]]
     if not av:
-        say("Wala ka pang avatar. Magdagdag muna sa dashboard.")
+        say("Wala ka pang character. Magdagdag muna sa Character Bank.")
         return
     b = [(a["name"][:30], f"av:{i}:{a['id']}") for a in av]
     remember(i, say(f"Natanggap ang Reel (#{i}). Sino ang ipapalit?", reply_markup=kb(*[b[k:k + 2] for k in range(0, len(b), 2)], [("❌ Huwag na", f"no:{i}")])))

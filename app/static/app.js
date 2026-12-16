@@ -20,3 +20,16 @@ if (live) setInterval(async () => {
   if (document.hidden || dirty || [...document.querySelectorAll('video')].some(v => !v.paused)) return;
   try { const r = await fetch('/stamp', {redirect: 'error'}); if (r.ok && await r.text() !== live.dataset.stamp) location.reload(); } catch {}
 }, 6000);
+
+// Dialogs and photo previews
+document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => document.getElementById(b.dataset.open).showModal());
+document.querySelectorAll('dialog').forEach(d => {
+  d.querySelectorAll('[data-close]').forEach(b => b.onclick = () => d.close());
+  d.onclick = e => { if (e.target === d) d.close(); };
+  if (d.dataset.back) d.addEventListener('close', () => history.replaceState(null, '', d.dataset.back));
+  if ('auto' in d.dataset) d.showModal();
+});
+document.querySelectorAll('input[type=file][name=images]').forEach(i => i.onchange = () => {
+  const box = i.closest('form').querySelector('.prev'); box.replaceChildren();
+  [...i.files].slice(0, 10).forEach(f => { const m = new Image(); m.alt = f.name; m.src = URL.createObjectURL(f); box.append(m); });
+});

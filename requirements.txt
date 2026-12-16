@@ -4,3 +4,4 @@ waitress>=3.0,<4
 pillow>=11
 yt-dlp
 tzdata
+pillow-heif

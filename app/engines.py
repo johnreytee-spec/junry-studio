@@ -42,6 +42,15 @@ def check(r):
     raise EngineError(f"Google {r.status_code}: {hint} {str(msg)[:280]}".strip(), retry=r.status_code in (429, 503))
 
 
+def key_works(key):
+    """True, False, or None when Google cannot be reached. Listing models is free."""
+    try:
+        r = requests.get(f"{GEMINI}/v1beta/models", params={"pageSize": 1}, headers={"x-goog-api-key": key}, timeout=20)
+    except requests.RequestException:
+        return None
+    return True if r.ok else (False if r.status_code in (400, 401, 403) else None)
+
+
 def _img(p):
     return {"type": "image", "mime_type": mimetypes.guess_type(p)[0] or "image/jpeg", "data": base64.b64encode(open(p, "rb").read()).decode()}
 
