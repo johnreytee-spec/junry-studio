@@ -133,7 +133,7 @@ if (st) {
   // A new Bisaya script in one press. Numbers already in the box stay; an empty box gets a 3D and a 2D.
   const wr = document.getElementById('write');
   st.querySelectorAll('[name=wlang]').forEach(x => x.addEventListener('change', () => wr.click()));
-  wr.onclick = async () => {
+  const write = wr.onclick = async () => {
     const t = wr.querySelector('span'), nums = (sc.value.match(/(?:3D|2D|6\/\d\d)\s*:\s*\d[\d, ]*\d/gi) || []).map(x => x.trim()), d = new FormData();
     if (st.wrote !== sc.value && sc.value.trim() && !confirm('Replace the words in the box? Your numbers stay.')) return;
     d.set('csrf', st.querySelector('[name=csrf]').value); d.set('lang', st.querySelector('[name=wlang]:checked').value); wr.disabled = true;
@@ -173,12 +173,12 @@ if (st) {
     });
     sc.addEventListener('input', e => { sc.classList.remove('miss'); if (e.isTrusted) st.filled = false; });
     // An empty box is filled for him: the script he last got prompts for today, or a fresh 3D hint
-    const fillIn = () => {
+    const fillIn = async () => {
       if (sc.value.trim()) return;
       let old; try { old = JSON.parse(localStorage.getItem('script')); } catch {}
-      st.filled = true;
       if (old && Date.now() - old.at < 432e5) { sc.value = old.text; sc.dispatchEvent(new Event('input', {bubbles: true})); }
-      else st.querySelector('[data-game="3D"]').click();
+      else await write();
+      st.filled = !!sc.value.trim(); next();
     };
     const keep = () => { try { localStorage.setItem('script', JSON.stringify({text: sc.value, at: Date.now()})); } catch {} };
     clip.addEventListener('change', () => {
@@ -197,7 +197,7 @@ if (st) {
     });
     const box = document.getElementById('flowbox'), el = n => document.getElementById(n);
     const ask = async () => {
-      fillIn(); keep();
+      await fillIn(); keep();
       const r = await fetch('/flow', {method: 'POST', body: form()}), d = await r.json();
       if (d.error) return alert(d.error);
       el('fratio').textContent = d.ratio; el('fpic').value = d.picture; el('fvid').value = d.video; el('fphoto').href = d.photo; el('fsay').textContent = d.says; el('fsec').textContent = d.seconds;

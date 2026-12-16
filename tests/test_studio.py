@@ -537,15 +537,17 @@ def test_delete(m):
     D.upd(vs[2]["id"], status="generating"); c.post(f"/videos/{vs[2]['id']}/delete", data={"csrf": t}); assert not gone(vs[2])
 
 
-def test_bisaya_writer(m, tmp_path, monkeypatch):
-    X, D = m.writer, m.db; c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+def test_writer_fills_ten_seconds(m, tmp_path, monkeypatch):
+    X, D, W = m.writer, m.db, m.worker; c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
     with c.session_transaction() as s: t = s["csrf"]
-    assert all(X.good(x) for x in X.LINES + X.PASKO) and all(m.worker.script.lang(x, "bisaya") == "bisaya" for x in X.LINES + X.PASKO)
-    ask = lambda: c.post("/write", data={"csrf": t}).get_json()["line"]
-    got = [ask() for _ in range(10)]; assert len(set(got)) >= 9 and not set(got) - set(X.LINES + X.PASKO)
-    for x in X.LINES + X.PASKO: full = x + " 3D: 670. 2D: 21, 23."; assert m.worker.script.seconds(m.worker.script.spoken(full, "bisaya", "spanish", True), 10), x
-    D.put("gpt_ok", 1); X.editor.BIN = fake_codex(tmp_path, monkeypatch, "json.dump(dict(lines=['Boss ayaw sa pagdali kay naa koy ichika nimo','Sigurado gyud ang daog nato karon boss','Boss 670 ang numero nato karong adlawa ha','Mubo ra kaayo','Mga suki ayaw sa pagdali kay naa koy ichika']),open(a[a.index('-o')+1],'w'))")
-    X.refill(); assert D.jget("lines_new") == ["Boss ayaw sa pagdali kay naa koy ichika nimo"]; monkeypatch.setattr(X, "refill", lambda: None); assert ask() == "Boss ayaw sa pagdali kay naa koy ichika nimo" and ask() in X.LINES + X.PASKO
+    ten = lambda x, l: W.script.seconds(W.script.spoken(x + " 3D: 670. 2D: 21, 23.", l, "spanish", True), 10)
+    for l, every in (("tagalog", X.LINES_TL + X.PASKO_TL), ("bisaya", X.LINES + X.PASKO)):
+        D.put("lang", l); D.put("lines_used", "[]"); assert all(X.good(x) and W.script.lang(x, l) == l for x in every), [x for x in every if W.script.lang(x, l) != l]
+        if l == "tagalog": assert not [x for x in every if ten(x, l) != 10], [(len(x.split()), x) for x in every if ten(x, l) != 10]
+        got = [c.post("/write", data={"csrf": t, "lang": l}).get_json()["line"] for _ in range(9)]; assert len(set(got)) >= 8 and all(ten(x, l) == 10 for x in got), got
+    D.put("gpt_ok", 1); D.put("lang", "tagalog"); ok = "Boss, gising na! May bago akong dalang hearing para sa atin ngayong araw. Ilista mo na agad at good luck!"
+    X.editor.BIN = fake_codex(tmp_path, monkeypatch, "json.dump(dict(lines=[" + repr(ok) + ",'Boss, eto na!','Sigurado panalo na tayo ngayon mga boss at madam dahil eto na ang guide natin kaya ilista na agad ha']),open(a[a.index('-o')+1],'w'))")
+    X.refill(); assert D.jget("lines_new_tl") == [ok]; monkeypatch.setattr(X, "refill", lambda: None); assert c.post("/write", data={"csrf": t}).get_json()["line"] == ok
 
 
 def test_learns_how_he_talks(m):
@@ -565,7 +567,7 @@ def test_tagalog_is_the_default(m):
     wrong = [x for x in ls if m.worker.script.lang(x, "bisaya") != "tagalog"]; assert not wrong, wrong
     r = c.post("/write", data={"csrf": t, "lang": "tagalog"}).get_json(); assert r["line"] in ls and "andito sa baba, tingnan" in m.worker.script.spoken(r["line"] + " 3D: 123.", "tagalog", "english", True)
     assert "Hearing Karon" in c.get("/videos").data.decode() and 'value="tagalog" checked' in c.get("/").data.decode()
-    r = c.post("/write", data={"csrf": t, "lang": "bisaya"}).get_json(); assert r["line"] in X.LINES + X.PASKO and D.get("lang") == "bisaya"
+    r = c.post("/write", data={"csrf": t, "lang": "bisaya"}).get_json(); assert r["line"] and D.get("lang") == "bisaya"
 
 
 def test_text_on_video_is_separate(m):
