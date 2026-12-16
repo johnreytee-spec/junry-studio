@@ -8,9 +8,9 @@ from .common import EngineError
 GEMINI = os.environ.get("GEMINI_BASE", "https://generativelanguage.googleapis.com")
 POLL = float(os.environ.get("POLL_SECONDS", "8"))
 USD_SECOND, USD_STILL = 0.07, 0.134  # approximate, December 2026; for the on-screen estimate only
-ENGINES = {"omni": "Google API: Nano Banana Pro at Omni Flash (ang model ng Google Flow)",
-           "hf": "Higgsfield account ko: Nano Banana Pro at Omni Flash",
-           "flow": "Google Flow, manual: ipapadala ng bot ang larawan at prompt, ako ang gagawa sa Flow"}
+ENGINES = {"omni": "Google API: Nano Banana Pro and Omni Flash (the Google Flow model)",
+           "hf": "My Higgsfield account: Nano Banana Pro and Omni Flash",
+           "flow": "Google Flow, manual: the bot sends the picture and prompt, I make it in Flow"}
 HOSTS = ("facebook.com", "fb.watch", "fb.com")
 
 
@@ -38,7 +38,7 @@ def check(r):
         msg = r.json().get("error", {}).get("message", "")
     except (ValueError, AttributeError):
         msg = r.text
-    hint = {401: "Mali ang API key.", 403: "Walang permission ang key o hindi naka-on ang billing.", 429: "Ubos ang quota o limit."}.get(r.status_code, "")
+    hint = {401: "Wrong API key.", 403: "The key has no permission, or billing is off.", 429: "Quota or rate limit reached."}.get(r.status_code, "")
     raise EngineError(f"Google {r.status_code}: {hint} {str(msg)[:280]}".strip(), retry=r.status_code in (429, 503))
 
 
@@ -66,7 +66,7 @@ def _post(body):
     try:
         return check(requests.post(f"{GEMINI}/v1beta/interactions", json=body, headers=h, timeout=900)).json()
     except requests.RequestException as e:
-        raise EngineError(f"Naputol ang koneksyon sa Google ({type(e).__name__}). Tingnan muna ang usage mo bago ulitin.")
+        raise EngineError(f"Lost connection to Google ({type(e).__name__}). Check your usage before trying again.")
 
 
 def still(v, av, prompt, engine, on_paid):
@@ -86,7 +86,7 @@ def still(v, av, prompt, engine, on_paid):
     r = _find(_post({"model": db.get("image_model"), "input": [{"type": "text", "text": prompt}, *map(_img, photos)],
                      "response_format": {"type": "image", "aspect_ratio": ratio(v), "image_size": "2K"}}), "image")
     if not r or not r.get("data"):
-        raise EngineError("Walang larawan na ibinalik ang Nano Banana. Posibleng na-block ang larawan o prompt.")
+        raise EngineError("Nano Banana returned no picture. The photo or prompt may have been blocked.")
     with open(p, "wb") as f:
         f.write(base64.b64decode(r["data"]))
     return n
@@ -113,7 +113,7 @@ def talk(v, engine, seconds, on_paid):
     j = _post(body)
     r = _find(j, "video")
     if not r:
-        raise EngineError("Walang video na ibinalik ang Google. Posibleng na-block ang prompt o larawan.")
+        raise EngineError("Google returned no video. The prompt or picture may have been blocked.")
     if j.get("id"):
         db.upd(v["id"], interaction_id=j["id"])
     if r.get("data"):
@@ -126,16 +126,16 @@ def talk(v, engine, seconds, on_paid):
             if st == "ACTIVE":
                 break
             if st == "FAILED":
-                raise EngineError("Hindi natapos ng Google ang video.")
+                raise EngineError("Google could not finish the video.")
             time.sleep(POLL)
         else:
-            raise EngineError("Masyadong matagal bago lumabas ang video.")
+            raise EngineError("The video took too long.")
         d = check(requests.get(f"{GEMINI}/v1beta/{fid}:download?alt=media", headers=h, timeout=300, stream=True))
         with open(p, "wb") as f:
             for b in d.iter_content(1 << 16):
                 f.write(b)
     except requests.RequestException as e:
-        raise EngineError(f"Nagawa ang video pero naputol ang download ({type(e).__name__}).")
+        raise EngineError(f"The video was made, but the download failed ({type(e).__name__}).")
     return n
 
 
@@ -158,11 +158,11 @@ def reel_host(url):
 
 def fetch_reel(v):
     if not reel_host(v["url"]):
-        raise EngineError("Facebook Reel link lang ang tinatanggap.")
+        raise EngineError("Only Facebook Reel links are accepted.")
     n, p = new(v["id"], "mp4", "src")
     r = subprocess.run([os.environ.get("YTDLP", "yt-dlp"), "--no-playlist", "--no-warnings", "--max-filesize", "200M", "--socket-timeout", "30",
                         "-f", "b[ext=mp4]/bv*[ext=mp4]+ba[ext=m4a]/b", "--merge-output-format", "mp4", "-o", p, "--", v["url"]],
                        capture_output=True, text=True, timeout=400)
     if r.returncode or not os.path.exists(p):
-        raise EngineError("Hindi ma-download ang Reel. Baka private ito o binago ng Facebook ang page. I-upload na lang ang video.")
+        raise EngineError("The Reel could not be downloaded. It may be private, or Facebook changed the page. Upload the video instead.")
     return n

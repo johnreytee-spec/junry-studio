@@ -28,7 +28,7 @@ def login_start():
     try:
         p = subprocess.Popen([BIN, "login", "--device-auth"], env=env(), stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT)
     except FileNotFoundError:
-        raise EngineError("Wala ang Codex sa server. I-build ulit ang app.")
+        raise EngineError("Codex is missing on the server. Rebuild the app.")
     _login.update(p=p)
     for _ in range(60):
         time.sleep(.25)
@@ -41,7 +41,7 @@ def login_start():
         if p.poll() is not None:
             break
     login_cancel()
-    raise EngineError("Hindi nabuksan ang ChatGPT sign-in. I-on muna ang device code login sa ChatGPT security settings, tapos subukan ulit.")
+    raise EngineError("The ChatGPT sign-in did not open. Turn on device code login in ChatGPT security settings, then try again.")
 
 
 def login_cancel():
@@ -86,8 +86,8 @@ Return the edit:
 trim_start, trim_end: seconds to cut.
 zoom: extra slow push-in over the clip, 0 to 0.12. Use little or none if the camera already moves in.
 brightness -0.06 to 0.06, contrast 0.92 to 1.12, saturation 0.88 to 1.18: correct only what the stills need.
-problems: in short Taglish, only real defects a viewer would notice: the face stops matching image 1, broken hands or mouth, a sudden change of place or clothes, stray text. Empty if none.
-summary: one short Taglish sentence on what you changed. You cannot hear the clip, so say nothing about the audio."""
+problems: in short plain English, only real defects a viewer would notice: the face stops matching image 1, broken hands or mouth, a sudden change of place or clothes, stray text. Empty if none.
+summary: one short plain English sentence on what you changed. You cannot hear the clip, so say nothing about the audio."""
         out = os.path.join(d, "out.json")
         imgs = [x for f in [ref] + [s for s, _ in shots] for x in ("-i", f)]
         r = subprocess.run([BIN, "exec", "-", "-m", db.get("gpt_model"), "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "-s", "read-only", "--disable", "shell_tool",
@@ -95,9 +95,9 @@ summary: one short Taglish sentence on what you changed. You cannot hear the cli
         if r.returncode:
             if re.search(r"not logged in|log ?in again|401|unauthorized", r.stderr, re.I):
                 db.put("gpt_ok", "")
-                return base, "Na-log out si Astra. Pindutin ang Reconnect sa Setup. Standard na edit ang ginamit."
+                return base, "Astra was signed out. Press Reconnect in Setup. The standard edit was used."
             log.warning("astra: %s", r.stderr[-400:])
-            return base, "Hindi sumagot si Astra. Standard na edit ang ginamit."
+            return base, "Astra did not answer. The standard edit was used."
         j = json.load(open(out))
         e = {k: max(lo, min(hi, float(j[k]))) for k, (lo, hi) in LIMITS.items()}
         e["trim_start"], e["trim_end"] = min(e["trim_start"], head), min(e["trim_end"], tail)
@@ -105,6 +105,6 @@ summary: one short Taglish sentence on what you changed. You cannot hear the cli
         return e, "Astra: " + str(j["summary"])[:200] + ("\n⚠️ " + "; ".join(bad) if bad else "")
     except (subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError) as x:
         log.warning("astra: %s", type(x).__name__)
-        return base, "Hindi sumagot si Astra. Standard na edit ang ginamit."
+        return base, "Astra did not answer. The standard edit was used."
     finally:
         shutil.rmtree(d, ignore_errors=True)

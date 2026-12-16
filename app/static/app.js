@@ -39,7 +39,7 @@ const sc = document.getElementById('script'), cn = document.getElementById('coun
 if (sc && cn) {
   const run = () => {
     const w = (sc.value.match(/\d{3}|\d+|[^\W\d_]+/gu) || []).filter(x => x.toLowerCase() !== 'y').reduce((n, x) => n + (/^\d{3}$/.test(x) ? 3 : 1), 0), max = +sc.dataset.max;
-    cn.textContent = w ? `${w} sa ${max} na salita` + (w > max ? ', masyadong mahaba' : '') : `Hanggang ${max} na salita`;
+    cn.textContent = w ? `${w} of ${max} words` + (w > max ? ', too long' : '') : `Up to ${max} words`;
     cn.className = w > max ? 'over' : '';
   };
   sc.addEventListener('input', run); run();
@@ -84,3 +84,7 @@ if (st) {
   });
   line(); mark(); draw();
 }
+
+// A link or a save that points inside a closed section opens it
+const hit = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
+if (hit) { for (let d = hit.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; hit.scrollIntoView(); }

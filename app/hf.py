@@ -28,14 +28,14 @@ def cli(*a, timeout=300):
     try:
         r = subprocess.run([BIN, *a, "--json", "--no-color"], capture_output=True, text=True, timeout=timeout, env=env(), stdin=subprocess.DEVNULL)
     except FileNotFoundError:
-        raise EngineError("Wala ang Higgsfield CLI sa server. I-build ulit ang app.")
+        raise EngineError("The Higgsfield CLI is missing on the server. Rebuild the app.")
     except subprocess.TimeoutExpired:
-        raise EngineError("Walang sagot ang Higgsfield. Tingnan muna ang account mo bago ulitin, baka tumuloy ito.")
+        raise EngineError("No answer from Higgsfield. Check your account before trying again, it may have gone through.")
     if r.returncode:
         msg = re.sub(r"\s+", " ", (r.stderr or r.stdout)).strip()[:300]
         if re.search(r"not authenticated|session expired|auth login", msg, re.I):
             db.put("hf_ok", "")
-            msg = "Na-log out ang Higgsfield. Pindutin ang Reconnect sa Setup."
+            msg = "Higgsfield was signed out. Press Reconnect in Setup."
         raise EngineError("Higgsfield: " + msg)
     try:
         return json.loads(r.stdout)
@@ -69,7 +69,7 @@ def login_start():
                     return u
         time.sleep(0.25)
     login_cancel()
-    raise EngineError("Hindi nabuksan ang Higgsfield sign-in. Subukan ulit.")
+    raise EngineError("The Higgsfield sign-in did not open. Try again.")
 
 
 def login_cancel():
@@ -84,9 +84,9 @@ def login_finish(pasted):
     p = _login.get("p")
     q = parse_qs(urlparse(pasted.strip()).query)
     if not p or p.poll() is not None:
-        raise EngineError("Nag-expire ang sign-in. Pindutin ulit ang Connect.")
+        raise EngineError("The sign-in expired. Press Connect again.")
     if not q.get("code") or not q.get("state"):
-        raise EngineError("Hindi iyon ang tamang address. Kopyahin ang buong address na nagsisimula sa http://localhost:8765/callback")
+        raise EngineError("That is not the right address. Copy the whole address that starts with http://localhost:8765/callback")
     requests.get(f"http://localhost:{PORT}/callback", params={"code": q["code"][0], "state": q["state"][0]}, timeout=60)
     try:
         p.wait(60)
@@ -95,7 +95,7 @@ def login_finish(pasted):
     ok = p.returncode == 0
     login_cancel()
     if not ok:
-        raise EngineError("Hindi natuloy ang sign-in. Pindutin ulit ang Connect.")
+        raise EngineError("The sign-in did not finish. Press Connect again.")
     setup()
 
 
@@ -133,7 +133,7 @@ def price(args):
     m = re.search(r"([\d.]+)\s*credits?", str(r))
     if m:
         return float(m.group(1))
-    raise EngineError("Hindi nabasa ang presyo sa Higgsfield kaya hindi ko itinuloy.")
+    raise EngineError("I could not read the price from Higgsfield, so I did not continue.")
 
 
 def run(kind, args, v, out, on_paid, resume=""):
@@ -142,14 +142,14 @@ def run(kind, args, v, out, on_paid, resume=""):
         full = [model(kind), *args]
         c = price(full)
         if c > float(db.get("max_credits")):
-            raise EngineError(f"{c:g} credits ang presyo, lampas sa limit mong {db.get('max_credits')}. Taasan sa Settings kung gusto mong ituloy.")
+            raise EngineError(f"This costs {c:g} credits, over your limit of {db.get('max_credits')}. Raise it in Autopilot, More settings, if you want to continue.")
         on_paid(c)
         r = cli("generate", "create", *full, timeout=600)
         resume = next((str(d[k]) for d in walk(r) for k in ("job_id", "id") if d.get(k)), "")
         if not resume and isinstance(r, list) and r and isinstance(r[0], str):
             resume = r[0]
         if not resume:
-            raise EngineError("Walang job ID na ibinalik ang Higgsfield. Tingnan muna ang account mo bago ulitin.")
+            raise EngineError("Higgsfield returned no job ID. Check your account before trying again.")
         if kind != "image":
             db.upd(v["id"], request_id=resume)
     end, poll = time.time() + 5400, float(os.environ.get("POLL_SECONDS", "10"))
@@ -159,7 +159,7 @@ def run(kind, args, v, out, on_paid, resume=""):
         if st == "completed":
             url = j.get("result_url") or next((d[k] for d in walk(j) for k in ("result_url", "url") if str(d.get(k, "")).startswith("http")), "")
             if not url:
-                raise EngineError("Tapos na sa Higgsfield pero walang link ng resulta.")
+                raise EngineError("Higgsfield finished but gave no result link.")
             with requests.get(url, timeout=300, stream=True) as g:
                 g.raise_for_status()
                 with open(out, "wb") as f:
@@ -167,6 +167,6 @@ def run(kind, args, v, out, on_paid, resume=""):
                         f.write(b)
             return
         if st in ("failed", "nsfw", "canceled", "cancelled", "ip_detected"):
-            raise EngineError("Na-block ng moderation ng Higgsfield." if st in ("nsfw", "ip_detected") else f"Higgsfield: {st}")
+            raise EngineError("Blocked by Higgsfield moderation." if st in ("nsfw", "ip_detected") else f"Higgsfield: {st}")
         time.sleep(poll)
-    raise EngineError("Masyadong matagal ang Higgsfield.")
+    raise EngineError("Higgsfield took too long.")

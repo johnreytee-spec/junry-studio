@@ -95,8 +95,8 @@ def test_still_limit_and_late_hint(m):
     m.worker.step_make(); i = last(m)["id"]; i = m.db.one("SELECT id FROM videos WHERE status='still_review'")["id"]
     m.db.put("lotto_on", 1); press(m, f"redo:{i}")
     for _ in range(6): m.worker.step_make()
-    assert m.db.video(i)["still_tries"] == 2 and "Dalawang larawan" in m.worker.recreate(i)
-    m.db.upd(i, status="review", file="a.jpg", draw_at=time.time() + 60); assert "Huli na" in m.worker.approve(i) and m.db.video(i)["status"] == "expired"
+    assert m.db.video(i)["still_tries"] == 2 and "Two pictures" in m.worker.recreate(i)
+    m.db.upd(i, status="review", file="a.jpg", draw_at=time.time() + 60); assert "Too late" in m.worker.approve(i) and m.db.video(i)["status"] == "expired"
 
 
 def test_reel_swap_from_telegram_reject_recreate(m, monkeypatch):
@@ -205,7 +205,7 @@ def test_astra_edits_within_limits(m, tmp_path, monkeypatch):
 
 def test_astra_down_still_delivers(m, tmp_path, monkeypatch):
     m.db.put("gpt_ok", 1); m.worker.editor.BIN = fake_codex(tmp_path, monkeypatch, "sys.stderr.write('Not logged in'); sys.exit(1)")
-    v = one_review(m); assert v["status"] == "review" and "Na-log out" in v["edit_note"] and not m.db.get("gpt_ok")
+    v = one_review(m); assert v["status"] == "review" and "signed out" in v["edit_note"] and not m.db.get("gpt_ok")
 
 
 def test_trim_only_silence(m, tmp_path):
@@ -242,8 +242,8 @@ def test_setup_steps(m):
     with c.session_transaction() as s: t = s["csrf"]
     m.db.put("gemini_key", ""); h = c.get("/settings").data.decode(); assert 'id="gemini" name="setup" open' in h and h.count('name="setup" open') == 1
     assert "/settings?open=gemini" in c.post("/settings/gemini", data={"csrf": t, "gemini_key": ""}).headers["Location"]
-    c.post("/settings/gemini", data={"csrf": t, "gemini_key": "K2"}); assert m.db.get("gemini_key") == "K2"
-    c.post("/settings/engine", data={"csrf": t, "engine": "hf", "duration": "10", "daily_cap": "6", "max_credits": "50"}); assert m.db.get("gemini_key") == "K2" and m.db.get("daily_cap") == "6" and not m.db.flag("still_gate")
+    c.post("/settings/gemini", data={"csrf": t, "gemini_key": "Z" * 39}); assert m.db.get("gemini_key") == "Z" * 39
+    c.post("/settings/engine", data={"csrf": t, "engine": "hf", "duration": "10", "daily_cap": "6", "max_credits": "50"}); assert m.db.get("gemini_key") == "Z" * 39 and m.db.get("daily_cap") == "6" and not m.db.flag("still_gate")
     c.post("/settings/schedule", data={"csrf": t, "lotto": ["10:00", ""], "reel": ["12:00"], "lotto_on": "on"}); assert m.db.get("lotto_slots") == "10:00" and m.db.get("daily_cap") == "6"
     c.post("/settings/design", data={"csrf": t, "layout": "red", "color": "gold", "lang": "tagalog", "num_style": "english"}); assert m.db.get("color") == "gold" and m.db.get("lotto_slots") == "10:00"
 
@@ -283,7 +283,8 @@ def test_paste_script_go(m):
     with c.session_transaction() as s: t = s["csrf"]
     go = lambda x, **k: c.post("/script", data={"csrf": t, "script": x, **k})
     m.db.put("gemini_key", ""); go("Guide hearing boss! 729, 260"); assert not last(m); h = c.get("/").data.decode(); assert "Guide hearing boss! 729, 260</textarea>" in h and 'name="gemini_key"' in h
-    go("salita " * 60, gemini_key="K"); assert not last(m) and m.db.get("gemini_key") == "K" and "Masyadong mahaba" in c.get("/").data.decode()
+    go("729, 260", gemini_key="test-password-1"); assert not m.db.get("gemini_key") and not S["calls"] and "does not look like" in c.get("/").data.decode()
+    go("salita " * 60, gemini_key="K" * 39); assert not last(m) and m.db.get("gemini_key") == "K" * 39 and "Too long" in c.get("/").data.decode()
     go("Guide hearing boss! 729, 260. Banati!"); assert b"Picture</li>" in c.get("/").data
     for _ in range(3): m.worker.step_make()
     v = last(m); assert v["kind"] == "script" and v["status"] == "review" and not v["is_test"] and v["hook"] == "Guide / hearing boss", v["error"]
@@ -320,6 +321,15 @@ def test_lotto_is_always_the_owner(m):
     with c.session_transaction() as s: t = s["csrf"]
     up = lambda **k: c.post("/avatars", data={"csrf": t, "consent": "on", **k}, content_type="multipart/form-data")
     up(id=2, name="Mami", me="on"); up(name="New", me="on", images=[(io.BytesIO(PNG), "1.png")]); up(id=1, name="Junry"); assert m.db.get("lotto_avatar") == "1"
-    assert b'name="me"' not in c.get("/avatars?edit=2").data and b"Naka-lock ka" in c.get("/avatars?edit=1").data
+    assert b'name="me"' not in c.get("/avatars?edit=2").data and b"You are locked" in c.get("/avatars?edit=1").data
     c.post("/script", data=dict(csrf=t, script="729, 260")); assert json.loads(last(m)["avatars"]) == [1]
     c.post("/avatars/1/delete", data={"csrf": t}); assert b'name="me"' in c.get("/avatars").data; up(id=2, name="Mami", me="on"); assert m.db.get("lotto_avatar") == "2"
+
+
+def test_autopilot_page(m):
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    m.db.put("running", 0); m.db.put("lotto_on", 0); h = c.get("/videos").data.decode(); assert "Autopilot</h1>" in h and h.index("More settings") < h.index('id="design"') and h.count('name="lotto"') == 4
+    c.post("/settings/schedule", data={"csrf": t, "lotto": ["09:00"]}); assert m.db.get("lotto_slots") == "09:00" and m.db.get("reel_slots") == "12:00,20:30"
+    assert c.post("/settings/reel", data={"csrf": t, "reel": ["13:00"]}).headers["Location"].endswith("/videos#reel") and m.db.get("reel_slots") == "13:00"
+    c.post("/power", data={"csrf": t}); assert m.db.flag("running") and m.db.flag("lotto_on"); assert c.get("/videos").status_code == 200

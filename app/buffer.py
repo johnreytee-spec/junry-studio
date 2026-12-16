@@ -21,13 +21,13 @@ def gql(q, variables=None, write=False):
     try:
         r = requests.post(API, json={"query": q, "variables": variables or {}}, headers=_auth(), timeout=60)
     except requests.ConnectTimeout:
-        raise BufferError("Hindi maabot ang Buffer.")
+        raise BufferError("Buffer could not be reached.")
     except requests.RequestException as e:
-        raise BufferError(f"Naputol ang koneksyon sa Buffer ({type(e).__name__}).", unsure=write)
+        raise BufferError(f"Lost connection to Buffer ({type(e).__name__}).", unsure=write)
     if r.status_code in (401, 403):
-        raise BufferError("Mali ang Buffer API key o kulang ang permission.")
+        raise BufferError("The Buffer API key is wrong or is missing permissions.")
     if r.status_code == 429:
-        raise BufferError("Naabot ang limit ng Buffer API.")
+        raise BufferError("Buffer API limit reached.")
     try:
         j = r.json()
     except ValueError:
@@ -60,13 +60,13 @@ def upload(path, org):
                 "Upload-Length": str(os.path.getsize(path)),
                 "Upload-Metadata": f"filename {b(os.path.basename(path))},organizationId {b(org)}"})
         except requests.RequestException as e:
-            raise BufferError(f"Hindi natapos ang upload sa Buffer ({type(e).__name__}).")
+            raise BufferError(f"The upload to Buffer did not finish ({type(e).__name__}).")
     if not r.ok:
         raise BufferError(f"Buffer upload {r.status_code}: {r.text[:200]}")
     a, wait = r.json(), 5
     while a.get("status") != "ready":
         if a.get("status") == "failed" or wait > 60:
-            raise BufferError("Hindi naproseso ng Buffer ang video.")
+            raise BufferError("Buffer could not process the video.")
         time.sleep(float(os.environ.get("POLL_SECONDS", wait)))
         wait *= 2
         e = gql("query { assets(input: {organizationId: %s, ids: [%s]}) { edges { node { id status } } } }"
@@ -93,5 +93,5 @@ def post(ch, asset, text, title, due):
     d = gql("mutation P($i: CreatePostInput!) { createPost(input: $i) { ... on PostActionSuccess { post { id } } ... on MutationError { message } } }",
             {"i": i}, write=True)["createPost"]
     if not d.get("post"):
-        raise BufferError("Buffer: " + str(d.get("message", "hindi tinanggap ang post"))[:300])
+        raise BufferError("Buffer: " + str(d.get("message", "the post was not accepted"))[:300])
     return d["post"]["id"]

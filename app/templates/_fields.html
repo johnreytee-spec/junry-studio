@@ -1,4 +1,4 @@
-{% macro key(n,l,has) %}<label>{{l}}<input type="password" name="{{n}}" autocomplete="off" placeholder="{{ 'Naka-save na. Mag-paste lang kung papalitan.' if has[n] else 'I-paste dito' }}"></label>{% endmacro %}
+{% macro key(n,l,has) %}<label>{{l}}<input type="text" class="secret" name="{{n}}" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore placeholder="{{ 'Saved. Paste only to replace it.' if has[n] else 'Paste it here' }}"></label>{% endmacro %}
 {% macro radio(n,v,on,b,t='') %}<label class="opt"><input type="radio" name="{{n}}" value="{{v}}" {{ 'checked' if on }}><span><b>{{b}}</b>{% if t %}<small>{{t}}</small>{% endif %}</span></label>{% endmacro %}
 {% macro check(s,n,b,t='') %}<label class="opt"><input type="checkbox" name="{{n}}" {{ 'checked' if s[n]=='1' }}><span><b>{{b}}</b>{% if t %}<small>{{t}}</small>{% endif %}</span></label>{% endmacro %}
-{% macro times(s,n,k,extra) %}<div class="times">{% for t in s[k].split(',')+['']*extra %}<input type="time" name="{{n}}" value="{{t}}" aria-label="Oras {{loop.index}}">{% endfor %}</div>{% endmacro %}
+{% macro times(s,n,k,extra) %}<div class="times">{% for t in s[k].split(',')+['']*extra %}<input type="time" name="{{n}}" value="{{t}}" aria-label="Time {{loop.index}}">{% endfor %}</div>{% endmacro %}

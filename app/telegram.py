@@ -42,7 +42,7 @@ def send_file(i, method, field, name, cap, keys):
         m = call(method, files={field: (name, f)}, http_timeout=300, chat_id=db.get("tg_chat"), caption=cap[:1000], reply_markup=json.dumps(keys),
                  **({"supports_streaming": "true"} if field == "video" else {}))
     if not m or "_error" in m:
-        m = say(f"#{i} handa na pero hindi ko ma-send dito ang file. Buksan ang dashboard.")
+        m = say(f"#{i} is ready, but I could not send the file here. Open the dashboard.")
     remember(i, m)
 
 
@@ -52,7 +52,7 @@ def send_still(i):
     # Photos over Telegram's size limit go as a document.
     big = os.path.getsize(engines.path(v["still"])) > 9_000_000
     send_file(i, "sendDocument" if big else "sendPhoto", "document" if big else "photo", v["still"],
-              f"🖼 #{i} {v['title']}\n📍 {look['place'].split('|')[0].strip()}\n\nKamukha mo ba? Kung oo, gagawin kong video.",
+              f"🖼 #{i} {v['title']}\n📍 {look['place'].split('|')[0].strip()}\n\nDoes this look like you? If yes, I will make the video.",
               kb([("✅ Make video", f"still:{i}"), ("🔁 New image", f"redo:{i}")], [("❌ Reject", f"no:{i}")]))
 
 
@@ -60,19 +60,19 @@ def send_review(i):
     v = db.video(i)
     t = "🧪 TEST " if v["is_test"] else "🎬 "
     if v["kind"] == "script":
-        cap = f"{t}#{i} {v['title']}\n\n🗣 {v['script'][:500]}\n\nPakinggan kung tama ang bigkas bago i-approve." + (f"\n\n🤖 {v['edit_note']}" if v["edit_note"] else "")
+        cap = f"{t}#{i} {v['title']}\n\n🗣 {v['script'][:500]}\n\nCheck the pronunciation before you approve." + (f"\n\n🤖 {v['edit_note']}" if v["edit_note"] else "")
     elif v["kind"] == "lotto":
-        cap = f"{t}#{i} {v['title']}\nLalabas: {worker.when(v['slot_at'])}\n\n🗣 {v['script']}\n\nPakinggan kung tama ang bigkas ng bawat number bago i-approve." + (f"\n\n🤖 {v['edit_note']}" if v["edit_note"] else "")
+        cap = f"{t}#{i} {v['title']}\nPosts: {worker.when(v['slot_at'])}\n\n🗣 {v['script']}\n\nCheck that every number is said correctly before you approve." + (f"\n\n🤖 {v['edit_note']}" if v["edit_note"] else "")
     else:
         names = ", ".join(a["name"] for a in (db.avatar(x) for x in json.loads(v["avatars"])) if a)
-        cap = f"{t}#{i} {v['title']}\nCharacter: {names}\n\n📝 {v['caption'] or '(walang caption)'}"
-    send_file(i, "sendVideo", "video", v["file"], cap + "\n\nMay ipapabago? Mag-reply sa video na ito.",
+        cap = f"{t}#{i} {v['title']}\nCharacter: {names}\n\n📝 {v['caption'] or '(no caption)'}"
+    send_file(i, "sendVideo", "video", v["file"], cap + "\n\nWant changes? Reply to this video.",
               kb([("✅ Approve", f"ok:{i}"), ("⚡ Post now", f"now:{i}")], [("❌ Reject", f"no:{i}")]))
 
 
 def send_flow(i):
     v = db.video(i)
-    send_file(i, "sendDocument", "document", v["still"], f"✋ #{i} Gawin sa Google Flow. Ito ang first frame. I-paste ang prompt sa susunod na message, tapos i-reply doon ang MP4.", kb([("❌ Reject", f"no:{i}")]))
+    send_file(i, "sendDocument", "document", v["still"], f"✋ #{i} Make this in Google Flow. This is the first frame. Paste the prompt from the next message, then reply to it with the MP4.", kb([("❌ Reject", f"no:{i}")]))
     remember(i, say(v["prompt"]))
 
 
@@ -83,35 +83,35 @@ def notify_failed(i):
 
 def notify_post_failed(i):
     v = db.video(i)
-    say(f"⚠️ #{i} hindi na-post:\n{v['error']}", reply_markup=kb([("🔁 Try again", f"post:{i}")]))
+    say(f"⚠️ #{i} was not posted:\n{v['error']}", reply_markup=kb([("🔁 Try again", f"post:{i}")]))
 
 
 def ask_avatar(i):
     av = [a for a in (db.avatar(r["id"]) for r in db.rows("SELECT id FROM avatars WHERE active=1 ORDER BY name")) if a["images"]]
     if not av:
-        say("Wala ka pang character. Magdagdag muna sa Character Bank.")
+        say("You have no characters yet. Add one in the Character Bank.")
         return
     b = [(a["name"][:30], f"av:{i}:{a['id']}") for a in av]
-    remember(i, say(f"Natanggap ang Reel (#{i}). Sino ang ipapalit?", reply_markup=kb(*[b[k:k + 2] for k in range(0, len(b), 2)], [("❌ Cancel", f"no:{i}")])))
+    remember(i, say(f"Reel received (#{i}). Who should replace the person in it?", reply_markup=kb(*[b[k:k + 2] for k in range(0, len(b), 2)], [("❌ Cancel", f"no:{i}")])))
 
 
-HELP = "Mag-paste ng Facebook Reel link para mag-swap.\n/status  kalagayan ngayon\n/pause  ihinto\n/resume  ituloy"
+HELP = "Paste a Facebook Reel link to swap it.\n/status  see what is happening\n/pause  stop Autopilot\n/resume  start Autopilot"
 
 
 def command(text):
     cmd = text.split()[0].split("@")[0].lower()
     if cmd == "/pause":
         db.put("running", 0)
-        return "Nakahinto na. Ang mga nasa Buffer na ay lalabas pa rin."
+        return "Autopilot stopped. Videos already in Buffer will still post."
     if cmd == "/resume":
         if worker.missing():
-            return "May kulang pa sa setup. Tingnan ang dashboard."
+            return "Setup is not finished yet. Check the dashboard."
         db.put("running", 1)
-        return "Tumatakbo na."
+        return "Autopilot is running."
     if cmd == "/status":
         n = {r["status"]: r["n"] for r in db.rows("SELECT status,COUNT(*) n FROM videos GROUP BY status")}
-        return (f"{'▶️ Tumatakbo' if db.flag('running') else '⏸ Nakahinto'}{' (test mode)' if db.flag('test_mode') else ''}\nVideo ngayon: {worker.made_today()} sa {db.get('daily_cap')}\n"
-                f"Para sa approval: {n.get('review', 0) + n.get('still_review', 0)}\nNasa pila: {n.get('queued', 0)}")
+        return (f"{'▶️ Running' if db.flag('running') else '⏸ Stopped'}{' (test mode)' if db.flag('test_mode') else ''}\nVideos today: {worker.made_today()} of {db.get('daily_cap')}\n"
+                f"For approval: {n.get('review', 0) + n.get('still_review', 0)}\nIn queue: {n.get('queued', 0)}")
     return HELP
 
 
@@ -145,7 +145,7 @@ def on_button(q, chat):
     call("answerCallbackQuery", callback_query_id=q["id"], text=msg[:190])
     again = act == "no" and db.video(ids[0])["status"] == "rejected" and (db.video(ids[0])["kind"] != "swap" or db.video(ids[0])["avatars"] != "[]")
     call("editMessageReplyMarkup", chat_id=chat, message_id=m["message_id"], reply_markup=kb([("🔁 Recreate", f"redo:{ids[0]}")]) if again else kb())
-    say(f"#{ids[0]}: {msg}" + (" Pindutin ang Recreate, o i-reply sa video kung ano ang babaguhin." if again else ""))
+    say(f"#{ids[0]}: {msg}" + (" Press Recreate, or reply to the video with what to change." if again else ""))
 
 
 def handle(u):
@@ -159,7 +159,7 @@ def handle(u):
     if code and re.fullmatch(r"/start(@\w+)? " + re.escape(code), text):
         db.put("tg_chat", cid)
         db.put("tg_code", "")
-        say("✅ Konektado na. Dito ko ipapadala ang mga video para i-approve mo.\n\n" + HELP)
+        say("✅ Connected. I will send videos here for your approval.\n\n" + HELP)
         return
     if not chat or cid != chat:
         return
@@ -168,10 +168,10 @@ def handle(u):
     vid = m.get("video") or m.get("document")
     if vid:
         if vid.get("file_size", 0) > 20_000_000:
-            say("Lampas 20 MB ang file kaya hindi ko makuha dito. I-upload sa dashboard.")
+            say("This file is over 20 MB, so I cannot get it here. Upload it on the dashboard.")
             return
         n = download(vid["file_id"])
-        bad = "Hindi ko na-download ang file. I-send ulit." if not n else worker.clip_error(engines.path(n)) if not (v and v["status"] == "waiting_flow") else None
+        bad = "I could not download the file. Send it again." if not n else worker.clip_error(engines.path(n)) if not (v and v["status"] == "waiting_flow") else None
         if bad:
             say(bad)
         elif v and v["status"] == "waiting_flow":

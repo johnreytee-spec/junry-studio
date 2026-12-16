@@ -17,7 +17,7 @@ app.config.update(MAX_CONTENT_LENGTH=250 << 20, SESSION_COOKIE_SAMESITE="Lax", S
                   SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE") == "1", PERMANENT_SESSION_LIFETIME=30 * 86400)
 PASSWORD = os.environ.get("ADMIN_PASSWORD", "")  # optional; normally set by the owner on first open
 if PASSWORD and len(PASSWORD) < 10:
-    raise SystemExit("Dapat 10 characters pataas ang ADMIN_PASSWORD")
+    raise SystemExit("ADMIN_PASSWORD must be at least 10 characters")
 if not PASSWORD and not db.get("pw_hash") and not db.get("setup_code"):
     db.put("setup_code", secrets.token_hex(5))
 
@@ -45,7 +45,7 @@ def guard():
     if not session.get("ok"):
         return redirect(url_for("login"))
     if request.method == "POST" and not hmac.compare_digest(request.form.get("csrf", ""), session.get("csrf", "-")):
-        abort(400, "Luma na ang page. I-refresh at subukan ulit.")
+        abort(400, "This page is out of date. Refresh and try again.")
 
 
 @app.after_request
@@ -79,7 +79,7 @@ def login():
     if request.method == "POST":
         _fails[:] = [t for t in _fails if t > time.time() - 900]
         if len(_fails) >= 10:
-            flash("Masyadong maraming maling subok. Maghintay ng 15 minuto.", "bad")
+            flash("Too many wrong attempts. Wait 15 minutes.", "bad")
         elif password_ok(request.form.get("password", "")):
             session.clear()
             session.permanent = True
@@ -87,7 +87,7 @@ def login():
             return redirect("/")
         else:
             _fails.append(time.time())
-            flash("Mali ang password.", "bad")
+            flash("Wrong password.", "bad")
     return render_template("login.html")
 
 
@@ -100,18 +100,18 @@ def setup():
         _fails[:] = [t for t in _fails if t > time.time() - 900]
         pw = request.form.get("password", "")
         if len(_fails) >= 10:
-            flash("Masyadong maraming maling subok. Maghintay ng 15 minuto.", "bad")
+            flash("Too many wrong attempts. Wait 15 minutes.", "bad")
         elif not hmac.compare_digest(request.form.get("code", "").strip().encode(), db.get("setup_code").encode()):
             _fails.append(time.time())
-            flash("Mali ang setup code.", "bad")
+            flash("Wrong setup code.", "bad")
         elif len(pw) < 10:
-            flash("Dapat 10 characters pataas ang password.", "bad")
+            flash("The password must be at least 10 characters.", "bad")
         elif pw != request.form.get("again"):
-            flash("Hindi magkapareho ang password.", "bad")
+            flash("The passwords do not match.", "bad")
         else:
             db.put("pw_hash", generate_password_hash(pw))
             db.put("setup_code", "")
-            flash("Handa na. Mag-login gamit ang password mo.")
+            flash("All set. Log in with your password.")
             return redirect(url_for("login"))
     return render_template("setup.html")
 
@@ -138,7 +138,7 @@ def home():
     busy = lambda v: v["kind"] == "script" and v["status"] != "approved"
     active, d["queue"] = [v for v in d["queue"] if busy(v)], [v for v in d["queue"] if not busy(v)]
     engine, sec = worker.script_engine(), int(db.get("duration"))
-    cost = "Higgsfield credits ang gagamitin" if engine == "hf" else f"Mga ${engines.USD_STILL + engines.USD_SECOND * sec:.2f} ang singil ng Google bawat video"
+    cost = "Uses your Higgsfield credits" if engine == "hf" else f"About ${engines.USD_STILL + engines.USD_SECOND * sec:.2f} per video, charged by Google"
     return render_template("home.html", page="home", active=active, cost=cost, draft=session.pop("draft", ""), max_words=script.words_limit(sec),
                            layout=worker.style(), theme=worker.theme(), hooks=worker.looks.lines("hooks"), tags=worker.looks.lines("tags"), patterns=lotto.PATTERNS,
                            swatches=[(k, l, *("#%02x%02x%02x" % lotto.THEMES[k][x] for x in ("top", "low", "line"))) for k, l in COLORS if k in lotto.THEMES],
@@ -148,9 +148,11 @@ def home():
 def save_key(k):
     """Error text, or empty when saved."""
     if not k:
-        return "I-paste muna ang key."
+        return "Paste the key first."
+    if len(k) < 30 or not k.isascii() or any(c.isspace() for c in k) or password_ok(k):  # never send a stray password to Google
+        return "That does not look like a Gemini API key. A key is about 39 characters or longer. Copy it from Google AI Studio."
     if engines.key_works(k) is False:
-        return "Hindi tinanggap ng Google ang key. Kopyahin ulit nang buo."
+        return "Google did not accept this key. Copy the whole key again."
     db.put("gemini_key", k)
     return ""
 
@@ -163,7 +165,7 @@ def go():
     if not i:
         session["draft"] = text[:1500]  # never make him paste it again
         return back(err, "bad")
-    return back(f"Ginagawa na ang #{i}." + (" Ipapadala ko sa Telegram kapag tapos." if db.get("tg_chat") else " Lalabas ito rito kapag tapos."))
+    return back(f"Making #{i} now." + (" I will send it to Telegram when it is done." if db.get("tg_chat") else " It will show up here when it is done."))
 
 
 @app.post("/preview")
@@ -206,7 +208,7 @@ def swap_page():
 
 def save_clip(f):
     if not f or not f.filename.lower().endswith((".mp4", ".mov", ".m4v")):
-        return None, "MP4 o MOV lang ang video."
+        return None, "Only MP4 or MOV videos are accepted."
     n, p = engines.new(0, "mp4", "up")
     f.save(p)
     bad = worker.clip_error(p)
@@ -221,7 +223,7 @@ def swap():
     ids = [a["id"] for a in avatars() if str(a["id"]) in request.form.getlist("avatar") and a["images"]]
     url, f, cap = request.form.get("url", "").strip(), request.files.get("clip"), request.form.get("caption", "")
     if not ids:
-        return back("Pumili ng kahit isang character.", "bad", to="/swap")
+        return back("Choose at least one character.", "bad", to="/swap")
     if f and f.filename:
         n, bad = save_clip(f)
         if bad:
@@ -230,8 +232,8 @@ def swap():
     elif engines.reel_host(url):
         i = worker.add_swap(ids[:10], url=url, caption=cap)
     else:
-        return back("Mag-paste ng Facebook Reel link, o mag-upload ng video.", "bad", to="/swap")
-    return back(f"Nasa pila na bilang #{i}.", to="/swap")
+        return back("Paste a Facebook Reel link or upload a video.", "bad", to="/swap")
+    return back(f"Added to the queue as #{i}.", to="/swap")
 
 
 @app.post("/videos/<int:i>/<act>")
@@ -272,12 +274,13 @@ def media(name):
 def power():
     if db.flag("running"):
         db.put("running", 0)
-        return back("Nakahinto na. Ang mga nasa Buffer na ay lalabas pa rin sa oras nila.", to="/videos")
+        return back("Stopped. Videos already in Buffer will still post on time.", to="/videos")
+    db.put("lotto_on", 1)  # Start is the only switch
     if worker.missing():
-        return back("May kulang pa sa setup.", "bad", to="/videos")
+        return back("Setup is not finished yet.", "bad", to="/videos")
     db.put("running", 1)
     db.put("fail_streak", 0)
-    return back("Tumatakbo na.", to="/videos")
+    return back("Autopilot is running.", to="/videos")
 
 
 @app.get("/avatars")
@@ -290,9 +293,9 @@ def save_avatar():
     f, i = request.form, request.form.get("id", 0, int)
     old, name = db.avatar(i), f.get("name", "").strip()
     if not name:
-        return back("Ilagay ang pangalan.", "bad", "/avatars")
+        return back("Enter a name.", "bad", "/avatars")
     if "consent" not in f:
-        return back("Kailangang markahan na sa iyo ang mukha, AI character ito, o may pahintulot ang tao.", "bad", "/avatars")
+        return back("Confirm that this is your face, an AI character, or someone who gave you permission.", "bad", "/avatars")
     imgs = list(old["images"]) if old else []
     for u in request.files.getlist("images"):
         if not u.filename or len(imgs) >= 10:
@@ -300,7 +303,7 @@ def save_avatar():
         try:
             im = ImageOps.exif_transpose(Image.open(u.stream)).convert("RGB")
         except Exception:
-            return back("Hindi mabasa ang isang larawan. Subukan ang ibang litrato.", "bad", "/avatars")
+            return back("One photo could not be read. Try a different one.", "bad", "/avatars")
         im.thumbnail((2048, 2048))
         n = f"avatar-{uuid.uuid4().hex[:10]}.jpg"
         im.save(os.path.join(db.MEDIA, n), quality=94)
@@ -313,7 +316,7 @@ def save_avatar():
     mine = db.avatar(int(db.get("lotto_avatar") or 0))
     if "me" in f and not (mine and mine["active"]):  # the lotto face is the owner's; another character can never take it over
         db.put("lotto_avatar", i)
-    return back(f"Na-save si {name}." + ("" if imgs else " Lagyan ng litrato bago ito magamit."), to="/avatars")
+    return back(f"{name} is saved." + ("" if imgs else " Add a photo before using this character."), to="/avatars")
 
 
 def forget_photos(names):
@@ -334,7 +337,7 @@ def photo(i):
         a["images"].remove(drop)
         forget_photos([drop])
     db.run("UPDATE avatars SET images=? WHERE id=?", json.dumps(a["images"]), i)
-    return back("Na-update ang mga litrato.", to=f"/avatars?edit={i}")
+    return back("Photos updated.", to=f"/avatars?edit={i}")
 
 
 @app.post("/avatars/<int:i>/delete")
@@ -342,19 +345,19 @@ def del_avatar(i):
     a = db.avatar(i) or abort(404)
     busy = [v for v in db.rows("SELECT id,avatars FROM videos WHERE status IN ('making_still','generating')") if i in json.loads(v["avatars"])]
     if busy:
-        return back(f"May ginagawa pang video gamit si {a['name']}. Subukan ulit kapag tapos na.", "bad", "/avatars")
+        return back(f"A video with {a['name']} is still being made. Try again when it is done.", "bad", "/avatars")
     for v in db.rows("SELECT id,avatars FROM videos WHERE status='queued'"):
         if i in json.loads(v["avatars"]):
-            db.move(v["id"], "queued", "rejected", error="Binura ang character nito.")
+            db.move(v["id"], "queued", "rejected", error="Its character was deleted.")
     db.run("UPDATE avatars SET active=0, images='[]' WHERE id=?", i)
     forget_photos(a["images"])
     if db.get("lotto_avatar") == str(i):
         db.put("lotto_avatar", "")
-    return back(f"Nabura si {a['name']} at ang mga litrato niya.", to="/avatars")
+    return back(f"{a['name']} and their photos were deleted.", to="/avatars")
 
 
-COLORS = (("mix", "Random lahat"), ("blue", "Asul at pula"), ("red", "Pula at asul"), ("yellow", "Dilaw at berde"), ("green", "Berde at dilaw"), ("purple", "Lila at orange"),
-          ("orange", "Orange at asul"), ("gold", "Dilaw at pula"), ("navy", "Navy at berde"), ("pasko", "Pula at berde (Pasko)"), ("sunset", "Asul at lila"))
+COLORS = (("mix", "Random"), ("blue", "Blue and red"), ("red", "Red and blue"), ("yellow", "Yellow and green"), ("green", "Green and yellow"), ("purple", "Purple and orange"),
+          ("orange", "Orange and blue"), ("gold", "Yellow and red"), ("navy", "Navy and green"), ("pasko", "Red and green (Christmas)"), ("sunset", "Blue and purple"))
 
 
 def setting_values():
@@ -363,12 +366,12 @@ def setting_values():
 
 
 def setup_steps():
-    steps = [dict(title="Mga litrato mo", icon="face", why="Ito ang mukhang gagamitin sa lotto hints", ok=bool(worker.lotto_avatar())),
-             dict(title="Telegram", icon="phone", why="Dito mo ia-approve ang mga video", ok=bool(db.get("tg_chat"))),
-             dict(title="Facebook page", icon="horn", why="Dito ipo-post, sa pamamagitan ng Buffer", ok=bool(db.jget("buffer_channels"))),
-             dict(title="Google Gemini", icon="banana", why="Gumagawa ng larawan at video mo", ok=bool(db.get("gemini_key"))),
-             dict(title="Higgsfield", icon="swap", why="Para sa pag-swap ng mukha sa Reels", ok=bool(db.get("hf_ok")), optional=db.get("engine") != "hf"),
-             dict(title="ChatGPT (GPT Astra)", icon="robot", why="Nag-e-edit at sumisilip kung may mali", ok=bool(db.get("gpt_ok")), optional=True)]
+    steps = [dict(title="Your photos", icon="face", why="The face used in every lotto video", ok=bool(worker.lotto_avatar())),
+             dict(title="Telegram", icon="phone", why="Where you approve videos", ok=bool(db.get("tg_chat"))),
+             dict(title="Facebook page", icon="horn", why="Where videos are posted, through Buffer", ok=bool(db.jget("buffer_channels"))),
+             dict(title="Google Gemini", icon="banana", why="Makes your picture and video", ok=bool(db.get("gemini_key"))),
+             dict(title="Higgsfield", icon="swap", why="Swaps faces in Reels", ok=bool(db.get("hf_ok")), optional=db.get("engine") != "hf"),
+             dict(title="ChatGPT (GPT Astra)", icon="robot", why="Edits videos and checks for mistakes", ok=bool(db.get("gpt_ok")), optional=True)]
     return steps
 
 
@@ -388,7 +391,8 @@ def settings():
 @app.get("/videos")
 def video_settings():
     slots = [dict(t=t, v=db.one("SELECT * FROM videos WHERE kind='lotto' AND slot_at=?", t), draw=lotto.label(lotto.next_draw(t, worker.tz()))) for t in worker.upcoming("lotto_slots", len(worker.times("lotto_slots")), worker.day_start() - 1)]
-    return render_template("videos.html", page="videos", s=setting_values()[0], colors=COLORS, slots=slots, lotto_on=db.flag("lotto_on"), missing=worker.missing())
+    return render_template("videos.html", page="videos", s=setting_values()[0], colors=COLORS, slots=slots, lotto_on=db.flag("lotto_on"), missing=worker.missing(),
+                           n=len(worker.times("lotto_slots")), day=len(worker.times("lotto_slots")) * (engines.USD_STILL + engines.USD_SECOND * int(db.get("duration"))))
 
 
 def parse_times(xs):
@@ -405,12 +409,12 @@ def parse_times(xs):
 @app.post("/settings/<part>")
 def save_settings(part):
     f = request.form
-    def ok(m="Na-save.", c="ok"):
-        if part in ("schedule", "design", "looks", "engine"):
+    def ok(m="Saved.", c="ok"):
+        if part in ("schedule", "design", "looks", "engine", "reel"):
             return back(m, c, "/videos#" + part)
         here = {"channels": "buffer"}.get(part, part)
         # After a finished step, open the next one; after an error or a half-done step, stay.
-        return back(m, c, "/settings" if m == "Na-save." else f"/settings?open={here}#{here}")
+        return back(m, c, "/settings" if m == "Saved." else f"/settings?open={here}#{here}")
     if part == "mode":
         was = db.flag("test_mode")
         db.put("test_mode", int(f.get("test_mode") == "1"))
@@ -435,14 +439,17 @@ def save_settings(part):
             return ok(bad, "bad")
     elif part == "schedule":
         try:
-            a, b = parse_times(f.getlist("lotto")), parse_times(f.getlist("reel"))
+            a = parse_times(f.getlist("lotto"))
         except ValueError:
-            return ok("Mali ang oras.", "bad")
+            return ok("That time is not valid.", "bad")
         if not a:
-            return ok("Maglagay ng kahit isang oras para sa lotto.", "bad")
+            return ok("Set at least one time for lotto videos.", "bad")
         db.put("lotto_slots", a)
-        db.put("reel_slots", b)
-        db.put("lotto_on", int("lotto_on" in f))
+    elif part == "reel":
+        try:
+            db.put("reel_slots", parse_times(f.getlist("reel")))
+        except ValueError:
+            return ok("That time is not valid.", "bad")
     elif part == "design":
         db.put("ai_tag", int("ai_tag" in f))
         for k, opts in (("num_style", ("spanish", "english", "tagalog")), ("lang", ("bisaya", "tagalog")), ("color", ("mix", *lotto.THEMES)), ("layout", ("mix", "sample", "red"))):
@@ -458,10 +465,10 @@ def save_settings(part):
         try:
             if step == "higgsfield":
                 hf.login_start()
-                return ok("Sundan ang tatlong hakbang sa ibaba.")
+                return ok("Follow the three steps below.")
             hf.login_finish(f.get("callback", ""))
             b = hf.balance()
-            return ok("Konektado na ang Higgsfield." + (f" Balance: {b:g} credits." if b is not None else ""))
+            return ok("Higgsfield is connected." + (f" Balance: {b:g} credits." if b is not None else ""))
         except EngineError as e:
             return ok(str(e), "bad")
     elif part == "astra":
@@ -469,7 +476,7 @@ def save_settings(part):
             editor.login_start()
         except EngineError as e:
             return ok(str(e), "bad")
-        return ok("Buksan ang link at ilagay ang code.")
+        return ok("Open the link and enter the code.")
     elif part == "telegram":
         if f.get("tg_token", "").strip():
             db.put("tg_token", f["tg_token"].strip())
@@ -477,13 +484,13 @@ def save_settings(part):
             me = telegram.call("getMe")
             if not me or "_error" in me:
                 db.put("tg_token", "")
-                return ok("Hindi gumana ang bot token. Kopyahin ulit mula sa BotFather.", "bad")
+                return ok("That bot token did not work. Copy it again from BotFather.", "bad")
             db.put("tg_bot", me["username"])
         if not db.get("tg_token"):
-            return ok("Ilagay ang bot token.", "bad")
+            return ok("Enter the bot token.", "bad")
         db.put("tg_chat", "")
         db.put("tg_code", secrets.token_hex(4))
-        return ok("Isang hakbang na lang: i-send ang code sa bot mo.")
+        return ok("One step left: send the code to your bot.")
     elif part == "buffer":
         if f.get("buffer_key", "").strip():
             db.put("buffer_key", f["buffer_key"].strip())
@@ -491,7 +498,7 @@ def save_settings(part):
             n = buffer.connect()
         except (buffer.BufferError, KeyError, TypeError) as e:
             return ok(str(e), "bad")
-        return ok("Piliin ang page." if n else "Walang page sa Buffer mo. Ikonekta muna doon ang Facebook page.")
+        return ok("Choose your page." if n else "No page found in Buffer. Connect your Facebook page there first.")
     elif part == "channels":
         known = {c["id"] for c in db.jget("buffer_all")}
         db.put("buffer_channels", json.dumps([c for c in f.getlist("ch") if c in known]))

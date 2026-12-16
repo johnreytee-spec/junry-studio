@@ -77,17 +77,17 @@ def missing():
 def approve(i, now=False):
     v = db.video(i)
     if not v or v["status"] != "review":
-        return "Tapos na ang video na ito."
+        return "This video is already done."
     if v["kind"] == "script":
         if db.flag("test_mode"):
-            return "Naka-test mode pa, kaya hindi ito ipo-post. Pindutin ang Go live sa Setup kapag gusto mo nang mag-post."
+            return "You are in test mode, so this will not be posted. Press Go live in Setup when you are ready to post."
         if not db.jget("buffer_channels"):
-            return "Ikonekta muna ang Facebook page sa Setup."
+            return "Connect your Facebook page in Setup first."
         now, slot = True, time.time()
     if v["kind"] == "lotto":
         if v["draw_at"] - CUTOFF < time.time():
             db.move(i, "review", "expired")
-            return "Huli na, malapit na o tapos na ang draw. Hindi na ito ipo-post."
+            return "Too late: the draw is about to start or already over. This will not be posted."
         now = now or v["slot_at"] < time.time() + 420
         slot = v["slot_at"]
     with _lock:  # two quick approvals must not get the same time
@@ -96,30 +96,30 @@ def approve(i, now=False):
             slot = time.time() if now else next((s for s in upcoming("reel_slots", len(taken) + 1, time.time() + 600) if round(s) not in taken), time.time())
             now = now or not times("reel_slots")
         ok = db.move(i, "review", "approved", slot_at=slot, post_now=int(now), tries=0, retry_at=0, error="")
-    return ("Approved. Ipo-post na ngayon." if now else f"Approved. Lalabas sa {when(slot)}.") if ok else "Tapos na ang video na ito."
+    return ("Approved. Posting now." if now else f"Approved. It will post on {when(slot)}.") if ok else "This video is already done."
 
 
 def approve_still(i):
-    return "Gagawin na ang video." if db.move(i, "still_review", "queued", still_ok=1, notes="", tries=0) else "Tapos na ang larawang ito."
+    return "Making the video now." if db.move(i, "still_review", "queued", still_ok=1, notes="", tries=0) else "This picture is already done."
 
 
 def reject(i):
-    return "Rejected. Hindi ito ipo-post." if db.move(i, OPEN + ("choosing",), "rejected") else "Tapos na ang video na ito."
+    return "Rejected. It will not be posted." if db.move(i, OPEN + ("choosing",), "rejected") else "This video is already done."
 
 
 def recreate(i, notes=""):
     v = db.video(i)
     if not v or v["status"] not in ("review", "still_review", "waiting_flow", "failed", "rejected"):
-        return "Hindi na ito puwedeng i-recreate."
+        return "This can no longer be recreated."
     if v["kind"] == "lotto" and v["draw_at"] - CUTOFF < time.time():
-        return "Tapos na ang draw para sa hint na ito."
+        return "The draw for this hint is over."
     if v["kind"] == "swap" and not (v["src"] or v["url"]):
-        return "Wala na ang source video. Ipasok ulit ang Reel."
+        return "The source video is gone. Add the Reel again."
     notes = notes.strip()[:800]
     f = dict(notes=notes, error="", tries=0, retry_at=0, request_id="", file="", prompt="")
     if v["kind"] == "lotto" and not v["still_ok"]:
         if v["still_tries"] >= 2 and v["still"]:
-            return "Dalawang larawan na ang nagawa para rito. Gamitin ang larawan o i-reject."
+            return "Two pictures were already made for this. Use this one or reject it."
         f.update(still="", look=v["look"] if notes else "")
     elif v["kind"] == "script" and v["status"] != "failed" and not notes:
         f.update(raw="", interaction_id="", still="", still_ok=0, look="", hook=script.headline(v["script"]) and v["hook"] or hook(v["layout"]), theme=theme())
@@ -128,29 +128,29 @@ def recreate(i, notes=""):
         if not notes:
             f["interaction_id"] = ""
     db.move(i, v["status"], "queued", **f)
-    late = " Naabot na ang limit ngayong araw kaya bukas pa ito." if made_today() >= int(db.get("daily_cap")) else ""
-    return "Ire-recreate" + (" gamit ang notes mo." if notes else ".") + late
+    late = " You reached today's limit, so it will be made tomorrow." if made_today() >= int(db.get("daily_cap")) else ""
+    return "Recreating" + (" with your notes." if notes else ".") + late
 
 
 def retry_post(i):
     v = db.video(i)
     if not v or v["status"] != "post_failed":
-        return "Wala nang uulitin."
+        return "Nothing to retry."
     if v["kind"] == "lotto" and v["draw_at"] - CUTOFF < time.time():
         db.move(i, "post_failed", "expired")
-        return "Tapos na ang draw kaya hindi na ito ipo-post."
+        return "The draw is over, so this will not be posted."
     posts = {k: p for k, p in json.loads(v["posts"]).items() if p.get("id")}
     db.move(i, "post_failed", "approved", posts=json.dumps(posts), error="", post_now=int(v["post_now"] or v["slot_at"] < time.time() + 420))
-    return "Susubukan ulit i-post."
+    return "Trying to post again."
 
 
 def clip_error(path):
     try:
         s = lotto.probe(path)[2]
     except Exception:
-        return "Hindi mabasa ang video file."
+        return "The video file could not be read."
     if not 4 <= s <= 30:
-        return f"{s:.0f} segundo ang video. 4 hanggang 30 segundo lang ang kaya ng Higgsfield swap. Hindi ko ito pinuputol nang kusa."
+        return f"This video is {s:.0f} seconds long. Higgsfield can only swap 4 to 30 seconds. Trim it and upload it again."
 
 
 def add_swap(avatars=(), url="", src="", caption="", title=""):
@@ -160,19 +160,19 @@ def add_swap(avatars=(), url="", src="", caption="", title=""):
 def choose(i, aid):
     a = db.avatar(aid)
     if not a or not a["images"]:
-        return "Wala nang larawan ang avatar na ito."
-    return f"Isa-swap kay {a['name']}." if db.move(i, "choosing", "queued", avatars=json.dumps([aid])) else "Nakapili ka na."
+        return "This character has no photo."
+    return f"Swapping to {a['name']}." if db.move(i, "choosing", "queued", avatars=json.dumps([aid])) else "You already chose a character."
 
 
 def attach_clip(i, name):
     v = db.video(i)
     if not v or v["status"] not in ("waiting_flow", "review"):
-        return "Hindi naghihintay ng clip ang video na ito."
+        return "This video is not waiting for a clip."
     db.upd(i, raw=name)
     finish_lotto(db.video(i))
     if db.move(i, ("waiting_flow", "review"), "review"):
         telegram.send_review(i)
-    return "Natanggap ang clip at nalagyan na ng numbers."
+    return "Clip received and numbers added."
 
 
 # ---------- making ----------
@@ -216,7 +216,7 @@ def plan():
         picks = lotto.pick(draw, look)
         try:
             db.add(kind="lotto", status="queued", slot_at=t, draw_at=draw.timestamp(), picks=json.dumps(picks), avatars=json.dumps([int(db.get("lotto_avatar"))]),
-                   title=" at ".join(dict.fromkeys(p["game"] for p in picks)) + " hint", hook=hook(look), layout=look, theme=theme(), lang=db.get("lang"),
+                   title=" and ".join(dict.fromkeys(p["game"] for p in picks)) + " hint", hook=hook(look), layout=look, theme=theme(), lang=db.get("lang"),
                    script=lotto.script(draw, picks, db.get("num_style"), db.get("lang")), caption=lotto.caption(draw, picks))
         except sqlite3.IntegrityError:
             pass
@@ -234,20 +234,20 @@ def add_script(text, layout="", colors="", line=""):
     text = text.strip()
     cap = int(db.get("duration"))
     if not text:
-        return 0, "I-paste muna ang script."
+        return 0, "Paste a script first."
     if not lotto_avatar():
-        return 0, "Magdagdag muna ng litrato mo sa Characters."
+        return 0, "Add your photo in Characters first."
     if not script_engine():
-        return 0, "Ilagay muna ang Gemini key."
+        return 0, "Add your Gemini key first."
     picks, spoken = script.read(text, db.get("num_style"))
     if not script.seconds(spoken, cap):
-        return 0, f"Masyadong mahaba para sa {cap} segundo. Hanggang mga {script.words_limit(cap)} salita lang, kasama ang bawat number."
+        return 0, f"Too long for {cap} seconds. Keep it to about {script.words_limit(cap)} words, counting every number."
     look, now = layout if layout in ("sample", "red") else style(), datetime.now(tz())
     c, _, p = colors.partition("/")
     colors = colors if c in lotto.THEMES and p in lotto.PATTERNS else theme()
     head = script.headline(text)
     cap_text = text + (f"\n\n{lotto.DISCLAIMER}\n#LottoHint #PCSO" if picks else "")
-    title = " at ".join(dict.fromkeys(p["game"] for p in picks)) + " hint" if picks else (script.sentences(text) or ["Script"])[0][:60]
+    title = " and ".join(dict.fromkeys(p["game"] for p in picks)) + " hint" if picks else (script.sentences(text) or ["Script"])[0][:60]
     return db.add(kind="script", status="queued", picks=json.dumps(picks), avatars=json.dumps([int(db.get("lotto_avatar"))]), title=title, hook=head or line.strip()[:60] or hook(look), layout=look, theme=colors,
                   lang=script.lang(text, db.get("lang")), script=text, bar=script.strip(text, picks, now), say="" if picks else script.closing(text), caption=cap_text), ""
 
@@ -306,7 +306,7 @@ def make(v):
     try:
         av = [a for a in (db.avatar(x) for x in json.loads(v["avatars"])) if a and a["images"]]
         if not av:
-            raise EngineError("Walang larawan ang avatar ng video na ito.")
+            raise EngineError("The character for this video has no photo.")
         if need_still:
             look = json.loads(v["look"]) if v["look"] else looks.pick()
             db.upd(i, look=json.dumps(look), still_tries=v["still_tries"] + (0 if v["tries"] else 1))
@@ -343,7 +343,7 @@ def make(v):
     except Exception as e:
         if not isinstance(e, EngineError):
             log.exception("video %s", i)
-        msg = str(e) if isinstance(e, EngineError) else f"Hindi inaasahang error ({type(e).__name__}). Nasa server log ang detalye."
+        msg = str(e) if isinstance(e, EngineError) else f"Unexpected error ({type(e).__name__}). Details are in the server log."
         tries = v["tries"] + 1
         if getattr(e, "retry", False) and tries <= 3:
             db.move(i, ("making_still", "generating"), "queued", tries=tries, retry_at=time.time() + 120 * 2 ** tries, error=msg)
@@ -354,7 +354,7 @@ def make(v):
         db.put("fail_streak", streak % 3)
         if streak >= 3:
             db.put("running", 0)
-            telegram.say("⏸ Tatlong sunod na error kaya pinahinto ko muna ang system para hindi masayang ang credits. Ayusin muna, tapos pindutin ang Start.")
+            telegram.say("⏸ Three errors in a row, so I stopped Autopilot to save your credits. Fix the problem, then press Start.")
 
 
 # ---------- posting ----------
@@ -363,7 +363,7 @@ def publish(v):
     i = v["id"]
     if v["is_test"]:
         db.move(i, "approved", "scheduled")
-        telegram.say(f"🧪 Test #{i}: kung live ito, lalabas sana {'ngayon' if v['post_now'] else 'sa ' + when(v['slot_at'])}. Walang na-post.")
+        telegram.say(f"🧪 Test #{i}: in live mode this would post {'now' if v['post_now'] else 'on ' + when(v['slot_at'])}. Nothing was posted.")
         return
     if v["kind"] == "lotto" and v["draw_at"] - CUTOFF < time.time():
         db.move(i, "approved", "expired")
@@ -376,7 +376,7 @@ def publish(v):
         text = (text + "\n#AIgenerated").strip()
     chans = [c for c in db.jget("buffer_all") if c["id"] in db.jget("buffer_channels")]
     posts, assets = json.loads(v["posts"]), json.loads(v["asset_id"])
-    errs = [] if chans else ["Walang napiling page sa Buffer."]
+    errs = [] if chans else ["No page is selected in Buffer."]
     for c in chans:
         if posts.get(c["id"]):
             continue
@@ -390,14 +390,14 @@ def publish(v):
             unsure = getattr(e, "unsure", False)
             if unsure:
                 posts[c["id"]] = {"unsure": True}
-            errs.append(f"{c['name']}: {e}" + (" Silipin muna ang Buffer bago ulitin, baka pumasok na." if unsure else ""))
+            errs.append(f"{c['name']}: {e}" + (" Check Buffer before retrying, it may have gone through." if unsure else ""))
         db.upd(i, posts=json.dumps(posts))
     if errs:
         db.move(i, "approved", "post_failed", error="\n".join(errs))
         telegram.notify_post_failed(i)
     else:
         db.move(i, "approved", "scheduled")
-        telegram.say(f"📤 #{i} nasa Buffer na. " + ("Ipo-post na ngayon." if due is None else f"Lalabas sa {when(v['slot_at'])}."))
+        telegram.say(f"📤 #{i} is in Buffer. " + ("Posting now." if due is None else f"It will post on {when(v['slot_at'])}."))
 
 
 def recover():
@@ -406,7 +406,7 @@ def recover():
         if v["request_id"] or v["raw"] or v["engine"] == "demo" or (v["kind"] == "swap" and not db.one("SELECT id FROM spend WHERE video_id=? AND at>=?", v["id"], v["updated"] - 1)):
             db.upd(v["id"], status="queued", tries=1 if v["request_id"] else 0)
         else:
-            db.upd(v["id"], status="failed", error="Nag-restart ang server habang ginagawa ito. Posibleng nasingil na. Pindutin ang Recreate kung gusto mong ulitin.")
+            db.upd(v["id"], status="failed", error="The server restarted while this was being made. You may already have been charged. Press Recreate to try again.")
 
 
 def clean():
