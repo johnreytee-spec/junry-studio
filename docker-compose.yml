@@ -1,7 +1,7 @@
 # Hostinger Docker Manager, behind the existing Traefik project.
 services:
   app:
-    build: ${BUILD_FROM:-.}
+    build: ${BUILD_FROM:-https://github.com/johnreytee-spec/junry-studio.git#main}
     restart: unless-stopped
     environment:
       COOKIE_SECURE: "1"
