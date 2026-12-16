@@ -2,7 +2,7 @@
 import json, logging, os, sqlite3, threading, time
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
-from . import buffer, db, editor, engines, hf, looks, lotto, script, telegram
+from . import buffer, db, designs, editor, engines, hf, looks, lotto, script, telegram
 from .common import EngineError
 
 log = logging.getLogger("worker")
@@ -178,11 +178,13 @@ def attach_clip(i, name):
 # ---------- making ----------
 
 def style():
-    """"mix" alternates between the two sample looks."""
-    if db.get("layout") != "mix":
+    """"mix" goes through every template before one comes back, so the page never looks the same twice."""
+    if db.get("layout") in designs.ALL:
         return db.get("layout")
-    last = db.one("SELECT layout FROM videos WHERE kind!='swap' ORDER BY id DESC LIMIT 1")
-    return "red" if last and last["layout"] == "sample" else "sample"
+    month = datetime.now(tz()).month
+    ok = [k for k in designs.ALL if designs.SEASONAL.get(k, month) == month]
+    last = [r["layout"] for r in db.rows("SELECT layout FROM videos WHERE kind!='swap' ORDER BY id DESC LIMIT ?", len(ok) - 2)]
+    return lotto.R.choice([k for k in ok if k not in last])
 
 
 def theme():
@@ -197,7 +199,7 @@ def theme():
 
 def hook(layout="sample"):
     """Never the same text twice in a row when there is a choice."""
-    h = looks.lines("tags" if layout == "red" else "hooks")
+    h = looks.lines("hooks" if designs.wide(layout) else "tags")
     if datetime.now(tz()).month != 12:
         h = [x for x in h if "pasku" not in x.lower()] or h
     last = [r["hook"] for r in db.rows("SELECT hook FROM videos WHERE kind!='swap' AND layout=? ORDER BY id DESC LIMIT ?", layout, max(1, len(h) // 2))]
@@ -242,7 +244,7 @@ def add_script(text, layout="", colors="", line="", draw=0):
     picks, spoken = script.read(text, db.get("num_style"))
     if not script.seconds(spoken, cap):
         return 0, f"Too long for {cap} seconds. Keep it to about {script.words_limit(cap)} words, counting every number."
-    look, now = layout if layout in ("sample", "red") else style(), datetime.now(tz())
+    look, now = layout if layout in designs.ALL else style(), datetime.now(tz())
     c, _, p = colors.partition("/")
     colors = colors if c in lotto.THEMES and p in lotto.PATTERNS else theme()
     head = script.headline(text)

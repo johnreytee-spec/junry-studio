@@ -3,7 +3,7 @@
 Astra looks at stills from the clip and returns a small edit plan plus anything that looks wrong. It gets no shell and no files.
 It never writes the numbers. If it is unavailable, the clip still gets the standard edit."""
 import json, logging, os, re, shutil, subprocess, tempfile, time
-from . import db, lotto
+from . import db, designs, lotto
 from .common import EngineError
 
 log = logging.getLogger("editor")
@@ -78,7 +78,7 @@ def plan(v, avatar):
         ref = os.path.join(db.MEDIA, avatar["images"][0])
         with open(os.path.join(d, "schema.json"), "w") as f:
             json.dump(SCHEMA, f)
-        look = f"a wide clip in the middle of a bright {v['theme'].partition('/')[0]} lotto-color page" if v["layout"] == "sample" else "a full-screen vertical clip with the numbers over the bottom third"
+        look = f"a wide clip in the middle of a bright {v['theme'].partition('/')[0]} lotto-color page" if designs.wide(v["layout"]) else "a full-screen vertical clip with the numbers over the bottom third"
         ask = f"""You are the video editor for a short social clip. Final look: {look}. Style: elegant, warm, expensive, never cheap or oversaturated.
 Image 1 is the real person. Images 2 to 9 are stills from the clip at {", ".join(f"{t:.1f}s" for _, t in shots)}. Clip length {dur:.2f}s.
 Measured silence that is safe to cut: {head:.2f}s at the start, {tail:.2f}s at the end. Never trim more than that.

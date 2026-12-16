@@ -54,7 +54,8 @@ def next_draw(ts, tz):
 def pick(draw, layout="sample"):
     """2 PM: two 3D numbers. 5 PM: 3D plus 2D. 9 PM: one of tonight's six-number games."""
     d3 = lambda: {"game": "3D", "nums": [R.randrange(10) for _ in range(3)]}
-    if layout == "red" and draw.hour != 21:
+    from . import designs
+    if not designs.wide(layout) and draw.hour != 21:
         return [d3() for _ in range(4)]
     if draw.hour == 14:
         return [d3(), d3()]
@@ -414,19 +415,16 @@ def burn(src, out, draw, picks, hook="", layout="sample", edit=None, theme="red"
     w, h, dur = probe(src)
     t0, t1 = e["trim_start"], dur - e["trim_end"]
     png = out + ".png"
-    W, H = (1080, 608) if layout == "sample" else (1080, 1920)
-    if layout == "sample":
-        frame(png, draw, picks, hook, theme, say)
-    elif layout == "red":
-        red(png, draw, picks, hook, theme, say)
-    else:
-        overlay(png, draw, picks, W, H)
+    from . import designs
+    boxed, y0 = designs.wide(layout), designs.clip_top(layout)
+    W, H = (1080, 608) if boxed else (1080, 1920)
+    designs.render(layout, png, draw, picks, hook, theme, say)
     fc = (f"[0:v]trim={t0:.3f}:{t1:.3f},setpts=PTS-STARTPTS,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
           f"eq=brightness={e['brightness']:.3f}:contrast={e['contrast']:.3f}:saturation={e['saturation']:.3f}")
     if e["zoom"] > .001:
         fc += f",scale=w='2*trunc({W}*(1+{e['zoom']:.3f}*t/{t1 - t0:.3f})/2)':h=-2:eval=frame,crop={W}:{H}"
-    if layout == "sample":
-        fc += ",pad=1080:1920:0:%d:0x%02x%02x%02x" % (VIDEO_Y, *THEMES[split_theme(theme)[0]]["low"])
+    if boxed:
+        fc += ",pad=1080:1920:0:%d:0x%02x%02x%02x" % (y0, *designs.edge(layout, theme))
     fc += "[b];[b][1:v]overlay=0:0,format=yuv420p[v]"
     maps = ["-map", "[v]"]
     if has_audio(src):

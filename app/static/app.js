@@ -64,11 +64,22 @@ if (st) {
     } catch {} finally { if (me === turn) pv.classList.remove('wait'); }
   };
   const soon = ms => { clearTimeout(timer); timer = setTimeout(draw, ms); };
-  const line = () => { $('hook').value = any(data($('layout').value === 'red' ? 'tags' : 'hooks').filter(x => new Date().getMonth() === 11 || !/pasko|pasku/i.test(x))) || ''; };
-  st.addEventListener('input', e => { if (e.target.name === 'layout') { line(); soon(0); } else if (e.target.id === 'script') soon(350); });
+  const lays = [...document.querySelectorAll('#templates [name=layout]')], at = () => lays.findIndex(x => x.checked);
+  const name = () => { document.getElementById('tname').textContent = lays[at()].closest('.th').textContent.trim(); };
+  const pick = i => { lays[(i + lays.length) % lays.length].checked = true; line(); name(); soon(0); };
+  st.querySelectorAll('[data-go]').forEach(b => b.onclick = () => pick(at() + +b.dataset.go));
+  const gal = document.getElementById('templates');
+  gal.addEventListener('input', () => { line(); name(); soon(0); });
+  gal.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => {
+    gal.querySelectorAll('[data-filter]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    gal.querySelectorAll('.th').forEach(t => t.hidden = b.dataset.filter !== 'all' && t.dataset.kind !== b.dataset.filter);
+  });
+  gal.querySelector('.thumbs').addEventListener('click', e => { if (e.target.closest('.th') && scrollY > 200) scrollTo({top: 0, behavior: 'smooth'}); });
+  const line = () => { $('hook').value = any(data(lays[at()].closest('.th').dataset.kind === 'full' ? 'tags' : 'hooks').filter(x => new Date().getMonth() === 11 || !/pasko|pasku/i.test(x))) || ''; };
+  st.addEventListener('input', e => { if (e.target.id === 'script') soon(350); });
   st.querySelectorAll('[data-color]').forEach(b => b.onclick = () => { $('theme').value = b.dataset.color + '/' + $('theme').value.split('/')[1]; mark(); soon(0); });
   st.querySelectorAll('[data-draw]').forEach(b => b.onclick = () => { $('draw').value = b.dataset.draw; soon(0); });
-  document.getElementById('shuffle').onclick = () => { $('theme').value = any([...st.querySelectorAll('[data-color]')]).dataset.color + '/' + any(data('patterns')); line(); mark(); soon(0); };
+  document.getElementById('shuffle').onclick = () => { $('theme').value = any([...st.querySelectorAll('[data-color]')]).dataset.color + '/' + any(data('patterns')); mark(); pick(Math.floor(Math.random() * lays.length)); };
   st.querySelectorAll('[data-game]').forEach(b => b.onclick = () => {
     const g = b.dataset.game, rnd = n => crypto.getRandomValues(new Uint32Array(1))[0] % n, top = g === '2D' ? 31 : +g.split('/')[1];
     let t;
@@ -84,7 +95,7 @@ if (st) {
     const r = ph.getBoundingClientRect(), c = v => Math.max(-1, Math.min(1, v));
     ph.style.setProperty('--x', c((e.clientX - r.x - r.width / 2) / 500)); ph.style.setProperty('--y', c((e.clientY - r.y - r.height / 2) / 500));
   });
-  line(); mark(); draw();
+  line(); name(); mark(); draw();
 }
 
 // A link or a save that points inside a closed section opens it

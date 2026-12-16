@@ -2,7 +2,7 @@
 import base64, mimetypes, os, subprocess, time, uuid
 from urllib.parse import urlparse
 import requests
-from . import db, hf
+from . import db, designs, hf
 from .common import EngineError
 
 GEMINI = os.environ.get("GEMINI_BASE", "https://generativelanguage.googleapis.com")
@@ -15,7 +15,7 @@ HOSTS = ("facebook.com", "fb.watch", "fb.com")
 
 
 def wide(v):
-    return v["layout"] == "sample"
+    return designs.wide(v["layout"])
 
 
 def ratio(v):

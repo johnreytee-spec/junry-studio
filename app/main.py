@@ -4,7 +4,7 @@ from flask import Flask, abort, flash, redirect, render_template, request, send_
 from PIL import Image, ImageOps
 from pillow_heif import register_heif_opener
 from werkzeug.security import check_password_hash, generate_password_hash
-from . import buffer, db, editor, engines, hf, lotto, script, telegram, worker
+from . import buffer, db, designs, editor, engines, hf, lotto, script, telegram, worker
 from .common import EngineError
 
 register_heif_opener()  # iPhone photos
@@ -59,7 +59,7 @@ def common():
     n = {r["s"]: r["n"] for r in db.rows("SELECT kind='swap' s, COUNT(*) n FROM videos WHERE status IN ('still_review','waiting_flow','review','choosing') GROUP BY s")}
     st = setup_steps()
     left = sum(not x["ok"] and not x.get("optional") for x in st)
-    return dict(nav=dict(home=n.get(0, 0), swap=n.get(1, 0), settings=left), setup_done=sum(x["ok"] for x in st), setup_all=len(st), csrf=session.get("csrf"), LABEL=LABEL, when=worker.when, running=db.flag("running"), test_mode=db.flag("test_mode"), tg_bot=db.get("tg_bot"), loads=json.loads, stamp=stamp())
+    return dict(wide=designs.wide, nav=dict(home=n.get(0, 0), swap=n.get(1, 0), settings=left), setup_done=sum(x["ok"] for x in st), setup_all=len(st), csrf=session.get("csrf"), LABEL=LABEL, when=worker.when, running=db.flag("running"), test_mode=db.flag("test_mode"), tg_bot=db.get("tg_bot"), loads=json.loads, stamp=stamp())
 
 
 def stamp():
@@ -140,7 +140,7 @@ def home():
     engine, sec = worker.script_engine(), int(db.get("duration"))
     cost = "Uses your Higgsfield credits" if engine == "hf" else f"About ${engines.USD_STILL + engines.USD_SECOND * sec:.2f} per video, charged by Google"
     return render_template("home.html", page="home", active=active, cost=cost, draft=session.pop("draft", ""), max_words=script.words_limit(sec),
-                           layout=worker.style(), theme=worker.theme(), hooks=worker.looks.lines("hooks"), tags=worker.looks.lines("tags"), patterns=lotto.PATTERNS,
+                           layout=worker.style(), designs=designs.ALL, theme=worker.theme(), hooks=worker.looks.lines("hooks"), tags=worker.looks.lines("tags"), patterns=lotto.PATTERNS,
                            swatches=[(k, l, *("#%02x%02x%02x" % lotto.THEMES[k][x] for x in ("top", "low", "line"))) for k, l in COLORS if k in lotto.THEMES],
                            need="me" if not worker.lotto_avatar() else "" if engine else "key", **d)
 
@@ -171,28 +171,30 @@ def go():
 @app.post("/preview")
 def preview():
     """The overlay exactly as it will be burned in, around a stand-in (or his latest) picture."""
-    f, red = request.form, request.form.get("layout") == "red"
+    f = request.form
+    lay = f.get("layout") if f.get("layout") in designs.ALL else "sample"
+    boxed, y = designs.wide(lay), designs.clip_top(lay)
     text, theme = f.get("script", "").strip()[:1500], f.get("theme", "")
     picks, now, pick = script.read(text)[0], datetime.now(worker.tz()), f.get("draw", 0, int)
     hook = script.headline(text) or f.get("hook", "")[:60] or "Guide / Hearing"
-    n = f"pv-{uuid.uuid4().hex}.png"
-    p = engines.path(n)
+    p = engines.path(f"pv-{uuid.uuid4().hex}.png")
     try:
-        (lotto.red if red else lotto.frame)(p, script.strip(text, picks, now, pick), picks, hook, theme, "" if picks else script.closing(text))
+        designs.render(lay, p, script.strip(text, picks, now, pick), picks, hook, theme, "" if picks else script.closing(text))
         top = Image.open(p).convert("RGBA").resize((432, 768))
     finally:
         if os.path.exists(p):
             os.remove(p)
-    box = (0, 0, 432, 768) if red else (0, 228, 432, 471)
+    box = (0, round(y * .4), 432, round((y + 608) * .4)) if boxed else (0, 0, 432, 768)
     size = (box[2] - box[0], box[3] - box[1])
-    last = db.one("SELECT still FROM videos WHERE kind!='swap' AND still!='' AND is_test=0 ORDER BY (layout=?) DESC, id DESC LIMIT 1", "red" if red else "sample")
-    if last and os.path.exists(engines.path(last["still"])):
-        pic = ImageOps.fit(Image.open(engines.path(last["still"])).convert("RGB"), size, centering=(.5, .3))
+    last = next((v["still"] for v in db.rows("SELECT still,layout FROM videos WHERE kind!='swap' AND still!='' AND is_test=0 ORDER BY id DESC LIMIT 20")
+                 if designs.wide(v["layout"]) == boxed and os.path.exists(engines.path(v["still"]))), None)
+    if last:
+        pic = ImageOps.fit(Image.open(engines.path(last)).convert("RGB"), size, centering=(.5, .3))
     else:
         pic = Image.new("RGB", size, (206, 194, 255))
-        k = 190 if red else 150
+        k = 150 if boxed else 190
         face = Image.open(os.path.join(app.static_folder, "i", "face.webp")).convert("RGBA").resize((k, k))
-        pic.paste(face, ((size[0] - k) // 2, 120 if red else (size[1] - k) // 2), face)
+        pic.paste(face, ((size[0] - k) // 2, (size[1] - k) // 2 if boxed else 120), face)
     out = Image.new("RGB", (432, 768))
     out.paste(pic, box[:2])
     out.paste(top, (0, 0), top)
@@ -391,7 +393,7 @@ def settings():
 @app.get("/videos")
 def video_settings():
     slots = [dict(t=t, v=db.one("SELECT * FROM videos WHERE kind='lotto' AND slot_at=?", t), draw=lotto.label(lotto.next_draw(t, worker.tz()))) for t in worker.upcoming("lotto_slots", len(worker.times("lotto_slots")), worker.day_start() - 1)]
-    return render_template("videos.html", page="videos", s=setting_values()[0], colors=COLORS, slots=slots, lotto_on=db.flag("lotto_on"), missing=worker.missing(),
+    return render_template("videos.html", page="videos", s=setting_values()[0], colors=COLORS, designs=designs.ALL, slots=slots, lotto_on=db.flag("lotto_on"), missing=worker.missing(),
                            n=len(worker.times("lotto_slots")), day=len(worker.times("lotto_slots")) * (engines.USD_STILL + engines.USD_SECOND * int(db.get("duration"))))
 
 
@@ -452,7 +454,7 @@ def save_settings(part):
             return ok("That time is not valid.", "bad")
     elif part == "design":
         db.put("ai_tag", int("ai_tag" in f))
-        for k, opts in (("num_style", ("spanish", "english", "tagalog")), ("lang", ("bisaya", "tagalog")), ("color", ("mix", *lotto.THEMES)), ("layout", ("mix", "sample", "red"))):
+        for k, opts in (("num_style", ("spanish", "english", "tagalog")), ("lang", ("bisaya", "tagalog")), ("color", ("mix", *lotto.THEMES)), ("layout", ("mix", *designs.ALL))):
             if f.get(k) in opts:
                 db.put(k, f[k])
     elif part == "looks":
