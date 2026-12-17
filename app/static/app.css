@@ -113,3 +113,23 @@ body:has(.rail){padding-left:132px}main{max-width:1640px;padding:20px 24px 40px}
 @media(prefers-reduced-motion:reduce){.adds .lball,.lball i,.lball::before,.lball:hover i,.lball.hit i,.lball.hit::before{animation:none}}
 @media(max-width:1000px){.adds .lball{--s:54px}}@media(max-width:720px){.adds .lball{--s:56px}}
 .adds span{flex-basis:100%}@media(max-width:720px){.adds{display:grid;grid-template-columns:repeat(4,1fr);justify-items:center;gap:14px 8px}.adds span{grid-column:1/-1;justify-self:start}}
+
+/* Phones, tablets and touch */
+:root{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px)}
+button:not(:disabled):active,.btn:active{transform:translateY(4px)}.swapform{grid-template-columns:minmax(0,1fr)}input,select,textarea{min-width:0;max-width:100%}body:has(dialog[open]){overflow:hidden}
+@media(min-width:721px){.rail{left:calc(16px + var(--sl))}main{margin-left:max(var(--sl),auto);padding-right:calc(24px + var(--sr))}}
+@media(min-width:1000px){.swapform{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(pointer:coarse){body{background-attachment:scroll}input:not([type=radio],[type=checkbox]),select,textarea,.ontext input,.how textarea{font-size:1rem}.make textarea{font-size:1.15rem}.seg span{display:grid;place-items:center;min-height:44px}.draws button,.step2 button,.pickf button,.phone #play{min-height:44px!important}.sw button{aspect-ratio:auto!important;height:44px}summary{min-height:44px}.tunenote a,.hero a:not(.btn){display:inline-block;padding:6px 0}}
+@media(hover:none){.lball:not(.hit):hover i{animation:roll 7s calc(1.2s + var(--i)*.22s) infinite,hop 7s calc(1.2s + var(--i)*.22s) infinite}.lball:not(.hit):hover::before{animation:shade 7s calc(1.2s + var(--i)*.22s) infinite;transform:none;opacity:1}.th:hover img,.char:hover,.adds .ball:hover,.sw button:hover{transform:none}button:not(:disabled):hover:not(:active),.btn:hover:not(:active){transform:none}}
+/* upright tablet: the script box is only as tall as it needs to be */
+@media(min-width:721px) and (orientation:portrait){.studio{min-height:0}.studio textarea{min-height:170px}.phone{flex:none;height:430px;max-height:none}}
+@media(min-width:1001px) and (orientation:portrait){.phone{height:500px}}
+@media(max-width:720px){body:has(.rail){padding-bottom:calc(104px + var(--sb))}.rail{left:calc(10px + var(--sl));right:calc(10px + var(--sr));bottom:calc(10px + var(--sb))}main{padding-left:calc(12px + var(--sl));padding-right:calc(12px + var(--sr))}
+.seg{grid-template-columns:1fr 1fr}.hero .goo{width:100%}.send span[data-mode]{flex-basis:100%}
+.look{grid-template-columns:minmax(0,46%) minmax(0,1fr);align-items:start;gap:14px}.knobs{display:contents}.ontext{order:-1;grid-column:1/-1}.ontext>div{grid-template-columns:minmax(0,1fr) 52px}.phone{grid-row:span 3}.sw{order:3;grid-column:1/-1;grid-template-columns:repeat(5,1fr)}.draws,.step2,#shuffle{align-self:center}.step2 a{white-space:normal;line-height:1.12;font-size:.84rem}.step2{grid-template-columns:38px minmax(0,1fr) 38px}.draws button{white-space:nowrap;font-size:.88rem;padding:0 2px}
+.review .acts{display:grid;grid-template-columns:1fr 1fr}.review .acts>*,.review .acts button{width:100%}.review .inline>*{flex:1 1 100%}.review video{margin:0 auto;display:block}
+.job[data-job]{top:8px;padding:12px 14px;grid-template-columns:56px minmax(0,1fr);gap:12px}.job[data-job] .pic{aspect-ratio:1;border-radius:16px}.job[data-job] .pic img:not([src^="/media"]){width:40px;height:40px}.job[data-job] h2{font-size:1.02rem}.job[data-job] .tip{display:none}.job[data-job] .what{font-size:.92rem;line-height:1.3}.job[data-job] .meter{margin:6px 0 0;height:22px}}
+@media(max-width:360px){.links a{font-size:.72rem;letter-spacing:-.025em}.rail{left:6px;right:6px;padding:6px 4px}.links{gap:2px}.look .draws,.look .step2{grid-column:1/-1;order:2}.look .phone{grid-row:auto}.adds .lball{--s:50px}.faces{gap:10px}.face,.face img{width:84px}.face img{height:84px}}
+/* phone on its side */
+@media(max-height:500px){.job[data-job]{position:static}}
+@media(max-height:500px) and (min-width:721px){.rail{inset:8px auto 8px calc(8px + var(--sl));padding:8px;width:100px}.rail .prog{display:none!important}.links{gap:4px}.links a{padding:2px;font-size:.74rem;gap:1px}.links img{width:28px;height:28px}.rail em{top:2px;right:4px;min-width:20px;height:20px;padding:0 5px;font-size:.72rem}.studio{min-height:0}.phone{flex:none;height:340px;max-height:none}}

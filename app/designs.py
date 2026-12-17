@@ -1279,7 +1279,7 @@ def viral(j, y):
     hot = j.hot if lum(j.hot) > 110 else (255, 220, 0)
     lines = [x for x in (j.a, j.b) if x]
     def words(lay):
-        yy = 1120 if len(lines) > 1 else 1200
+        yy = 1085 if len(lines) > 1 else 1200
         for k, t in enumerate(lines):
             f = fitted(t, "Lucky", 170, 960)
             if k == len(lines) - 1:
@@ -1325,6 +1325,10 @@ def compose(i, bar, picks, hook, theme="blue/rays", say=""):
     """(base picture, moving pieces)."""
     i = i if i in ALL else "sample"
     name, w, y, paint_ = ALL[i]
+    if (w or i == "viral") and "/" not in hook and len(hook) > 20 and " " in hook.strip():  # one long line would end up tiny, so it becomes two even rows
+        ws = hook.split()
+        n = min(range(1, len(ws)), key=lambda n: abs(len(" ".join(ws[:n])) - len(" ".join(ws[n:]))))
+        hook = " ".join(ws[:n]) + " / " + " ".join(ws[n:])
     _stage.items = []
     try:
         if paint_:

@@ -596,3 +596,28 @@ def test_template_is_what_he_picked(m):
     again = lambda **k: (c.post(f"/videos/{v['id']}/recreate", data={"csrf": t, **k}), W.step_make(), last(m))[2]
     assert (again()["layout"], last(m)["theme"]) == (wide, "gold/dots") and again(layout=full)["layout"] == full and last(m)["status"] == "review"
     n = again(layout="new")["layout"]; assert n != full and not W.designs.wide(n)
+
+
+def test_job_waiting_to_retry_is_not_called_done(m):
+    """The page reloads itself when a job is missing from /progress, so a waiting job must stay in it."""
+    i = m.db.add(kind="script", status="queued", title="3D hint", avatars="[1]", retry_at=time.time() + 900)
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    assert "try again" in c.get("/progress").json[str(i)]["label"]
+
+
+def test_every_template_keeps_mixed_numbers_and_long_text_inside(m):
+    d, D = datetime(2026, 12, 17, 21), m.designs
+    picks = [dict(game="6/58", nums=[4, 11, 23, 37, 45, 58]), dict(game="3D", nums=[7, 2, 9]), dict(game="2D", nums=[14, 31])]
+    assert m.lotto.info(d, picks).startswith("6/58 + 3D + 2D") and m.lotto.info(d, picks[:1]).startswith("LOTTO 6/58")
+    seen = []
+    real = D.place
+    def spy(im, sprite, x, y, *a, **k):
+        if not a and "kind" not in k: seen.append((x, y, sprite.width, sprite.height))  # numbers only, coins may fall past the edge
+        return real(im, sprite, x, y, *a, **k)
+    D.place = spy
+    try:
+        for lay in D.ALL:
+            seen.clear(); D.compose(lay, d, picks, "Para sa tanan Boss ug Madam sa Sugbo")
+            assert len(seen) >= 11 and all(x >= -40 and x + w <= 1120 and y + h <= 1920 for x, y, w, h in seen), lay
+    finally:
+        D.place = real

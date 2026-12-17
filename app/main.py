@@ -280,10 +280,10 @@ def moving():
 @app.get("/progress")
 def live_progress():
     out = {}
-    for v in db.rows("SELECT id,status,still_ok,raw FROM videos WHERE status IN ('queued','making_still','generating') AND retry_at<=?", time.time()):
+    for v in db.rows("SELECT id,status,still_ok,raw,retry_at FROM videos WHERE status IN ('queued','making_still','generating')"):
         p = worker.progress(v["id"])
         if v["status"] == "queued":
-            p = dict(pct=25, label="Starting the video") if v["still_ok"] and not v["raw"] and p else dict(pct=0, label="In line. It starts by itself.")
+            p = dict(pct=25, label="Starting the video") if v["still_ok"] and not v["raw"] and p else dict(pct=0, label="Waiting to try again. It starts by itself." if (v["retry_at"] or 0) > time.time() else "In line. It starts by itself.")
         out[v["id"]] = p or dict(pct=1, label="Starting")
     return out
 
@@ -487,7 +487,7 @@ def settings():
 
 @app.get("/videos")
 def video_settings():
-    slots = [dict(t=t, v=db.one("SELECT * FROM videos WHERE kind='lotto' AND slot_at=?", t), draw=lotto.label(lotto.next_draw(t, worker.tz()))) for t in worker.upcoming("lotto_slots", len(worker.times("lotto_slots")), worker.day_start() - 1)]
+    slots = [dict(t=t, v=db.one("SELECT * FROM videos WHERE kind='lotto' AND slot_at=?", t), draw=lotto.short(lotto.next_draw(t, worker.tz()))) for t in worker.upcoming("lotto_slots", len(worker.times("lotto_slots")), worker.day_start() - 1)]
     return render_template("videos.html", page="videos", s=setting_values()[0], colors=COLORS, designs=designs.ALL, slots=slots, tracks=music.tracks(True), lotto_on=db.flag("lotto_on"), missing=worker.missing(),
                            n=len(worker.times("lotto_slots")), day=len(worker.times("lotto_slots")) * (engines.USD_STILL + engines.USD_SECOND * int(db.get("duration"))))
 

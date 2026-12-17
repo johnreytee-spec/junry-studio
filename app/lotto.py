@@ -272,7 +272,7 @@ def info(draw, picks):
     if isinstance(draw, str):  # ready-made strip from a pasted script
         return draw
     g = list(dict.fromkeys(p["game"] for p in picks))
-    return f"{' + '.join(g) if g[0] in ('3D', '2D') else 'LOTTO ' + g[0]}  •  {short(draw).upper()}"
+    return f"{'LOTTO ' + g[0] if len(g) == 1 and '/' in g[0] else ' + '.join(g)}  •  {short(draw).upper()}"
 
 
 def grid(picks):
@@ -331,6 +331,8 @@ def frame(path, draw, picks, hook, theme="blue", say=""):
             fill(pg, picks, 1216, 1640)
         elif say:
             words(pg, say, 1216, 1640)
+    elif len(picks) > 2 or sum(len(p["nums"]) > 3 for p in picks) and len(picks) > 1:
+        fill(pg, picks, 1216, 1640)
     elif len(picks) == 1:
         n = items(picks[0])
         rows = [n[:3], n[3:]]
@@ -367,6 +369,9 @@ def red(path, draw, picks, tag, theme="red", say=""):
             fill(pg, picks, 1244, 1570)
         elif say:
             words(pg, say, 1244, 1570)
+    elif sum(len(p["nums"]) for p in picks) > 12 or len(picks) > 1 and max(len(p["nums"]) for p in picks) > 3:
+        fill(pg, picks, 1244, 1570)
+        y = 1588
     elif len(picks) == 4:
         for k in (0, 1):
             pg.balls(1240 + k * 166, [items(p) for p in picks[k * 2:k * 2 + 2]], 152, gap=8, apart=52, start=k * 6)
@@ -522,7 +527,7 @@ def burn(src, out, draw, picks, hook="", layout="sample", edit=None, theme="red"
         n = seen[it["kind"]] = seen.get(it["kind"], -1) + 1
         x, y, when = designs.motion(it, n)
         fc += f";[o{k}][{k + 2}:v]overlay=x='{x}':y='{y}'" + (f":enable='{when}'" if when else "") + f"[o{k + 1}]"
-    fc += f";[o{len(parts)}]" + ("scale=432:768," if small else "") + "format=yuv420p[v]"
+    fc += f";[o{len(parts)}]" + ("scale=432:768," if small else "") + "setsar=1,format=yuv420p[v]"
     maps = ["-map", "[v]"]
     out_fade = lambda d: f"afade=t=out:st={max(0, total - d):.3f}:d={d}"
     if sound:
