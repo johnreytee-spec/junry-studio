@@ -3,7 +3,8 @@ import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 R = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "static")
-OUT, N, SS = os.path.join(R, "b"), 216, 3
+OUT, N, SS = os.path.join(R, "b"), 140, 3
+FRAMES = 20  # half a turn. The back has the same print, so it loops
 BALLS = {"3D": "#d90f1c", "2D": "#0b4fd0", "6-42": "#078a3c", "6-45": "#f47a06", "6-49": "#6f22ab", "6-55": "#dd1672", "6-58": "#0a8496"}
 n = lambda v: v / np.linalg.norm(v, axis=-1, keepdims=True)
 step = lambda x, a, b: np.clip((x - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((x - a) / (b - a), 0, 1))
@@ -23,7 +24,7 @@ def print_(text, col):
     return np.asarray(im, float) / 255
 
 
-def ball(name, col, k):
+def ball(name, col, k, tex, turn=0.0):
     M = N * SS
     g = (np.arange(M) + .5) / M * 2 - 1
     x, y = np.meshgrid(g, -g); x, y = x / .985, y / .985; r2 = x * x + y * y; inside = r2 < 1
@@ -33,9 +34,11 @@ def ball(name, col, k):
     Rx = np.array([[1, 0, 0], [0, np.cos(ax), -np.sin(ax)], [0, np.sin(ax), np.cos(ax)]])
     Ry = np.array([[np.cos(ay), 0, np.sin(ay)], [0, 1, 0], [-np.sin(ay), 0, np.cos(ay)]])
     Rz = np.array([[np.cos(az), -np.sin(az), 0], [np.sin(az), np.cos(az), 0], [0, 0, 1]])
-    Q = P @ (Ry @ Rx @ Rz)
+    c, s = np.cos(turn), np.sin(turn)  # roll up and over, while the light stays where it is
+    Q = P @ np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
+    Q = np.where(Q[..., 2:] < 0, Q * np.array([1, -1, -1]), Q) @ (Ry @ Rx @ Rz)
     a = np.arccos(np.clip(Q[..., 2], -1, 1)); s = np.maximum(np.sqrt(Q[..., 0] ** 2 + Q[..., 1] ** 2), 1e-6)
-    tex = print_(name, col); S = len(tex); q = S / 2 / 1.15
+    S = len(tex); q = S / 2 / 1.15
     u = np.clip(S / 2 + Q[..., 0] / s * a * q, 0, S - 1).astype(int); v = np.clip(S / 2 - Q[..., 1] / s * a * q, 0, S - 1).astype(int)
     alb = tex[v, u] ** 2.2
     L, F = n(np.array([-.45, .8, .62])), n(np.array([.8, .1, .5]))
@@ -61,8 +64,11 @@ def ball(name, col, k):
     out = np.clip(out, 0, None); out = np.where(out > .8, .8 + .2 * np.tanh((out - .8) / .35), out)  # soft highlights
     rgba = np.dstack([np.clip(out, 0, 1) ** (1 / 2.2) * inside[..., None], inside.astype(float)]).reshape(N, SS, N, SS, 4).mean((1, 3))
     rgba[..., :3] /= np.maximum(rgba[..., 3:], 1e-6)
-    Image.fromarray((np.clip(rgba, 0, 1) * 255 + .5).astype("uint8")).save(os.path.join(OUT, name + ".webp"), quality=92, method=6)
+    return (np.clip(rgba, 0, 1) * 255 + .5).astype("uint8")
 
 
 os.makedirs(OUT, exist_ok=True)
-for k, (name, col) in enumerate(BALLS.items()): ball(name, col, k)
+for k, (name, col) in enumerate(BALLS.items()):
+    tex = print_(name, col)
+    strip = np.concatenate([ball(name, col, k, tex, np.pi * f / FRAMES) for f in range(FRAMES)], 1)
+    Image.fromarray(strip).save(os.path.join(OUT, name + ".webp"), quality=80, method=6)

@@ -124,6 +124,7 @@ if (st) {
   st.querySelectorAll('[data-draw]').forEach(b => b.onclick = () => { $('draw').value = b.dataset.draw; soon(0); });
   document.getElementById('shuffle').onclick = () => { $('theme').value = any([...st.querySelectorAll('[data-color]')]).dataset.color + '/' + any(data('patterns')); mark(); pick(Math.floor(Math.random() * lays.length)); };
   st.querySelectorAll('[data-game]').forEach(b => b.onclick = () => {
+    b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); clearTimeout(b.t); b.t = setTimeout(() => b.classList.remove('hit'), 900);
     const g = b.dataset.game, rnd = n => crypto.getRandomValues(new Uint32Array(1))[0] % n, top = g === '2D' ? 31 : +g.split('/')[1];
     let t;
     if (g === '3D') t = `3D: ${rnd(10)}${rnd(10)}${rnd(10)}`;
