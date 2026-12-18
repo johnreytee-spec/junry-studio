@@ -108,7 +108,7 @@ def short(draw):
 
 
 _S = os.path.join(os.path.dirname(__file__), "static")
-VIDEO_Y = 570  # top of the wide clip in the colored-page layout
+VIDEO_Y = 500  # top of the wide clip in the colored-page layout
 B_, R_, Y_, G_, W_ = (0, 62, 196), (226, 0, 24), (255, 220, 0), (0, 138, 62), (255, 255, 255)
 O_, P_, N_ = (255, 112, 0), (112, 24, 168), (0, 34, 112)
 # Each look uses several lotto colors: top half, bottom half, stripe between, two headline colors, date strip
@@ -320,29 +320,29 @@ def frame(path, draw, picks, hook, theme="blue", say=""):
     pg = Page(theme)
     a, _, b = [x.strip() for x in hook.partition("/")]
     if b:
-        pg.text(306, a.upper(), fit(a.upper(), head, 118, 940), pg.t["one"])
-        pg.text(432, b.upper(), fit(b.upper(), head, 124, 960), pg.t["two"])
+        pg.text(236, a.upper(), fit(a.upper(), head, 118, 940), pg.t["one"])
+        pg.text(362, b.upper(), fit(b.upper(), head, 124, 960), pg.t["two"])
     else:
-        pg.text(390, a.upper(), fit(a.upper(), head, 140, 960), pg.t["two"])
+        pg.text(320, a.upper(), fit(a.upper(), head, 140, 960), pg.t["two"])
     if info(draw, picks):
-        pg.bar(462, info(draw, picks))
+        pg.bar(392, info(draw, picks))
     if isinstance(draw, str):
         if picks:
-            fill(pg, picks, 1216, 1640)
+            fill(pg, picks, 1150, 1550)
         elif say:
-            words(pg, say, 1216, 1640)
+            words(pg, say, 1150, 1550)
     elif len(picks) > 2 or sum(len(p["nums"]) > 3 for p in picks) and len(picks) > 1:
-        fill(pg, picks, 1216, 1640)
+        fill(pg, picks, 1150, 1550)
     elif len(picks) == 1:
         n = items(picks[0])
         rows = [n[:3], n[3:]]
         for k, r in enumerate(rows):
-            pg.balls(1216 + k * 216, [[t] for t in r], 200, apart=26, start=k * 3)
+            pg.balls(1150 + k * 204, [[t] for t in r], 190, apart=26, start=k * 3)
     else:
         for k, p in enumerate(picks):
-            pg.balls(1216 + k * 216, [items(p)], 200, gap=26, start=k * 3)
+            pg.balls(1150 + k * 204, [items(p)], 190, gap=26, start=k * 3)
             if len({q["game"] for q in picks}) > 1:
-                ImageDraw.Draw(pg.im).text((56, 1216 + k * 216 + 100), p["game"], font=black(64), fill="white", anchor="lm", stroke_width=5, stroke_fill=(10, 10, 24))
+                ImageDraw.Draw(pg.im).text((56, 1150 + k * 204 + 95), p["game"], font=black(64), fill="white", anchor="lm", stroke_width=5, stroke_fill=(10, 10, 24))
     pg.im.paste((0, 0, 0, 0), (0, VIDEO_Y, 1080, VIDEO_Y + 608))
     return done(pg.im, path)
 
@@ -350,36 +350,36 @@ def frame(path, draw, picks, hook, theme="blue", say=""):
 def red(path, draw, picks, tag, theme="red", say=""):
     """Full-screen clip with a solid color fade at the bottom."""
     g = Image.new("L", (1, 1920), 0)
-    for y in range(900, 1920):
-        t = min(1, (y - 900) / 260)
+    for y in range(740, 1920):
+        t = min(1, (y - 740) / 260)
         g.putpixel((0, y), int(250 * t * t * (3 - 2 * t)))
     pg = Page(theme, clear=True)
-    pg.im = backdrop(1080, 1920, pg.t["low"], 1340, pg.pattern).convert("RGBA")
+    pg.im = backdrop(1080, 1920, pg.t["low"], 1180, pg.pattern).convert("RGBA")
     pg.im.putalpha(g.resize((1080, 1920)))
     d = ImageDraw.Draw(pg.im)
-    d.rectangle((0, 1716, 1080, 1920), fill=pg.t["top"])
-    d.rectangle((0, 1704, 1080, 1728), fill=pg.t["line"])
+    d.rectangle((0, 1556, 1080, 1920), fill=pg.t["top"])
+    d.rectangle((0, 1544, 1080, 1568), fill=pg.t["line"])
     tag = tag.replace(" / ", " ")
     if tag:
         light = sum(pg.t["low"]) < 420
-        pg.text(1206, tag.upper(), fit(tag.upper(), head, 112, 960), Y_ if light else R_)
+        pg.text(1046, tag.upper(), fit(tag.upper(), head, 112, 960), Y_ if light else R_)
     if isinstance(draw, str):
-        y = 1588
+        y = 1428
         if picks:
-            fill(pg, picks, 1244, 1570)
+            fill(pg, picks, 1084, 1410)
         elif say:
-            words(pg, say, 1244, 1570)
+            words(pg, say, 1084, 1410)
     elif sum(len(p["nums"]) for p in picks) > 12 or len(picks) > 1 and max(len(p["nums"]) for p in picks) > 3:
-        fill(pg, picks, 1244, 1570)
-        y = 1588
+        fill(pg, picks, 1084, 1410)
+        y = 1428
     elif len(picks) == 4:
         for k in (0, 1):
-            pg.balls(1240 + k * 166, [items(p) for p in picks[k * 2:k * 2 + 2]], 152, gap=8, apart=52, start=k * 6)
-        y = 1584
+            pg.balls(1080 + k * 166, [items(p) for p in picks[k * 2:k * 2 + 2]], 152, gap=8, apart=52, start=k * 6)
+        y = 1424
     else:
         n = [t for p in picks for t in items(p)]
-        pg.balls(1262, [[t] for t in n], min(160, (1010 - 10 * (len(n) - 1)) // len(n)), apart=10)
-        y = 1456
+        pg.balls(1102, [[t] for t in n], min(160, (1010 - 10 * (len(n) - 1)) // len(n)), apart=10)
+        y = 1296
     if pg.t["bar"] == pg.t["low"]:
         pg.t = {**pg.t, "bar": pg.t["line"], "bar_ink": W_}
     t = info(draw, picks) + ("  •  TR" if not isinstance(draw, str) and picks[0]["game"] == "3D" else "")

@@ -506,13 +506,13 @@ def luxe(j, y):
     m = Image.new("L", (W, 16), 255)
     for yy in (y - 16, y + CLIP):
         stamp(im, m, (0, yy), GOLD)
-    two(im, j, 290, 416, "Playfair", 116, GOLD, STEEL, 880, drop=8, blur=8, da=.8)
+    two(im, j, 214, 338, "Playfair", 116, GOLD, STEEL, 880, drop=8, blur=8, da=.8)
     for s in (-1, 1):
-        stamp(im, Image.new("L", (210, 3), 255), (540 + s * 180 - 105, 160), GOLD)
-    sparkle(im, 540, 161, 26, (255, 232, 150))
+        stamp(im, Image.new("L", (210, 3), 255), (540 + s * 180 - 105, 96), GOLD)
+    sparkle(im, 540, 97, 22, (255, 232, 150))
     plate(im, j, y - 112, GOLD, (74, 40, 0), size=42)
-    j.body(im, y + CLIP + 60, 1650, pearl, "Playfair", GOLD, gap=18, room=900)
-    sparkle(im, 100, 130, 20, (255, 240, 190)), sparkle(im, 980, 110, 14, (255, 240, 190)), sparkle(im, 930, 1720, 24, (255, 240, 190))
+    j.body(im, y + CLIP + 60, 1545, pearl, "Playfair", GOLD, gap=18, room=900)
+    sparkle(im, 100, 104, 18, (255, 240, 190)), sparkle(im, 980, 96, 12, (255, 240, 190)), sparkle(im, 930, 1720, 24, (255, 240, 190))
     return im
 
 
@@ -520,7 +520,7 @@ def neon(j, y, full=False):
     a, b = (c if lum(c) > 60 else shade(c, .3) for c in (j.top, j.low))
     night = shade(min(a, b, key=lum), -.86)
     if full:
-        im = fade(0, night, shade(night, -.3), 980, 1230)
+        im = fade(0, night, shade(night, -.3), 860, 1110)
     else:
         im = glow_bg(W, H, shade(min(a, b, key=lum), -.55), night, .5, .45, 1.0).convert("RGBA")
         g = Image.new("L", (W, H), 0)
@@ -543,17 +543,17 @@ def neon(j, y, full=False):
     pink = max(hot[:2], key=lambda c: max(c) - min(c))
     if full:
         frame((34, 60, W - 34, H - 60), 60, pink)
-        lift(im, lambda lay: text(lay, 1236, j.one, fitted(j.one, "Bebas", 150, 900), WHITE, glow=pink, gr=18), "flicker")
-        j.body(im, 1268, 1560, tube, "Bebas", WHITE, gap=14, shadow=0, room=900, textkw=dict(glow=hot[2], gr=16))
-        text(im, 1640, j.bar, fitted(j.bar, "Montserrat", 46, 860), WHITE, glow=hot[2], gr=14)
+        lift(im, lambda lay: text(lay, 1116, j.one, fitted(j.one, "Bebas", 150, 900), WHITE, glow=pink, gr=18), "flicker")
+        j.body(im, 1148, 1440, tube, "Bebas", WHITE, gap=14, shadow=0, room=900, textkw=dict(glow=hot[2], gr=16))
+        text(im, 1520, j.bar, fitted(j.bar, "Montserrat", 46, 860), WHITE, glow=hot[2], gr=14)
         return im
     for yy in (y - 12, y + CLIP + 2):
         m = Image.new("L", (W, 10), 255)
         soft(im, m, (0, yy), hot[2], 34, 1, 8)
         stamp(im, m, (0, yy), shade(hot[2], .6))
-    two(im, j, 284, 432, "Bebas", 168, WHITE, WHITE, 900, "flicker", glow=pink, gr=20)
+    two(im, j, 204, 352, "Bebas", 168, WHITE, WHITE, 900, "flicker", glow=pink, gr=20)
     text(im, y - 52, j.bar, fitted(j.bar, "Montserrat", 44, 900), WHITE, glow=hot[2], gr=14)
-    j.body(im, y + CLIP + 60, 1650, tube, "Bebas", WHITE, gap=20, shadow=0, textkw=dict(glow=pink, gr=18))
+    j.body(im, y + CLIP + 60, 1545, tube, "Bebas", WHITE, gap=20, shadow=0, textkw=dict(glow=pink, gr=18))
     return im
 
 
@@ -586,15 +586,15 @@ def jackpot(j, y):
         f += [(k / 13, shade(red, -.62)), ((k + .45) / 13, shade(red, .04)), ((k + .6) / 13, shade(red, -.12))]
     im = grad(W, H, (*f, (1, shade(red, -.62))), flat=True).convert("RGBA")
     stamp(im, grad(W, H, ((0, (120, 120, 120)), (.3, (0, 0, 0)), (.7, (0, 0, 0)), (1, (170, 170, 170)))).convert("L"), (0, 0), (0, 0, 0))
-    panel(im, (70, 150, W - 70, 478), 46, CREAM, GOLD, 34, .6)
-    bulbs(im, (87, 167, W - 87, 461))
-    two(im, j, 302, 416, "Rye", 100, shade(red, -.12), INK, 820)
+    panel(im, (70, 70, W - 70, 398), 46, CREAM, GOLD, 34, .6)
+    bulbs(im, (87, 87, W - 87, 381))
+    two(im, j, 222, 336, "Rye", 100, shade(red, -.12), INK, 820)
     for yy in (y - 34, y + CLIP):
         stamp(im, Image.new("L", (W, 34), 255), (0, yy), GOLD)
         for k in range(19):
             stamp(im, _disc(18), (k * 59 + 0, yy + 8), (255, 252, 226))
     plate(im, j, y - 136, (255, 252, 240), shade(red, -.2), size=40, edge=GOLD, ew=6)
-    j.body(im, y + CLIP + 74, 1650, chip, "Rye", CREAM, gap=18, shadow=.6, textkw=dict(drop=6))
+    j.body(im, y + CLIP + 74, 1550, chip, "Rye", CREAM, gap=18, shadow=.6, textkw=dict(drop=6))
     return im
 
 
@@ -628,7 +628,7 @@ def ticket(j, y, full=False):
     ink = j.deep if lum(j.deep) < 130 else shade(j.deep, -.35)
     if full:
         im = Image.new("RGBA", (W, H))
-        x, t, x2, b = 50, 1130, W - 50, 1730
+        x, t, x2, b = 50, 1010, W - 50, 1610
         m = ticket_mask(x2 - x, b - t, 34, 28, (168,))
         soft(im, m, (x, t + 18), (0, 0, 0), 26, .6)
         stamp(im, m, (x, t), CREAM)
@@ -642,16 +642,16 @@ def ticket(j, y, full=False):
         return im
     im = lotto.backdrop(W, H, j.top, y + 304, j.pattern).convert("RGBA")
     stamp(im, grad(W, H, ((0, (0, 0, 0)), (.5, (0, 0, 0)), (1, (110, 110, 110)))).convert("L"), (0, 0), (0, 0, 0))
-    x, t, x2, b = 44, 150, W - 44, 1740
+    x, t, x2, b = 44, 70, W - 44, 1640
     m = ticket_mask(x2 - x, b - t, 40, 34, (y - t - 34, y + CLIP - t + 34))
     soft(im, m, (x, t + 20), (0, 0, 0), 30, .55)
     stamp(im, m, (x, t), CREAM)
-    two(im, j, 288, 412, "Anton", 118, ink, j.low if lum(j.low) < 150 else shade(ink, .1), 860)
+    two(im, j, 208, 332, "Anton", 118, ink, j.low if lum(j.low) < 150 else shade(ink, .1), 860)
     dashes(im, x + 60, x2 - 60, y - 34, shade(ink, .35))
     dashes(im, x + 60, x2 - 60, y + CLIP + 34, shade(ink, .35))
     plate(im, j, y - 128, ink, CREAM, size=38, r=14, room=820, shadow=0)
-    j.body(im, y + CLIP + 60, 1600, seal, "Anton", ink, gap=20, room=880, shadow=.25)
-    barcode(im, 250, 1638, 580, 62, INK)
+    j.body(im, y + CLIP + 58, 1530, seal, "Anton", ink, gap=20, room=880, shadow=.25)
+    barcode(im, 250, 1550, 580, 54, INK)
     return im
 
 
@@ -672,22 +672,22 @@ def headline_news(j, y):
         stamp(im, m, (0, y1), fill)
     a, b = (j.a, j.b) if j.b else ("", j.a)
     if a:
-        slab(206, 316, 60, 60 + int(fitted(a, "Anton", 92, 820).getlength(a)) + 110, ((0, shade(hot, .2)), (1, shade(hot, -.15))))
-        text(im, 296, a, fitted(a, "Anton", 92, 820), ink_on(hot), x=112, anchor="l")
-    slab(328, 472, 30, W - 30, ((0, WHITE), (1, (222, 228, 240))))
-    text(im, 448, b, fitted(b, "Anton", 128, 900), blue)
+        slab(126, 236, 60, 60 + int(fitted(a, "Anton", 92, 820).getlength(a)) + 110, ((0, shade(hot, .2)), (1, shade(hot, -.15))))
+        text(im, 216, a, fitted(a, "Anton", 92, 820), ink_on(hot), x=112, anchor="l")
+    slab(248, 392, 30, W - 30, ((0, WHITE), (1, (222, 228, 240))))
+    text(im, 368, b, fitted(b, "Anton", 128, 900), blue)
     stamp(im, Image.new("L", (W, 12), 255), (0, y - 12), hot)
     if j.bar:
         slab(y - 92, y - 16, 120, W - 120, ((0, shade(j.hot, .1)), (1, shade(j.hot, -.12))), 24)
         text(im, y - 38, j.bar, fitted(j.bar, "Montserrat", 40, 720), ink_on(j.hot))
     stamp(im, Image.new("L", (W, 12), 255), (0, y + CLIP), hot)
-    j.body(im, y + CLIP + 66, 1640, tile, "Anton", WHITE, gap=18, textkw=dict(drop=6))
+    j.body(im, y + CLIP + 66, 1545, tile, "Anton", WHITE, gap=18, textkw=dict(drop=6))
     return im
 
 
 def comic(j, y):
     im = Image.new("RGBA", (W, H))
-    im.paste(rays(W, y + 304, j.top, shade(j.top, .22), 540, 360, 16), (0, 0))
+    im.paste(rays(W, y + 304, j.top, shade(j.top, .22), 540, 280, 16), (0, 0))
     im.paste(rays(W, H - y - 304, j.low, shade(j.low, .2), 540, 440, 16, 8), (0, y + 304))
     d = ImageDraw.Draw(im)
     for yy, c in ((y - 20, j.line), (y + CLIP, j.line)):
@@ -704,18 +704,18 @@ def comic(j, y):
     ImageDraw.Draw(burst).polygon(pts, fill=255)
     burst = burst.resize((W, 460), Image.LANCZOS)
     big = burst.filter(ImageFilter.MaxFilter(15))
-    stamp(im, big, (0, 100), INK)
+    stamp(im, big, (0, 20), INK)
     white = lum(j.top) > 170
-    stamp(im, burst, (0, 96), (255, 255, 255) if white else (255, 226, 30))
+    stamp(im, burst, (0, 16), (255, 255, 255) if white else (255, 226, 30))
     c1, c2 = (226, 0, 24), (0, 72, 210)
-    two(im, j, 312, 440, "Bangers", 136, c1, c2, 780, line=9, lc=WHITE, drop=7, dc=INK, tilt=3)
+    two(im, j, 232, 360, "Bangers", 136, c1, c2, 780, line=9, lc=WHITE, drop=7, dc=INK, tilt=3)
     if j.bar:
         f = fitted(j.bar, "Bangers", 54, 840)
         w = f.getlength(j.bar) + 60
         d.rectangle((540 - w / 2 - 7, y - 100, 540 + w / 2 + 13, y - 16), fill=INK)
         d.rectangle((540 - w / 2, y - 107, 540 + w / 2, y - 29), fill=WHITE)
         text(im, y - 50, j.bar, f, INK)
-    j.body(im, y + CLIP + 66, 1650, pop, "Bangers", WHITE, gap=18, shadow=0, textkw=dict(line=10, drop=8, dc=INK))
+    j.body(im, y + CLIP + 66, 1550, pop, "Bangers", WHITE, gap=18, shadow=0, textkw=dict(line=10, drop=8, dc=INK))
     return im
 
 
@@ -744,12 +744,12 @@ def fiesta(j, y):
     soft(im, flags.getchannel("A"), (0, 10), (0, 0, 0), 8, .4)
     im.alpha_composite(flags, (0, 0))
     edge = (150, 0, 26) if lum(j.top) > 150 else INK
-    two(im, j, 330, 452, "Lilita", 126, WHITE if lum(j.top) < 190 else (255, 255, 255), (255, 226, 40), 940, line=10, lc=edge, drop=9, dc=edge)
+    two(im, j, 292, 400, "Lilita", 112, WHITE if lum(j.top) < 190 else (255, 255, 255), (255, 226, 40), 940, line=10, lc=edge, drop=9, dc=edge)
     for yy in (y - 18, y + CLIP):
         for k in range(18):
             d.rectangle((k * 60, yy, k * 60 + 60, yy + 18), fill=colors[k % len(colors)])
-    plate(im, j, y - 106, WHITE, edge, "Lilita", 46)
-    j.body(im, y + CLIP + 66, 1650, lotto.ball, "Lilita", WHITE, gap=18, textkw=dict(line=10, lc=edge, drop=8, dc=edge))
+    plate(im, j, y - 100, WHITE, edge, "Lilita", 46)
+    j.body(im, y + CLIP + 66, 1550, lotto.ball, "Lilita", WHITE, gap=18, textkw=dict(line=10, lc=edge, drop=8, dc=edge))
     return im
 
 
@@ -778,7 +778,7 @@ def pasko(j, y):
                     soft(lay, m, (x - 15, f(x) + 4), c, 20, 1, 4)
                     stamp(lay, m, (x - 15, f(x) + 4), ((0, shade(c, .7)), (1, c)))
         lift(im, lit, "blink", off=bool(phase))
-    two(im, j, 318, 440, "Playfair", 116, WHITE, GOLD, 920, drop=8, blur=8, da=.8)
+    two(im, j, 290, 394, "Playfair", 102, WHITE, GOLD, 920, drop=8, blur=8, da=.8)
     for yy in (y - 26, y + CLIP):
         stamp(im, Image.new("L", (W, 26), 255), (0, yy), GOLD)
         g = Image.new("L", (W, 26), 0)
@@ -786,8 +786,8 @@ def pasko(j, y):
         for k in range(-1, 30):
             d.polygon([(k * 44, 26), (k * 44 + 20, 26), (k * 44 + 40, 0), (k * 44 + 20, 0)], fill=255)
         stamp(im, g, (0, yy), (196, 14, 30))
-    plate(im, j, y - 120, (255, 252, 244), (150, 8, 22), size=40, edge=GOLD, ew=5)
-    j.body(im, y + CLIP + 66, 1650, ornament, "Playfair", GOLD, gap=16)
+    plate(im, j, y - 112, (255, 252, 244), (150, 8, 22), size=40, edge=GOLD, ew=5)
+    j.body(im, y + CLIP + 66, 1550, ornament, "Playfair", GOLD, gap=16)
     return im
 
 
@@ -798,21 +798,21 @@ def glass(j, y):
     c = j.top if lum(j.top) < 170 else j.deep
     stamp(im, grad(W, 900, ((0, (0, 0, 0)), (1, (190, 190, 190)))).convert("L"), (0, H - 900), shade(c, -.7))
     m = rr(W - 100, 560, 56)
-    soft(im, m, (50, 1170), (0, 0, 0), 34, .5)
-    stamp(im, m, (50, 1150), ((0, WHITE), (1, (240, 242, 250))), .94)
+    soft(im, m, (50, 1050), (0, 0, 0), 34, .5)
+    stamp(im, m, (50, 1030), ((0, WHITE), (1, (240, 242, 250))), .94)
     tab = rr(W - 100, 560, 56)
     tab.paste(0, (0, 14, W, 560))
-    stamp(im, tab, (50, 1150), grad(W, 8, ((0, j.top), (.5, j.line), (1, j.low)), flat=True))
-    text(im, 1278, j.one, fitted(j.one, "Montserrat", 84, 860), shade(c, -.25))
-    j.body(im, 1306, 1590, jewel, "Montserrat", INK, gap=14, room=880, shadow=.3, biggest=170)
+    stamp(im, tab, (50, 1030), grad(W, 8, ((0, j.top), (.5, j.line), (1, j.low)), flat=True))
+    text(im, 1158, j.one, fitted(j.one, "Montserrat", 84, 860), shade(c, -.25))
+    j.body(im, 1186, 1470, jewel, "Montserrat", INK, gap=14, room=880, shadow=.3, biggest=170)
     if j.bar:
-        plate(im, j, 1610, ((0, shade(c, .12)), (1, shade(c, -.18))), WHITE, size=38, room=820, shadow=.25)
+        plate(im, j, 1490, ((0, shade(c, .12)), (1, shade(c, -.18))), WHITE, size=38, room=820, shadow=.25)
     return im
 
 
 def royal(j, y):
     base = shade(j.deep, -.6)
-    im = fade(0, base, shade(base, -.4), 960, 1230)
+    im = fade(0, base, shade(base, -.4), 840, 1110)
     w = 26
     m = ImageChops.invert(Image.new("L", (W, H), 255))
     ImageDraw.Draw(m).rectangle((0, 0, W, H), fill=255)
@@ -822,17 +822,17 @@ def royal(j, y):
     i, t = rr(W - 92, H - 92, 42), Image.new("L", (W - 92, H - 92), 0)
     t.paste(rr(W - 98, H - 98, 40), (3, 3))
     stamp(im, ImageChops.subtract(i, t), (46, 46), GOLD)
-    lift(im, lambda lay: text(lay, 1252, j.one, fitted(j.one, "Playfair", 118, 880), GOLD, drop=7, blur=8, da=.9))
+    lift(im, lambda lay: text(lay, 1132, j.one, fitted(j.one, "Playfair", 118, 880), GOLD, drop=7, blur=8, da=.9))
     for s in (-1, 1):
-        stamp(im, Image.new("L", (300, 3), 255), (540 + s * 200 - 150, 1290), GOLD)
-    sparkle(im, 540, 1291, 22, (255, 232, 150))
-    j.body(im, 1320, 1610, pearl, "Playfair", STEEL, gap=16, room=880)
-    plate(im, j, 1634, GOLD, (74, 40, 0), size=40, room=820)
+        stamp(im, Image.new("L", (300, 3), 255), (540 + s * 200 - 150, 1170), GOLD)
+    sparkle(im, 540, 1171, 22, (255, 232, 150))
+    j.body(im, 1200, 1490, pearl, "Playfair", STEEL, gap=16, room=880)
+    plate(im, j, 1514, GOLD, (74, 40, 0), size=40, room=820)
     return im
 
 
 def ribbon(j, y):
-    im = fade(0, j.low, shade(j.low, -.35), 1010, 1260)
+    im = fade(0, j.low, shade(j.low, -.35), 890, 1140)
     r = rays(W, 900, j.low, shade(j.low, .16), 540, 420, 18).convert("RGBA")
     r.putalpha(im.crop((0, H - 900, W, H)).getchannel("A"))
     im.paste(r, (0, H - 900))
@@ -846,15 +846,15 @@ def ribbon(j, y):
         d.polygon(P((f(0), 88), (f(150), 88), (f(150), 238), (f(0), 238), (f(44), 163)), fill=(*shade(c, -.3), 255))
         d.polygon(P((f(90), 206), (f(150), 206), (f(150), 238)), fill=(*shade(c, -.62), 255))
     back = back.resize((W, 300), Image.LANCZOS)
-    soft(im, back.getchannel("A"), (0, 1090), (0, 0, 0), 14, .5)
-    im.alpha_composite(back, (0, 1076))
-    panel(im, (88, 1122, W - 88, 1284), 8, ((0, shade(c, .3)), (.5, c), (1, shade(c, -.16))), shadow=.45)
-    for yy in (1136, 1266):
+    soft(im, back.getchannel("A"), (0, 970), (0, 0, 0), 14, .5)
+    im.alpha_composite(back, (0, 956))
+    panel(im, (88, 1002, W - 88, 1164), 8, ((0, shade(c, .3)), (.5, c), (1, shade(c, -.16))), shadow=.45)
+    for yy in (1016, 1146):
         stamp(im, Image.new("L", (W - 200, 4), 255), (100, yy), shade(j.line, .2) if j.line != c else WHITE)
-    text(im, 1238, j.one, fitted(j.one, "Lilita", 100, 820), ink_on(c) if lum(c) > 170 else WHITE, drop=0 if lum(c) > 170 else 5, dc=shade(c, -.6))
-    j.body(im, 1312, 1600, lotto.ball, "Lilita", ink_on(j.low), gap=14)
+    text(im, 1118, j.one, fitted(j.one, "Lilita", 100, 820), ink_on(c) if lum(c) > 170 else WHITE, drop=0 if lum(c) > 170 else 5, dc=shade(c, -.6))
+    j.body(im, 1192, 1480, lotto.ball, "Lilita", ink_on(j.low), gap=14)
     b = j.line if j.line != j.low else j.top
-    plate(im, j, 1622, ((0, shade(b, .25)), (1, shade(b, -.08))), ink_on(b), size=42)
+    plate(im, j, 1502, ((0, shade(b, .25)), (1, shade(b, -.08))), ink_on(b), size=42)
     return im
 
 
@@ -863,14 +863,14 @@ def scoreboard(j, y):
     c = j.top if lum(j.top) < 190 else j.deep
     stamp(im, grad(W, 1000, ((0, (0, 0, 0)), (.6, (200, 200, 200)), (1, (255, 255, 255)))).convert("L"), (0, H - 1000), shade(c, -.72))
     for x in (170, W - 170 - 36):
-        panel(im, (x, 1640, x + 36, H + 20), 4, STEEL, shadow=.4)
-    panel(im, (40, 1120, W - 40, 1716), 34, ((0, (38, 40, 54)), (1, (18, 19, 28))), STEEL, 12, .6)
-    panel(im, (64, 1144, W - 64, 1282), 20, ((0, shade(c, .14)), (1, shade(c, -.22))), shadow=.3, drop=4, blur=8)
-    text(im, 1254, j.one, fitted(j.one, "Anton", 100, 860), ink_on(c), drop=0)
-    j.body(im, 1302, 1608, flap, "Bebas", (255, 214, 60), gap=12, room=900, biggest=176)
-    text(im, 1682, j.bar, fitted(j.bar, "Bebas", 62, 880), (255, 214, 60), glow=(255, 150, 0), gr=8)
+        panel(im, (x, 1520, x + 36, H + 20), 4, STEEL, shadow=.4)
+    panel(im, (40, 1000, W - 40, 1596), 34, ((0, (38, 40, 54)), (1, (18, 19, 28))), STEEL, 12, .6)
+    panel(im, (64, 1024, W - 64, 1162), 20, ((0, shade(c, .14)), (1, shade(c, -.22))), shadow=.3, drop=4, blur=8)
+    text(im, 1134, j.one, fitted(j.one, "Anton", 100, 860), ink_on(c), drop=0)
+    j.body(im, 1182, 1488, flap, "Bebas", (255, 214, 60), gap=12, room=900, biggest=176)
+    text(im, 1562, j.bar, fitted(j.bar, "Bebas", 62, 880), (255, 214, 60), glow=(255, 150, 0), gr=8)
     for x in (66, W - 66):
-        for yy in (1600, 1690):
+        for yy in (1480, 1570):
             stamp(im, _disc(18), (x - 9 + (6 if x < 540 else -6), yy), STEEL)
     return im
 
@@ -1005,14 +1005,14 @@ def mega(j, y):
     stamp(im, grad(W, H, ((0, (0, 0, 0)), (.6, (0, 0, 0)), (1, (120, 120, 120)))).convert("L"), (0, 0), (0, 0, 0))
     a, b = fitted(j.a, "Anton", 190, 1000), fitted(j.b, "Anton", 210, 1000)
     hot = j.hot if lum(j.hot) > 110 else (255, 220, 0)
-    two(im, j, 240 if j.b else 300, 412 if j.b else 380, "Anton", 190 if max(len(j.a), len(j.b)) < 12 else 170, WHITE, hot, 1000)
+    two(im, j, 200 if j.b else 260, 372 if j.b else 340, "Anton", 190 if max(len(j.a), len(j.b)) < 12 else 170, WHITE, hot, 1000)
     d = ImageDraw.Draw(im)
     d.rectangle((0, y - 14, W, y), fill=hot)
     if j.bar:
         panel(im, (0, y + CLIP, W, y + CLIP + 92), 1, hot, shadow=0)
         f = fitted(j.bar, "Anton", 58, 1000)
         text(im, y + CLIP + 68, j.bar, f, ink_on(hot))
-    j.body(im, y + CLIP + 116, 1800 if len(j.picks) < 3 else 1740, cell, "Anton", WHITE, gap=14, room=1040, biggest=330, shadow=.3, apart=34)
+    j.body(im, y + CLIP + 116, 1530 if len(j.picks) < 3 else 1520, cell, "Anton", WHITE, gap=14, room=1040, biggest=330, shadow=.3, apart=34)
     return im
 
 
@@ -1027,19 +1027,19 @@ def alert(j, y):
         for k in range(-2, 16):
             d.polygon([(k * 96, h), (k * 96 + 48, h), (k * 96 + 48 + h, 0), (k * 96 + h, 0)], fill=255)
         stamp(im, g, (0, yy), INK)
-    tape(60), tape(y - 64), tape(y + CLIP), tape(1760)
+    tape(36), tape(y - 64), tape(y + CLIP), tape(1660)
     for phase, x in ((0, 110), (1, W - 110)):
-        stamp(im, rr(96, 26, 8), (x - 48, 212), (60, 62, 76))
+        stamp(im, rr(96, 26, 8), (x - 48, 180), (60, 62, 76))
         dome = rr(76, 120, 38).crop((0, 0, 76, 62))
-        stamp(im, dome, (x - 38, 152), (170, 0, 10))
+        stamp(im, dome, (x - 38, 120), (170, 0, 10))
         def lit(lay):
-            soft(lay, dome, (x - 38, 152), (255, 120, 60), 60, 1, 24)
-            stamp(lay, dome, (x - 38, 152), ((0, (255, 240, 200)), (1, (255, 70, 40))))
+            soft(lay, dome, (x - 38, 120), (255, 120, 60), 60, 1, 24)
+            stamp(lay, dome, (x - 38, 120), ((0, (255, 240, 200)), (1, (255, 70, 40))))
         lift(im, lit, "blink", off=bool(phase))
-    two(im, j, 366, 504, "Anton", 138, WHITE, (255, 222, 0), 940, drop=8, dc=(90, 0, 8))
+    two(im, j, 302, 438, "Anton", 138, WHITE, (255, 222, 0), 940, drop=8, dc=(90, 0, 8))
     if j.bar:
-        plate(im, j, y + CLIP + 92, WHITE, red, "Anton", 50, r=12)
-    j.body(im, y + CLIP + 200, 1700, paper, "Anton", WHITE, gap=18, textkw=dict(drop=8, dc=(90, 0, 8)))
+        plate(im, j, y + CLIP + 84, WHITE, red, "Anton", 50, r=12)
+    j.body(im, y + CLIP + 184, 1560, paper, "Anton", WHITE, gap=18, textkw=dict(drop=8, dc=(90, 0, 8)))
     return im
 
 
@@ -1053,25 +1053,25 @@ def galaxy(j, y):
     for _ in range(260):
         r = q.choice((1, 1, 1, 2, 2, 3))
         stamp(im, _disc(r * 2 + 1), (q.randint(0, W), q.randint(0, H)), q.choice((WHITE, (190, 214, 255), (255, 230, 190))), q.uniform(.4, 1))
-    for x, yy, r in ((120, 190, 20), (960, 140, 26), (900, 500, 14), (90, 1700, 24), (990, 1640, 18), (560, 1790, 16)):
+    for x, yy, r in ((120, 190, 20), (960, 140, 26), (985, 440, 14), (90, 1700, 24), (990, 1640, 18), (560, 1790, 16)):
         sparkle(im, x, yy, r)
     for yy in (y - 8, y + CLIP):
         m = Image.new("L", (W, 8), 255)
         soft(im, m, (0, yy), shade(j.hot, .2), 26, 1, 6)
         stamp(im, m, (0, yy), shade(j.hot, .5))
-    two(im, j, 296, 428, "Orbitron", 112, WHITE, ((0, shade(hot, .6)), (1, hot)), 940, glow=shade(a, .25), gr=20)
+    two(im, j, 216, 348, "Orbitron", 112, WHITE, ((0, shade(hot, .6)), (1, hot)), 940, glow=shade(a, .25), gr=20)
     plate(im, j, y - 116, (12, 10, 34), WHITE, size=40, edge=shade(j.hot, .2), ew=4)
-    j.body(im, y + CLIP + 56, 1660, planet, "Orbitron", WHITE, gap=18, shadow=0, textkw=dict(glow=shade(b, .25), gr=18))
+    j.body(im, y + CLIP + 56, 1550, planet, "Orbitron", WHITE, gap=18, shadow=0, textkw=dict(glow=shade(b, .25), gr=18))
     return im
 
 
 def fire(j, y, full=False):
     if full:
-        im = fade(0, (34, 4, 2), (10, 0, 0), 1000, 1300)
+        im = fade(0, (34, 4, 2), (10, 0, 0), 880, 1180)
         tongues(im, H + 30, 300, 10, 3)
-        lift(im, lambda lay: text(lay, 1252, j.one, fitted(j.one, "Lucky", 120, 960), ((0, (255, 250, 190)), (.5, (255, 190, 20)), (1, (255, 70, 0))), line=9, lc=(90, 8, 0), glow=(255, 90, 0), gr=16))
-        j.body(im, 1290, 1580, ember, "Lucky", WHITE, gap=14, room=940, shadow=0, biggest=170, textkw=dict(line=8, lc=(90, 8, 0)))
-        plate(im, j, 1616, (255, 226, 90), (120, 10, 0), size=42)
+        lift(im, lambda lay: text(lay, 1132, j.one, fitted(j.one, "Lucky", 120, 960), ((0, (255, 250, 190)), (.5, (255, 190, 20)), (1, (255, 70, 0))), line=9, lc=(90, 8, 0), glow=(255, 90, 0), gr=16))
+        j.body(im, 1170, 1460, ember, "Lucky", WHITE, gap=14, room=940, shadow=0, biggest=170, textkw=dict(line=8, lc=(90, 8, 0)))
+        plate(im, j, 1496, (255, 226, 90), (120, 10, 0), size=42)
         return im
     im = glow_bg(W, H, (150, 22, 0), (26, 2, 2), .5, .62, 1.0).convert("RGBA")
     bokeh(im, (0, 60, W, H), [(255, 130, 20), (255, 200, 60)], 46, alpha=.5, big=14)
@@ -1080,10 +1080,10 @@ def fire(j, y, full=False):
     d = ImageDraw.Draw(im)
     for yy in (y - 10, y + CLIP):
         d.rectangle((0, yy, W, yy + 10), fill=(255, 206, 60, 255))
-    two(im, j, 250, 384, "Lucky", 132, ((0, (255, 252, 210)), (.55, (255, 200, 30)), (1, (255, 110, 0))), WHITE, 940, line=10, lc=(96, 8, 0), glow=(255, 80, 0), gr=18)
+    two(im, j, 190, 324, "Lucky", 132, ((0, (255, 252, 210)), (.55, (255, 200, 30)), (1, (255, 110, 0))), WHITE, 940, line=10, lc=(96, 8, 0), glow=(255, 80, 0), gr=18)
     if j.bar:
         plate(im, j, y + CLIP + 30, (255, 226, 90), (120, 10, 0), size=42)
-    j.body(im, y + CLIP + 130, 1660, ember, "Lucky", WHITE, gap=18, shadow=0, textkw=dict(line=10, lc=(96, 8, 0)))
+    j.body(im, y + CLIP + 130, 1560, ember, "Lucky", WHITE, gap=18, shadow=0, textkw=dict(line=10, lc=(96, 8, 0)))
     return im
 
 
@@ -1091,11 +1091,11 @@ def money(j, y, full=False):
     c = j.top if lum(j.top) < 150 else j.low if lum(j.low) < 150 else j.deep
     one = lambda s: coin(s, None, "")
     if full:
-        im = fade(0, shade(c, -.45), shade(c, -.75), 980, 1260)
+        im = fade(0, shade(c, -.45), shade(c, -.75), 860, 1140)
         rain(im, one, 12, (80, 150), 4)
-        lift(im, lambda lay: text(lay, 1246, j.one, fitted(j.one, "Lilita", 116, 900), GOLD, line=8, lc=shade(c, -.8), drop=7, dc=shade(c, -.8)))
-        j.body(im, 1280, 1590, coin, "Lilita", GOLD, gap=14, room=900, biggest=176)
-        plate(im, j, 1620, WHITE, shade(c, -.5), size=42)
+        lift(im, lambda lay: text(lay, 1126, j.one, fitted(j.one, "Lilita", 116, 900), GOLD, line=8, lc=shade(c, -.8), drop=7, dc=shade(c, -.8)))
+        j.body(im, 1160, 1470, coin, "Lilita", GOLD, gap=14, room=900, biggest=176)
+        plate(im, j, 1500, WHITE, shade(c, -.5), size=42)
         return im
     im = Image.new("RGBA", (W, H))
     im.paste(rays(W, H, shade(c, -.28), shade(c, -.1), 540, y + 304, 20), (0, 0))
@@ -1103,9 +1103,9 @@ def money(j, y, full=False):
     for yy in (y - 16, y + CLIP):
         stamp(im, Image.new("L", (W, 16), 255), (0, yy), GOLD)
     rain(im, one, 14, (84, 160), 4)
-    two(im, j, 290, 424, "Lilita", 128, WHITE, GOLD, 860, line=9, lc=shade(c, -.75), drop=9, dc=shade(c, -.75))
+    two(im, j, 210, 344, "Lilita", 128, WHITE, GOLD, 860, line=9, lc=shade(c, -.75), drop=9, dc=shade(c, -.75))
     plate(im, j, y - 116, WHITE, shade(c, -.45), size=42, edge=GOLD, ew=6, room=800)
-    j.body(im, y + CLIP + 64, 1650, coin, "Lilita", GOLD, gap=20, room=880, textkw=dict(line=9, lc=shade(c, -.75)))
+    j.body(im, y + CLIP + 64, 1545, coin, "Lilita", GOLD, gap=20, room=880, textkw=dict(line=9, lc=shade(c, -.75)))
     return im
 
 
@@ -1118,8 +1118,8 @@ def retro(j, y):
     for k in range(9):
         d.rectangle((0, 330 + k * 42, 700, 330 + k * 42 + 6 + k * 3), fill=0)
     sun = ImageChops.multiply(sun, cut)
-    soft(im, sun, (190, 60), (255, 120, 60), 60, .7)
-    stamp(im, sun, (190, 60), ((0, (255, 240, 110)), (.5, (255, 140, 40)), (1, (255, 40, 130))))
+    soft(im, sun, (190, -10), (255, 120, 60), 60, .7)
+    stamp(im, sun, (190, -10), ((0, (255, 240, 110)), (.5, (255, 140, 40)), (1, (255, 40, 130))))
     g = Image.new("L", (W, H), 0)
     d = ImageDraw.Draw(g)
     base = y + CLIP
@@ -1130,13 +1130,13 @@ def retro(j, y):
         d.line((0, yy, W, yy), fill=200, width=4)
     soft(im, g, (0, 0), (255, 40, 180), 10, .8)
     stamp(im, g, (0, 0), (255, 120, 220), .8)
-    two(im, j, 318, 458, "Righteous", 142, STEEL, ((0, WHITE), (.5, (120, 230, 255)), (1, (255, 60, 180))), 960, line=8, lc=(40, 6, 80), drop=8, dc=(255, 40, 150))
+    two(im, j, 244, 382, "Righteous", 142, STEEL, ((0, WHITE), (.5, (120, 230, 255)), (1, (255, 60, 180))), 960, line=8, lc=(40, 6, 80), drop=8, dc=(255, 40, 150))
     plate(im, j, y - 100, (40, 6, 80), (130, 240, 255), "Righteous", 46, edge=(255, 80, 200), ew=5)
     for yy in (y - 8, base):
         m = Image.new("L", (W, 8), 255)
         soft(im, m, (0, yy), (80, 220, 255), 24, 1, 6)
         stamp(im, m, (0, yy), (200, 250, 255))
-    j.body(im, base + 60, 1660, tube, "Righteous", WHITE, gap=20, shadow=.3, textkw=dict(glow=(255, 40, 180), gr=16))
+    j.body(im, base + 60, 1550, tube, "Righteous", WHITE, gap=20, shadow=.3, textkw=dict(glow=(255, 40, 180), gr=16))
     return im
 
 
@@ -1151,17 +1151,17 @@ def board(j, y):
         d.line((x, yy, x + q.randint(60, 260), yy + q.randint(-30, 30)), fill=q.randint(12, 34), width=q.randint(10, 44))
     stamp(im, dust.filter(ImageFilter.GaussianBlur(12)).resize((W, H)), (0, 0), WHITE, .8)
     wood = ((0, (214, 150, 84)), (.5, (166, 102, 46)), (1, (112, 64, 24)))
-    for box in ((0, 70, W, 104), (0, y - 26, W, y), (0, y + CLIP, W, y + CLIP + 26), (0, 1776, W, 1810)):
+    for box in ((0, 34, W, 68), (0, y - 26, W, y), (0, y + CLIP, W, y + CLIP + 26), (0, 1640, W, 1674)):
         stamp(im, Image.new("L", (box[2], box[3] - box[1]), 255), box[:2], wood)
     tint = [shade(c, .55) for c in (j.hot, j.top)]
-    two(im, j, 262, 396, "Marker", 128, WHITE, tint[0], 940)
+    two(im, j, 196, 328, "Marker", 128, WHITE, tint[0], 940)
     d = ImageDraw.Draw(im)
     for k in range(2):
-        d.line([(x, 430 + k * 10 + 5 * math.sin(x / 40 + k)) for x in range(200 + k * 40, 880 - k * 30, 8)], fill=(*tint[0], 230), width=6)
+        d.line([(x, 360 + k * 10 + 5 * math.sin(x / 40 + k)) for x in range(200 + k * 40, 880 - k * 30, 8)], fill=(*tint[0], 230), width=6)
     if j.bar:
         f = fitted(j.bar, "Marker", 50, 900)
         text(im, y - 60, j.bar, f, WHITE)
-    j.body(im, y + CLIP + 70, 1700, chalk, "Marker", WHITE, gap=18, shadow=0)
+    j.body(im, y + CLIP + 60, 1555, chalk, "Marker", WHITE, gap=18, shadow=0)
     return im
 
 
@@ -1171,7 +1171,7 @@ def chat(j, y, full=False):
     if full:
         im = Image.new("RGBA", (W, H))
         stamp(im, grad(W, 900, ((0, (0, 0, 0)), (1, (200, 200, 200)))).convert("L"), (0, H - 900), (10, 10, 24))
-        y1, y2, y3 = 1090, 1260, 1620
+        y1, y2, y3 = 970, 1140, 1500
     else:
         im = grad(W, H, ((0, shade(j.top, .78)), (.5, (244, 244, 252)), (1, shade(j.low, .78)))).convert("RGBA")
         y1, y2, y3 = 210, y + CLIP + 50, 0
@@ -1205,8 +1205,8 @@ def chat(j, y, full=False):
             text(lay, int(top + 33 + f.size * (.95 + 1.18 * k)), t, f, INK if k else shade(c, .05), x=116, anchor="l")
     lift(im, ask)
     plate(im, j, y - 102, c, WHITE, size=42)
-    lift(im, lambda lay: bubble(lay, (90, y2, W - 60, 1690), ((0, shade(c, .22)), (1, c)), True), "slide", frm=-900)
-    j.body(im, y2 + 30, 1660, sticker, "Lucky", WHITE, gap=16, room=860, shadow=.25)
+    lift(im, lambda lay: bubble(lay, (90, y2, W - 60, 1580), ((0, shade(c, .22)), (1, c)), True), "slide", frm=-900)
+    j.body(im, y2 + 30, 1550, sticker, "Lucky", WHITE, gap=16, room=860, shadow=.25)
     return im
 
 
@@ -1214,13 +1214,13 @@ def slot(j, y):
     c = j.top if lum(j.top) < 190 else j.deep
     im = glow_bg(W, H, shade(c, .1), shade(c, -.7), .5, .5, 1.2).convert("RGBA")
     bokeh(im, (0, 0, W, H), [(255, 220, 120), WHITE], 30, alpha=.3, big=50)
-    panel(im, (60, 150, W - 60, 470), 60, ((0, shade(c, .3)), (1, shade(c, -.25))), GOLD, 22, .6)
-    bulbs(im, (71, 161, W - 71, 459), 62, 10)
-    two(im, j, 296, 412, "Lucky", 112, WHITE, (255, 226, 60), 820, line=7, lc=shade(c, -.7), drop=6, dc=shade(c, -.7))
+    panel(im, (60, 70, W - 60, 390), 60, ((0, shade(c, .3)), (1, shade(c, -.25))), GOLD, 22, .6)
+    bulbs(im, (71, 81, W - 71, 379), 62, 10)
+    two(im, j, 216, 332, "Lucky", 112, WHITE, (255, 226, 60), 820, line=7, lc=shade(c, -.7), drop=6, dc=shade(c, -.7))
     for yy in (y - 18, y + CLIP):
         stamp(im, Image.new("L", (W, 18), 255), (0, yy), GOLD)
     plate(im, j, y - 112, (255, 252, 240), shade(c, -.3), size=42)
-    t, b = y + CLIP + 46, 1700
+    t, b = y + CLIP + 46, 1600
     panel(im, (40, t, W - 100, b), 44, ((0, (70, 72, 90)), (1, (24, 25, 36))), GOLD, 18, .6)
     panel(im, (W - 92, t + 170, W - 62, b - 60), 14, STEEL, shadow=.5)
     stamp(im, rr(26, 190, 12), (W - 90, t + 60), STEEL)
@@ -1241,12 +1241,12 @@ def slot(j, y):
 def scratch(j, y):
     c = j.top if lum(j.top) < 190 else j.low
     im = Image.new("RGBA", (W, H))
-    im.paste(rays(W, H, c, shade(c, .16), 540, 340, 22), (0, 0))
-    two(im, j, 284, 420, "Lucky", 136, (255, 232, 60), WHITE, 940, line=11, lc=shade(c, -.7), drop=9, dc=shade(c, -.7))
+    im.paste(rays(W, H, c, shade(c, .16), 540, 270, 22), (0, 0))
+    two(im, j, 204, 340, "Lucky", 136, (255, 232, 60), WHITE, 940, line=11, lc=shade(c, -.7), drop=9, dc=shade(c, -.7))
     plate(im, j, y - 112, WHITE, shade(c, -.25), size=44)
     for yy in (y - 14, y + CLIP):
         stamp(im, Image.new("L", (W, 14), 255), (0, yy), STEEL)
-    x, t, x2, b = 50, y + CLIP + 46, W - 50, 1720
+    x, t, x2, b = 50, y + CLIP + 46, W - 50, 1612
     panel(im, (x, t, x2, b), 40, CREAM, GOLD, 12, .5)
     w, h = x2 - x - 48, b - t - 48
     foil = grad(w, h, ((0, (196, 200, 212)), (.3, (236, 238, 246)), (.5, (176, 180, 194)), (.75, (226, 230, 240)), (1, (160, 164, 180))), flat=True)
@@ -1279,7 +1279,7 @@ def viral(j, y):
     hot = j.hot if lum(j.hot) > 110 else (255, 220, 0)
     lines = [x for x in (j.a, j.b) if x]
     def words(lay):
-        yy = 1085 if len(lines) > 1 else 1200
+        yy = 965 if len(lines) > 1 else 1080
         for k, t in enumerate(lines):
             f = fitted(t, "Lucky", 170, 960)
             if k == len(lines) - 1:
@@ -1290,19 +1290,19 @@ def viral(j, y):
                 text(lay, yy, t, f, WHITE, line=14, lc=INK, drop=8, dc=INK)
             yy += int(f.size * 1.02) + 20
     lift(im, words)
-    j.body(im, 1330, 1620, sticker, "Lucky", WHITE, gap=12, room=980, shadow=.5, textkw=dict(line=12))
-    plate(im, j, 1646, WHITE, INK, "Montserrat", 44)
+    j.body(im, 1200, 1470, sticker, "Lucky", WHITE, gap=12, room=980, shadow=.5, textkw=dict(line=12))
+    plate(im, j, 1492, WHITE, INK, "Montserrat", 44)
     return im
 
 
 # id: (name, wide clip?, top of the clip, painter). "sample" and "red" are the two original looks, drawn in lotto.py.
-ALL = {"sample": ("Classic", True, 570, None), "red": ("Classic full", False, 0, None),
-       "luxe": ("Gold luxe", True, 600, luxe), "jackpot": ("Jackpot", True, 640, jackpot), "neon": ("Neon night", True, 600, neon), "ticket": ("Lucky ticket", True, 590, ticket),
-       "news": ("Big news", True, 590, headline_news), "comic": ("Comic pop", True, 640, comic), "fiesta": ("Fiesta", True, 600, fiesta), "pasko": ("Pasko", True, 610, pasko),
+ALL = {"sample": ("Classic", True, 500, None), "red": ("Classic full", False, 0, None),
+       "luxe": ("Gold luxe", True, 520, luxe), "jackpot": ("Jackpot", True, 560, jackpot), "neon": ("Neon night", True, 520, neon), "ticket": ("Lucky ticket", True, 510, ticket),
+       "news": ("Big news", True, 510, headline_news), "comic": ("Comic pop", True, 560, comic), "fiesta": ("Fiesta", True, 540, fiesta), "pasko": ("Pasko", True, 545, pasko),
        "royal": ("Royal frame", False, 0, royal), "glass": ("Clean glass", False, 0, glass), "ribbon": ("Ribbon", False, 0, ribbon), "score": ("Scoreboard", False, 0, scoreboard),
        "neonfull": ("Neon frame", False, 0, lambda j, y: neon(j, y, True)), "ticketfull": ("Ticket stub", False, 0, lambda j, y: ticket(j, y, True)),
-       "mega": ("Mega numbers", True, 470, mega), "alert": ("Red alert", True, 610, alert), "fire": ("On fire", True, 560, fire), "money": ("Gold rain", True, 600, money), "chat": ("Boss chat", True, 600, chat),
-       "slot": ("Slot machine", True, 610, slot), "scratch": ("Scratch card", True, 590, scratch), "galaxy": ("Galaxy", True, 600, galaxy), "retro": ("Retro sunset", True, 610, retro), "board": ("Chalkboard", True, 580, board),
+       "mega": ("Mega numbers", True, 430, mega), "alert": ("Red alert", True, 545, alert), "fire": ("On fire", True, 500, fire), "money": ("Gold rain", True, 520, money), "chat": ("Boss chat", True, 520, chat),
+       "slot": ("Slot machine", True, 530, slot), "scratch": ("Scratch card", True, 510, scratch), "galaxy": ("Galaxy", True, 520, galaxy), "retro": ("Retro sunset", True, 530, retro), "board": ("Chalkboard", True, 510, board),
        "viral": ("Viral caption", False, 0, viral), "firefull": ("Fire full", False, 0, lambda j, y: fire(j, y, True)), "moneyfull": ("Gold rain full", False, 0, lambda j, y: money(j, y, True)),
        "chatfull": ("Boss chat full", False, 0, lambda j, y: chat(j, y, True))}
 SEASONAL = {"pasko": 12}  # left out of the automatic rotation in other months

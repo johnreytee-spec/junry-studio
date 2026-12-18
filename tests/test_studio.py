@@ -621,3 +621,18 @@ def test_every_template_keeps_mixed_numbers_and_long_text_inside(m):
             assert len(seen) >= 11 and all(x >= -40 and x + w <= 1120 and y + h <= 1920 for x, y, w, h in seen), lay
     finally:
         D.place = real
+
+
+def test_numbers_stay_above_the_reels_caption(m):
+    """Facebook covers about the last fifth of a Reel with the page name and caption."""
+    d, D, seen, real = datetime(2026, 12, 17, 21), m.designs, [], m.designs.place
+    def spy(im, sprite, x, y, *a, **k):
+        if not a and "kind" not in k: seen.append(y + sprite.height)
+        return real(im, sprite, x, y, *a, **k)
+    D.place = spy
+    try:
+        for lay in D.ALL:
+            for picks in ([dict(game="3D", nums=[7, 2, 9]), dict(game="3D", nums=[2, 6, 0])], [dict(game="6/58", nums=[4, 11, 23, 37, 45, 58])]):
+                seen.clear(); D.compose(lay, d, picks, "Guide / Hearing"); assert seen and max(seen) <= 1660, (lay, max(seen))  # sprites carry up to 60 px of soft shadow
+    finally:
+        D.place = real
