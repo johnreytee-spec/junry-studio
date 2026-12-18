@@ -91,9 +91,9 @@ class Flow:
             if p.locator(BOX).count():
                 break
             for name in ("Skip", "Got it", "Dismiss"):  # welcome tours
-                t = p.get_by_role("button", name=name, exact=True)
-                if t.count() and t.first.is_visible():
-                    t.first.click()
+                tour = p.get_by_role("button", name=name, exact=True)
+                if tour.count() and tour.first.is_visible():
+                    tour.first.click()
                     nap(0.6, 1)
             new = p.get_by_role("button", name=re.compile("New project", re.I))
             if not new.count() and "flow.google.com" in p.url:
