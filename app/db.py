@@ -51,7 +51,7 @@ def init():
         c.execute("PRAGMA journal_mode=WAL")
         c.executescript(SCHEMA)
         have = {r["name"] for r in c.execute("PRAGMA table_info(videos)")}
-        for k in ("bar", "say", "music", "pc_step"):  # added after the first release
+        for k in ("bar", "say", "music", "pc_step", "gj_mode", "gj_res", "gj_imgs"):  # added after the first release
             if k not in have:
                 c.execute(f"ALTER TABLE videos ADD COLUMN {k} TEXT DEFAULT ''")
         for k in ("pc_claimed", "pc_sec"):

@@ -1,9 +1,32 @@
-{% extends "base.html" %}{% from "base.html" import tok, btn, ic with context %}{% block body %}<div id="live" data-stamp="{{stamp}}"></div>{% include "_jobs.html" %}
-<div class="hd">{{ ic('swap') }}<div><h1>Reel swap</h1><p class="lead">Paste a Reel, choose a character, then press Swap.</p></div></div>
-<form method="post" action="/swap" enctype="multipart/form-data" class="card swapform">{{ tok() }}
-<label>1. Paste the Facebook Reel link<input type="url" name="url" placeholder="https://www.facebook.com/reel/..."></label>
-<fieldset><legend>2. Who should replace the person?</legend>{% if avatars %}<div class="faces">{% for a in avatars %}<label class="face"><input type="checkbox" name="avatar" value="{{a.id}}"><img src="/media/{{a.images[0]}}" alt=""><span>{{a.name}}</span></label>{% endfor %}</div>{% else %}<a class="btn" href="/avatars">Add a character first</a>{% endif %}</fieldset>
-<label>3. Caption (optional)<textarea name="caption" rows="2"></textarea></label><details><summary>No link? Upload a video</summary><label>MP4 or MOV, 4 to 30 seconds<input type="file" name="clip" accept="video/mp4,video/quicktime"></label></details>
-<button class="go big">Swap</button><p class="note" style="margin-top:16px">Only use Reels you have permission to use.{% if not hf_ok and not test_mode %} It will wait in the queue until Higgsfield is connected in Setup.{% endif %}</p></form>
+{% extends "base.html" %}{% from "base.html" import tok, ic with context %}{% block body %}<div id="live" data-stamp="{{stamp}}"></div>{% include "_jobs.html" %}
+<div class="hd">{{ ic('swap') }}<div><h1>Genjutsu</h1><p class="lead">Make your characters move like a video, or swap people and things in a video.</p></div></div>
+<div class="gjwrap">
+<form method="post" action="/swap" enctype="multipart/form-data" class="gj" id="gj">{{ tok() }}
+<div class="gjmodel"><span class="gjlogo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8c3-4 9-4 11 0s-3 7-6 5 1-6 4-4M8 17c3 3 9 2 11-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><b>Genjutsu</b><small>by Higgsfield</small></div>
+<div class="gjseg" role="radiogroup" aria-label="Mode"><label><input type="radio" name="mode" value="motion" {{ 'checked' if gj!='object' }}><span>Motion transfer</span></label><label><input type="radio" name="mode" value="object" {{ 'checked' if gj=='object' }}><span>Objects swap</span></label></div>
+
+<label class="gjdrop" id="gjvid"><input type="file" name="clip" accept="video/mp4,video/quicktime" hidden>
+<span class="gjic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2" fill="currentColor"/><path d="M16 10l5-3v10l-5-3z" fill="currentColor"/></svg></span>
+<b>Reference video</b><small data-gj="motion">Add a 4-30 second video to copy the motion from.</small><small data-gj="object">Add the 4-30 second video to edit.</small>
+<video muted playsinline loop hidden></video></label>
+<input class="gjlink" type="url" name="url" placeholder="Or paste a Facebook Reel link" aria-label="Or paste a Facebook Reel link">
+
+<div class="gjdrop gjpics">
+<label class="gjadd"><input type="file" name="pics" accept="image/*,.heic" multiple hidden>
+<span class="gjicons" aria-hidden="true"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c1-5 15-5 16 0z" fill="currentColor"/></svg></i><i><svg viewBox="0 0 24 24"><path d="M8 3l4 2 4-2 5 4-3 3-2-1v12H8V9L6 10 3 7z" fill="currentColor"/></svg></i><i><svg viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z" fill="currentColor"/></svg></i></span>
+<b>Characters &amp; objects</b><small>Add images of your characters, products or clothes. Up to <span data-gj="motion">49</span><span data-gj="object">30</span> images.</small></label>
+{% if avatars %}<p class="gjmine">Or pick from your characters</p><div class="gjfaces">{% for a in avatars %}<label><input type="checkbox" name="avatar" value="{{a.id}}" data-photo="/media/{{a.images[0]}}"><img src="/media/{{a.images[0]}}" alt=""><span>{{a.name}}</span></label>{% endfor %}</div>{% endif %}
+<div class="gjchosen" aria-live="polite"></div></div>
+
+<div class="gjbox"><div class="gjrow"><b>Prompt</b><label class="gjtog"><input type="checkbox" name="use_prompt" value="1" checked><i></i><span class="sr">Use a prompt</span></label></div>
+<textarea name="prompt" rows="4" maxlength="1500" placeholder="Describe the scene in natural language. Mention reference using @"></textarea>
+<small class="gjhint">Tap a picture above to add it, like @1. Leave it empty and a good prompt is written for you.</small></div>
+
+<label class="gjbox gjrow gjq"><b>Quality</b><select name="res"><option>480p</option><option selected>720p</option><option>1080p</option></select></label>
+<details class="gjmore"><summary>Post caption (optional)</summary><textarea name="caption" rows="2"></textarea></details>
+
+<button class="gjgo">Generate</button>
+<p class="gjnote">Uses your Higgsfield credits; the price is checked before it starts and never goes over your limit.{% if not hf_ok and not test_mode %} It waits in the queue until Higgsfield is connected in Setup.{% endif %} Only use videos and pictures you have permission to use.</p>
+</form></div>
 {% include "_lists.html" %}
 {% endblock %}

@@ -158,6 +158,18 @@ def swap(v, photos, engine, on_paid):
     return n
 
 
+def genjutsu(v, images, on_paid):
+    """Genjutsu: Motion transfer (the pictures move like the video) or Objects swap (the pictures replace things in the video)."""
+    n, p = new(v["id"], "mp4")
+    if v["engine"] == "demo":
+        return swap(v, images, "demo", on_paid)
+    args = ["--prompt", v["prompt"], "--video", path(v["src"]), *[x for q in images for x in ("--image", path(q))]]
+    if v["gj_res"] in ("480p", "720p", "1080p"):
+        args += ["--resolution", v["gj_res"]]
+    hf.run(v["gj_mode"], args, v, p, lambda c: on_paid(0, c), v["request_id"])
+    return n
+
+
 RATIOS = {"1:1": 1, "4:5": .8, "5:4": 1.25, "3:4": .75, "4:3": 4 / 3, "2:3": 2 / 3, "3:2": 1.5, "9:16": 9 / 16, "16:9": 16 / 9}
 
 

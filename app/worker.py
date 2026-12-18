@@ -201,8 +201,22 @@ def clip_error(path, lo=4, hi=30, why="Higgsfield can only swap 4 to 30 seconds.
         return f"This video is {s:.0f} seconds long. {why} Trim it and upload it again."
 
 
-def add_swap(avatars=(), url="", src="", caption="", title=""):
-    return db.add(kind="swap", status="queued" if avatars else "choosing", avatars=json.dumps(list(avatars)), url=url, src=src, caption=caption.strip(), title=title.strip() or "Reel swap")
+def add_swap(avatars=(), url="", src="", caption="", title="", mode="", res="", imgs=(), prompt=""):
+    """mode: '' for the classic Reel swap, 'motion' or 'object' for Genjutsu."""
+    return db.add(kind="swap", status="queued" if avatars or imgs else "choosing", avatars=json.dumps(list(avatars)), url=url, src=src, caption=caption.strip(),
+                  title=title.strip() or {"motion": "Motion transfer", "object": "Objects swap"}.get(mode, "Reel swap"),
+                  gj_mode=mode, gj_res=res, gj_imgs=json.dumps(list(imgs)), notes=prompt.strip()[:1500])
+
+
+def gj_prompt(v, n):
+    """His prompt, with @1, @2 ... turned into the names Higgsfield uses; a plain default when he wrote none."""
+    p = re.sub(r"@(?:image)?(\d{1,2})\b", lambda m: f"@image{m.group(1)}" if 1 <= int(m.group(1)) <= n else m.group(0), v["notes"] or "")
+    if p.strip():
+        return p
+    refs = ", ".join(f"@image{k + 1}" for k in range(n))
+    if v["gj_mode"] == "motion":
+        return f"Animate {refs} with the exact motion, timing and camera of the reference video. Keep each face, body and outfit exactly as in the pictures."
+    return f"Replace the matching people and objects in the video with {refs}. Keep the motion, timing, background and sound of the video."
 
 
 def choose(i, aid):
@@ -483,7 +497,7 @@ def make(v):
     db.upd(i, engine=engine, is_test=int(test), error="")
     try:
         av = [a for a in (db.avatar(x) for x in json.loads(v["avatars"])) if a and a["images"]]
-        if not av:
+        if not av and not (v["kind"] == "swap" and json.loads(v["gj_imgs"] or "[]")):
             raise EngineError("The character for this video has no photo.")
         if need_still and engine == "pc":
             look = json.loads(v["look"]) if v["look"] else looks.pick()
@@ -525,9 +539,15 @@ def make(v):
             bad = clip_error(engines.path(src))
             if bad:
                 raise EngineError(bad)
-            db.upd(i, prompt=looks.swap_prompt(av, v["notes"]))
-            stage(i, "Swapping the character", 10, 98, 180)
-            db.upd(i, file=engines.swap(db.video(i), [a["images"][0] for a in av], engine, payer(v, "video", test)))
+            if v["gj_mode"]:
+                pics = [a["images"][0] for a in av] + json.loads(v["gj_imgs"] or "[]")
+                db.upd(i, prompt=gj_prompt(v, len(pics)))
+                stage(i, "Motion transfer" if v["gj_mode"] == "motion" else "Swapping the objects", 10, 98, 240)
+                db.upd(i, file=engines.genjutsu(db.video(i), pics[:49 if v["gj_mode"] == "motion" else 30], payer(v, "video", test)))
+            else:
+                db.upd(i, prompt=looks.swap_prompt(av, v["notes"]))
+                stage(i, "Swapping the character", 10, 98, 180)
+                db.upd(i, file=engines.swap(db.video(i), [a["images"][0] for a in av], engine, payer(v, "video", test)))
         PROGRESS.pop(i, None)
         db.move(i, "generating", "review", tries=0)
         db.put("fail_streak", 0)

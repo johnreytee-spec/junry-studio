@@ -304,7 +304,7 @@ def live_progress():
 
 @app.get("/swap")
 def swap_page():
-    return render_template("swap.html", page="swap", hf_ok=db.get("hf_ok"), **lists("kind='swap'"))
+    return render_template("swap.html", page="swap", hf_ok=db.get("hf_ok"), gj=session.pop("gj", "motion"), **lists("kind='swap'"))
 
 
 def save_clip(f, **limits):
@@ -323,6 +323,28 @@ def save_clip(f, **limits):
 def swap():
     ids = [a["id"] for a in avatars() if str(a["id"]) in request.form.getlist("avatar") and a["images"]]
     url, f, cap = request.form.get("url", "").strip(), request.files.get("clip"), request.form.get("caption", "")
+    mode = request.form.get("mode", "") if request.form.get("mode") in ("motion", "object") else ""
+    if mode:
+        session["gj"] = mode
+        top = 49 if mode == "motion" else 30
+        pics = [n for n in (save_photo(x) for x in request.files.getlist("pics")[:top]) if n]
+        if not ids and not pics:
+            return back("Add at least one picture of a character or object.", "bad", to="/swap")
+        if len(ids) + len(pics) > top:
+            return back(f"Use up to {top} pictures in total.", "bad", to="/swap")
+        res = request.form.get("res", "720p") if request.form.get("res") in ("480p", "720p", "1080p") else "720p"
+        prompt = request.form.get("prompt", "") if request.form.get("use_prompt") else ""
+        kw = dict(caption=cap, mode=mode, res=res, imgs=pics, prompt=prompt)
+        if f and f.filename:
+            n, bad = save_clip(f)
+            if bad:
+                return back(bad, "bad", to="/swap")
+            i = worker.add_swap(ids, src=n, **kw)
+        elif engines.reel_host(url):
+            i = worker.add_swap(ids, url=url, **kw)
+        else:
+            return back("Add the reference video: upload one or paste a Reel link.", "bad", to="/swap")
+        return back(f"Added to the queue as #{i}." + ("" if db.get("hf_ok") or db.flag("test_mode") else " It waits until Higgsfield is connected in Setup."), to="/swap")
     if not ids:
         return back("Choose at least one character.", "bad", to="/swap")
     if f and f.filename:

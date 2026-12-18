@@ -13,7 +13,9 @@ CFG_PATH = os.path.join(HERE, "config.json")
 with open(CFG_PATH, encoding="utf-8") as _f:
     CFG = json.load(_f)
 WORK = os.path.join(HERE, "work")
-os.makedirs(WORK, exist_ok=True)
+SEND = os.path.join(HERE, "send")  # a finished file named like 13-video.mp4 is sent to Junry Studio as that job's result
+for _d in (WORK, SEND, os.path.join(SEND, "sent")):
+    os.makedirs(_d, exist_ok=True)
 PROFILE = os.path.join(HERE, "chrome-profile")
 LOG = open(os.path.join(WORK, "runner.log"), "a", encoding="utf-8")
 
@@ -259,8 +261,9 @@ class Flow:
                 document.querySelectorAll('[data-jr-row]').forEach(e => delete e.dataset.jrRow);
                 row.dataset.jrRow = '1';
                 const text = row.innerText || '';
-                const ready = video ? [...row.querySelectorAll('video')].some(v => v.currentSrc || v.src || v.querySelector('source'))
-                                    : [...row.querySelectorAll('img')].some(i => /\\/asb\\//.test(i.currentSrc || i.src) && i.naturalWidth > 0);
+                const pic = [...row.querySelectorAll('img')].some(i => /\\/asb\\//.test(i.currentSrc || i.src) && i.naturalWidth > 0);
+                const ready = video ? [...row.querySelectorAll('video')].some(v => v.currentSrc || v.src || v.querySelector('source')) || (pic && /play_circle/.test(text))
+                                    : pic;
                 return {state: /(^|\\s)\\d{1,2}%(\\s|$)/.test(text) ? 'busy' : ready ? 'ready' : 'wait', text: text.slice(0, 300)};
             }""", video)
             if st["state"] == "ready":
@@ -274,7 +277,7 @@ class Flow:
 
     def save(self, dest_stem, video):
         p = self.p
-        m = p.locator('[data-jr-row] video' if video else '[data-jr-row] img').first
+        m = p.locator('[data-jr-row] video, [data-jr-row] img').first
         try:
             m.hover(timeout=5000)
         except PWTimeout:
@@ -368,6 +371,15 @@ def main():
         log("Ready. Waiting for jobs from Junry Studio. Leave this window and Chrome open.")
         quiet = 0
         while True:
+            for name in sorted(os.listdir(SEND)):
+                m = re.match(r"(\d+)-(still|video|photo)\.\w+$", name)
+                if m:
+                    try:
+                        ok, txt = srv.done({"id": int(m.group(1)), "step": m.group(2)}, os.path.join(SEND, name))
+                        log(f"Sent {name}:", "done" if ok else txt)
+                        os.replace(os.path.join(SEND, name), os.path.join(SEND, "sent", name))
+                    except (requests.RequestException, OSError) as e:
+                        log(f"Could not send {name}:", e)
             try:
                 r = srv.next()
             except requests.RequestException as e:
