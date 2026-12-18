@@ -709,3 +709,10 @@ def test_pc_runner_makes_script_and_face_swap(m):
     m.db.upd(p["id"], pc_claimed=0); j = api.get("/api/pc/next", headers=h).json["job"]
     api.post(f"/api/pc/{j['id']}/done", headers=h, data={"step": "photo", "file": (io.BytesIO(PNG), "r.png")}, content_type="multipart/form-data")
     assert m.db.video(p["id"])["status"] == "review"
+
+
+def test_spoken_words_safe_for_video_tools(m):
+    L = m.worker.looks
+    assert L.safe_say("Mga boss, pinaskuhan ni nako sa imoha! Libre ra ni, wala ni bayad. Basin kusog mohatag karon kay Pasko! Ania ra sa ubos, tan-awa.") == "Mga boss, pinaskuhan ni nako sa imoha! Ania ra sa ubos, tan-awa."
+    assert L.safe_say("Libre ra ni, wala ni bayad.", "tagalog").startswith("Mga boss, may bago") and L.safe_say("Guide hearing karon boss!") == "Guide hearing karon boss!"
+    p = L.video_prompt("Libre ra ni boss! Tan-awa lang.", {"voice": ""}, 10, "bisaya", look={"place": "x | y"}); assert "Libre" not in p and "Tan-awa lang." in p

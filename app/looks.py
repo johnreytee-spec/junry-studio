@@ -175,6 +175,19 @@ def still_prompt(look, n_photos, notes="", wide=True):
         f"Correction from the owner: {notes}" if notes else ""] if x)
 
 
+# Google's video tools refuse lines that sound like a gambling promise ("it's free", "it will give big").
+RISKY = re.compile(r"\blibre\b|\bfree\b|wala\s*(ni|y|ng)?\s*bayad|walang bayad|mohatag|magbibigay|mogawas|lalabas|swerte|suwerte|panalo|manalo|\bdaog|modaog|jackpot|\btaya\b|premyo|\bprize|kwarta|yaman|dato na", re.I)
+
+
+def safe_say(text, lang="bisaya"):
+    """The spoken words without sentences a video tool would refuse."""
+    keep = [p for p in re.split(r"(?<=[.!?])\s+", (text or "").strip()) if p and not RISKY.search(p)]
+    if not keep:
+        keep = ["Mga boss, naa tay bag-o karon! Ania ra sa ubos, tan-awa ninyo. Kita-kits sunod!" if lang == "bisaya"
+                else "Mga boss, may bago tayo ngayon! Nandito sa ibaba, tingnan niyo. Kita-kits ulit!"]
+    return " ".join(keep)
+
+
 SHARP = "Deep focus like a phone camera: the background is sharp and detailed, no blur, no bokeh, no portrait mode."
 
 
@@ -205,6 +218,7 @@ def shots(seconds, point=True, look=None):
 
 
 def video_prompt(script, avatar, seconds, lang, notes="", look=None, point=True):
+    script = safe_say(script, lang)
     tongue = "Cebuano (Bisaya) exactly as a man born in Cebu City speaks it: fast street rhythm, short clean vowels, crisp consonants, rising energy at the end of each sentence. Never Tagalog intonation, never a foreign or English accent" if lang == "bisaya" else "Tagalog, everyday conversational"
     name, see = ([x.strip() for x in (look or {}).get("place", "").split("|")] + ["", ""])[:2]
     cut, kind = shots(seconds, point, look), scene((look or {}).get("place", ""))

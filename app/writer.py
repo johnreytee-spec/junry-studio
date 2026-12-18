@@ -6,16 +6,16 @@ from . import db, editor, looks, script
 log = logging.getLogger("writer")
 LINES = """Mga boss, nangaon na mo? Ako wala pa, pero naa na ang guide hearing karong adlawa. Sabay lang ta, good luck!
 Madam, ayaw sa pakit-a sa imong bana ha? Naa na ang guide karon. Basin mao na ni, no? Good luck, madam!
-Boss, kung molusot ni, ilibre ko og kape ha? Joke ra! Libre ra ning guide karon. Sabay lang ta, good luck!
+Boss, kung molusot ni, ilibre ko og kape ha? Joke ra! Naa na ang guide karon. Sabay lang ta, good luck!
 Mga boss, kumusta mo? Ako napud ni, inyong amigo sa hearing. Naa na ang guide karon. Sabay lang ta, good luck!
 Boss, ayaw sa i-scroll! Naa na ang guide hearing karong adlawa. Basin mao na ni, no? Good luck, mga boss!
 Boss, kalingawan ra ni ha? Ayaw itaya ang pangsud-an! Naa na ang guide karon. Sabay lang ta, good luck!
 Mga boss, basin mao na gyud ni, no? Sa ganahan mosabay ani, sabay lang. Kung dili ka ganahan, tan-awa lang.
-Boss ug madam, basin karon na ni mogawas! Kung ganahan ka, sabay lang. Kung dili, tan-awa lang. Good luck, boss!
-Boss, molusotay ni, ha? Basin karon na gyud mogawas. Libre ra ni boss, tan-awa lang una. Good luck nato!""".splitlines()
-PASKO = """Mga boss, pinaskuhan ni nako sa imoha! Libre ra ni, wala ni bayad. Basin kusog mohatag karon kay Pasko!
+Boss ug madam, basin karon na ni! Kung ganahan ka, sabay lang. Kung dili, tan-awa lang. Good luck, boss!
+Boss, molusotay ni, ha? Basin karon na gyud ni. Tan-awa lang una, boss, ayaw sa i-scroll. Good luck nato!""".splitlines()
+PASKO = """Mga boss, pinaskuhan ni nako sa imoha! Ania ra sa ubos, tan-awa. Maayong Pasko ninyong tanan!
 Mga boss, wala koy regalo, pero naa koy guide karong Pasko! Sabay lang ta, ha? Good luck, mga boss!
-Mga boss, basin kusog kaayo mohatag kay Pasko! Sa ganahan mosabay ani, sabay lang ta. Good luck, mga boss!""".splitlines()
+Mga boss, Pasko na baya! Sa ganahan mosabay ani, sabay lang ta. Good luck, mga boss!""".splitlines()
 # How it really sounds: what is said in the sample Reels he chose. He can add to these on the Autopilot page.
 TALK = """Mga boss, basin mao na ni, mga boss, no? Sa ganahan mosabay ani mga boss, sabay lang. Kung dili ka ganahan, tan-awa lang.
 Libre ra ni mga boss, wala ni bayad mga boss. Ayaw mo og pailad anang nangayo og VIP kay dili na kami, no?
@@ -40,7 +40,7 @@ PASKO_TL = """Boss, habang hinihintay ang Noche Buena, eto muna ang guide natin.
 Madam, ninang ka ba? Ihanda na ang pamasko! Pero eto muna ang hearing natin ngayon. Good luck sa atin!
 Merry Christmas boss at madam! Wala akong regalo, pero eto ang guide natin ngayon. Ilista na, good luck!""".splitlines()
 TALK_TL = "\n".join(LINES_TL[:4] + PASKO_TL[:1])
-STYLE = "chat-2"  # when the built-in style changes, lines Astra wrote in the old style are dropped once
+STYLE = "chat-3"  # when the built-in style changes, lines Astra wrote in the old style are dropped once
 PROMISE = re.compile(r"sigurado|segurado|garanti|guarant|sure ?(win|ball|na)|100|daog na gyud|modaog gyud|makadaog gyud|yaman|dato na|panalo (ka|na|tayo)", re.I)
 busy = threading.Lock()
 
@@ -87,7 +87,7 @@ def refill():
         talk = looks.lines("talk")[-60:]
         who = ("You write what a Filipino lotto-hint vlogger shouts to his viewers in a 10 second Reel. This is everyday spoken Tagalog from Manila streets and Facebook Reels, with the English words Filipinos really mix in. Not textbook Filipino and not translated English." if tl else
                "You write what a Cebuano lotto-hint vlogger shouts to his viewers in a 10 second Reel. He was born in Cebu City. This is street Bisaya, not textbook Bisaya and not translated English.")
-        words = "eto na, tingnan mo, huwag mong palampasin, hearing, guide, ngayon, agad, saglit lang, good luck sa atin, sana lumusot" if tl else "mga boss, basin mao na ni, sa ganahan mosabay, sabay lang, kung dili ganahan tan-awa lang, libre ra ni, wala ni bayad, mogawas, molusot, guide hearing karong adlawa, naa tay bag-o, no?, ha?, good luck mga boss"
+        words = "eto na, tingnan mo, huwag mong palampasin, hearing, guide, ngayon, agad, saglit lang, good luck sa atin, sana lumusot" if tl else "mga boss, basin mao na ni, sa ganahan mosabay, sabay lang, kung dili ganahan tan-awa lang, molusot, guide hearing karong adlawa, naa tay bag-o, no?, ha?, good luck mga boss"
         ask = f"""{who}
 
 This is exactly how it must sound. Study the rhythm, the slang and the word order:
@@ -104,6 +104,7 @@ Rules:
 - Call the viewers only Boss or Madam, or both as "{"boss at madam" if tl else "boss ug madam"}". Never suki.
 - Every script starts differently.{" About a third may mention Pasko, pamasko or Noche Buena." if datetime.now().month == 12 else ""}
 - No numbers, dates, draw times or hashtags. Never promise a sure win.
+- Never say it is free or costs nothing, and never say it will come out, hit or give big ("libre", "wala bayad", "mogawas", "mohatag", "swerte", "panalo"). Google's video tool refuses those lines.
 Do not repeat these: {json.dumps(db.jget("lines_used")[-25:], ensure_ascii=False)}"""
         out = os.path.join(d, "out.json")
         r = subprocess.run([editor.BIN, "exec", "-", "-m", db.get("gpt_model"), "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "-s", "read-only", "--disable", "shell_tool", "--color", "never",
