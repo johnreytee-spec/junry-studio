@@ -100,7 +100,7 @@ FILM = {
               ("self-held from slightly above, chin up, eyes to the lens", "self-held at shoulder height, closer, {act}", "self-held, stepped back so more of the place shows around him, smiling"),
               ("he lifts the phone into position and starts talking right away, self-held", "self-held, he steadies the phone, {act}", "self-held close-up, he leans a little closer, then smiles")]),
     "inside": dict(
-        name="indoor, steady camera with changing angles", how="Filmed indoors like a small real production: the phone stands on a table or a friend holds it steady. He never holds a phone. Calm framing, warm indoor light, a foreground object slightly out of focus at the edge of some shots, never in front of his face.",
+        name="indoor, steady camera with changing angles", how="Filmed indoors like a small real production: the phone stands on a table or a friend holds it steady. He never holds a phone. Calm framing, warm indoor light, a foreground object at the edge of some shots, everything in focus, never in front of his face.",
         still="Filmed by someone else from across the table or counter, steady and level, warm indoor light. He is not holding a phone",
         cuts=[("steady medium shot from across the table or counter", "closer medium shot from a slightly different height with a sharp foreground object at the edge, {act}", "tight close-up, background still sharp and detailed, he leans in on his elbows"),
               ("wide establishing shot of the room with him settled in it, already facing the camera", "medium shot from slightly above, {act}", "steady close-up, warm smile, the room busy behind him"),
