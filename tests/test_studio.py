@@ -701,6 +701,12 @@ def test_pc_runner_makes_script_and_face_swap(m):
     j = api.get("/api/pc/next", headers=h).json["job"]; assert j["step"] == "video" and j["images"] == [v["still"]] and 3 <= j["seconds"] <= 10
     r = api.post(f"/api/pc/{j['id']}/done", headers=h, data={"step": "video", "file": (io.BytesIO(S["mp4"]), "v.mp4")}, content_type="multipart/form-data"); assert r.json["ok"], r.json
     v = m.db.video(j["id"]); assert v["status"] == "review" and v["file"], v["error"]
+    # a new template, or editing again, uses the same video: nothing goes back to the PC
+    raw = v["raw"]; other = next(k for k in m.designs.ALL if k != v["layout"])
+    assert "no credits" in m.worker.recreate(v["id"], "", other); v = m.db.video(v["id"]); assert v["status"] == "queued" and v["raw"] == raw and v["layout"] == other
+    m.worker.make(v); v = m.db.video(v["id"]); assert v["status"] == "review" and v["file"]
+    assert "no credits" in m.worker.recreate(v["id"], "", "same"); m.worker.make(m.db.video(v["id"])); assert m.db.video(v["id"])["status"] == "review"
+    m.worker.recreate(v["id"], "", v["layout"]); assert m.db.video(v["id"])["raw"] == ""  # plain Recreate still makes a new video
     # face swap on the PC, with one failed try that goes back in line
     c.post("/faceswap", data={"csrf": t, "mode": "pc", "avatar": "1", "consent": "on", "photo": (io.BytesIO(PNG), "me.png")}, content_type="multipart/form-data")
     p = last(m); assert p["engine"] == "pc"; m.worker.make(p); assert m.db.video(p["id"])["status"] == "waiting_pc"

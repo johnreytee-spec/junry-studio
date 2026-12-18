@@ -161,6 +161,7 @@ def recreate(i, notes="", layout=""):
         change = dict(theme=theme(), layout=lotto.R.choice([k for k in designs.ALL if designs.wide(k) == designs.wide(v["layout"]) and k != v["layout"] and designs.SEASONAL.get(k, 0) in (0, datetime.now(tz()).month)]))
     elif layout in designs.ALL:
         change = dict(layout=layout)
+    again = layout == "same" or (change and change["layout"] != v["layout"])
     f = dict(notes=notes, error="", tries=0, retry_at=0, request_id="", file="", prompt="")
     if v["kind"] == "lotto" and not v["still_ok"]:
         if v["still_tries"] >= 2 and v["still"]:
@@ -169,6 +170,10 @@ def recreate(i, notes="", layout=""):
     elif v["kind"] == "script" and v["src"]:
         f.update(raw=v["src"], **change)
         return f"Making it again with the {designs.ALL[change.get('layout', v['layout'])][0]} template." if db.move(i, v["status"], "queued", **f) else "This can no longer be recreated."
+    elif v["kind"] == "script" and again and not notes and v["raw"] and v["still_ok"] and os.path.exists(engines.path(v["raw"])):
+        change = change or dict(layout=v["layout"])
+        f.update(raw=v["raw"], **change)  # a new template only: the same video is edited again, no new picture or video, no credits
+        return ("Editing it again" if layout == "same" else f"Changing to the {designs.ALL[change['layout']][0]} template") + ". Same video, no credits used." if db.move(i, v["status"], "queued", **f) else "This can no longer be recreated."
     elif v["kind"] == "script" and v["status"] != "failed" and not notes:
         f.update(raw="", interaction_id="", still="", still_ok=0, look="", hook=v["hook"] or hook(v["layout"]), **change)
     elif v["status"] != "failed" or v["file"]:

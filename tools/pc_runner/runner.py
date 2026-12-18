@@ -3,7 +3,7 @@
 Takes jobs from Junry Studio, makes them in Google Flow in a real Chrome window on this PC,
 and sends the result back. One job at a time, at a human pace.
 """
-import base64, json, os, random, re, sys, time, traceback
+import shutil, base64, json, os, random, re, sys, time, traceback
 
 import requests
 from playwright.sync_api import sync_playwright, TimeoutError as PWTimeout
@@ -70,6 +70,8 @@ class Server:
     def done(self, job, path):
         with open(path, "rb") as f:
             r = self.s.post(f"{self.url}/api/pc/{job['id']}/done", data={"step": job["step"]}, files={"file": (os.path.basename(path), f)}, timeout=900)
+        if r.status_code >= 500:  # restarting or down: the caller keeps the file and tries again
+            raise requests.RequestException(f"Junry Studio answered {r.status_code}")
         return r.ok, r.text[:300]
 
     def fail(self, job, msg):
@@ -347,8 +349,17 @@ def run(job, srv, flow):
         files.append(dest)
     try:
         out = flow.make(job, files)
-        ok, txt = srv.done(job, out)
-        log("Sent back to Junry Studio." if ok else f"Junry Studio said: {txt}")
+        try:
+            ok, txt = srv.done(job, out)
+        except requests.RequestException as e:
+            ok, txt = None, str(e)
+        if ok:
+            log("Sent back to Junry Studio.")
+        elif ok is None:  # the server is restarting: keep the file and send it again, never make it twice
+            shutil.copy(out, os.path.join(SEND, f"{job['id']}-{job['step']}{os.path.splitext(out)[1] or '.mp4'}"))
+            log("Junry Studio is not answering. The file is kept and will be sent again in a minute.")
+        else:
+            log(f"Junry Studio said: {txt}")
     except Problem as e:
         log("Problem:", e)
         srv.fail(job, str(e))
