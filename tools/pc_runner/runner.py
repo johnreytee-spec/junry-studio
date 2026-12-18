@@ -82,8 +82,19 @@ class Server:
 
 
 class Flow:
-    def __init__(self, page):
-        self.p = page
+    def __init__(self, page, opener=None):
+        self.p, self.opener = page, opener
+
+    def alive(self):
+        """Makes sure the Chrome window is open; reopens it if he closed it."""
+        try:
+            if self.p and not self.p.is_closed():
+                self.p.title()
+                return
+        except Exception:
+            pass
+        if self.opener:
+            self.p = self.opener()
 
     # ---------- getting to the project ----------
 
@@ -312,6 +323,7 @@ class Flow:
         return out
 
     def make(self, job, files):
+        self.alive()
         self.ready()
         self.clear()
         video = job["step"] == "video"
@@ -372,19 +384,41 @@ def run(job, srv, flow):
             pass
 
 
+CTX = []
+
+
+def open_page(pw):
+    """The runner's own Chrome window. If it was closed, a new one opens with the same sign-in."""
+    ctx = CTX[0] if CTX else None
+    try:
+        if ctx:
+            return ctx.pages[0] if ctx.pages else ctx.new_page()
+    except Exception:
+        pass
+    if ctx:
+        try:
+            ctx.close()
+        except Exception:
+            pass
+        CTX.clear()
+        log("The runner's Chrome window was closed. Opening it again.")
+    opts = dict(headless=False, accept_downloads=True, no_viewport=True,
+                args=["--start-maximized", "--disable-blink-features=AutomationControlled"], ignore_default_args=["--enable-automation"])
+    try:
+        ctx = pw.chromium.launch_persistent_context(PROFILE, channel="chrome", **opts)
+    except Exception:
+        log("Google Chrome was not found, using the built-in browser instead.")
+        ctx = pw.chromium.launch_persistent_context(PROFILE, **opts)
+    CTX.append(ctx)
+    return ctx.pages[0] if ctx.pages else ctx.new_page()
+
+
 def main():
     srv = Server()
     log("Junry Studio runner starting. Server:", srv.url)
     with sync_playwright() as pw:
-        opts = dict(headless=False, accept_downloads=True, no_viewport=True,
-                    args=["--start-maximized", "--disable-blink-features=AutomationControlled"], ignore_default_args=["--enable-automation"])
-        try:
-            ctx = pw.chromium.launch_persistent_context(PROFILE, channel="chrome", **opts)
-        except Exception:
-            log("Google Chrome was not found, using the built-in browser instead.")
-            ctx = pw.chromium.launch_persistent_context(PROFILE, **opts)
-        page = ctx.pages[0] if ctx.pages else ctx.new_page()
-        flow = Flow(page)
+        flow = Flow(None, lambda: open_page(pw))
+        flow.alive()
         flow.ready()
         log("Ready. Waiting for jobs from Junry Studio. Leave this window and Chrome open.")
         quiet = 0
