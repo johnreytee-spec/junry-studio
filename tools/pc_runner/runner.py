@@ -328,6 +328,8 @@ class Flow:
 
 def run(job, srv, flow):
     log(f"Job #{job['id']}: {job['step']} ({job.get('ratio')})")
+    with open(os.path.join(WORK, f"{job['id']}-{job['step']}-job.json"), "w", encoding="utf-8") as f:
+        json.dump(job, f, indent=2, ensure_ascii=False)
     files = []
     for k, name in enumerate(job["images"]):
         dest = os.path.join(WORK, f"{job['id']}-{k}-{name}")
