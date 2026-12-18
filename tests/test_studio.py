@@ -636,3 +636,11 @@ def test_numbers_stay_above_the_reels_caption(m):
                 seen.clear(); D.compose(lay, d, picks, "Guide / Hearing"); assert seen and max(seen) <= 1660, (lay, max(seen))  # sprites carry up to 60 px of soft shadow
     finally:
         D.place = real
+
+
+def test_new_writing_style_drops_old_lines_once(m):
+    old = "Boss, ito ay lumang linya na hindi na dapat lumabas kasi luma na ang istilo nito, good luck sa atin!"
+    m.db.put("lines_new_tl", json.dumps([old])); m.db.put("lines_new", json.dumps([old])); m.db.put("lang", "tagalog")
+    assert m.writer.line() != old and m.db.get("writer_style") == m.writer.STYLE and m.db.jget("lines_new") == []
+    funny = [x for x in m.writer.LINES_TL + m.writer.LINES if re.search(r"joke|kape|ulam|pangsud-an|mister|bana|ex ko|nanay|gutom|nangaon", x, re.I)]
+    assert len(funny) >= 6 and all(m.writer.good(x) for x in m.writer.LINES_TL + m.writer.LINES)

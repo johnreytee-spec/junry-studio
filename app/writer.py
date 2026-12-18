@@ -4,14 +4,17 @@ from datetime import datetime
 from . import db, editor, looks, script
 
 log = logging.getLogger("writer")
-LINES = """Mga boss, basin mao na gyud ni, no? Sa ganahan mosabay ani, sabay lang. Kung dili ka ganahan, tan-awa lang.
-Mga boss, libre ra ni, wala ni bayad! Guide hearing karong adlawa. Sa ganahan mosabay, sabay lang ta, boss!
+LINES = """Mga boss, nangaon na mo? Ako wala pa, pero naa na ang guide hearing karong adlawa. Sabay lang ta, good luck!
+Madam, ayaw sa pakit-a sa imong bana ha? Naa na ang guide karon. Basin mao na ni, no? Good luck, madam!
+Boss, kung molusot ni, ilibre ko og kape ha? Joke ra! Libre ra ning guide karon. Sabay lang ta, good luck!
+Mga boss, kumusta mo? Ako napud ni, inyong amigo sa hearing. Naa na ang guide karon. Sabay lang ta, good luck!
+Boss, ayaw sa i-scroll! Naa na ang guide hearing karong adlawa. Basin mao na ni, no? Good luck, mga boss!
+Boss, kalingawan ra ni ha? Ayaw itaya ang pangsud-an! Naa na ang guide karon. Sabay lang ta, good luck!
+Mga boss, basin mao na gyud ni, no? Sa ganahan mosabay ani, sabay lang. Kung dili ka ganahan, tan-awa lang.
 Boss ug madam, basin karon na ni mogawas! Kung ganahan ka, sabay lang. Kung dili, tan-awa lang. Good luck, boss!
-Ayaw mo pailad anang nangayo og bayad, mga boss! Libre ra ning atoa. Sabay lang ta karon, good luck!
-Madam, guide hearing karong adlawa! Basin molusot gyud ni, no? Kung ganahan ka, sabay lang ta. Good luck, madam!
-Mga boss, naa tay bag-ong guide karon, bag-o pa gyud ni! Sa ganahan mosabay, sabay lang. Good luck, boss!
 Boss, molusotay ni, ha? Basin karon na gyud mogawas. Libre ra ni boss, tan-awa lang una. Good luck nato!""".splitlines()
 PASKO = """Mga boss, pinaskuhan ni nako sa imoha! Libre ra ni, wala ni bayad. Basin kusog mohatag karon kay Pasko!
+Mga boss, wala koy regalo, pero naa koy guide karong Pasko! Sabay lang ta, ha? Good luck, mga boss!
 Mga boss, basin kusog kaayo mohatag kay Pasko! Sa ganahan mosabay ani, sabay lang ta. Good luck, mga boss!""".splitlines()
 # How it really sounds: what is said in the sample Reels he chose. He can add to these on the Autopilot page.
 TALK = """Mga boss, basin mao na ni, mga boss, no? Sa ganahan mosabay ani mga boss, sabay lang. Kung dili ka ganahan, tan-awa lang.
@@ -21,20 +24,23 @@ Basin kusog kaayo mohatag kay Pasko baya ron. Good luck, mga boss!
 Boss, guide hearing karong adlawa! Molusotay ni, ha?
 Mga boss, pinaskuhan ni nako sa imoha! Kana boss, boom!
 Ayaw pa awahi boss, birada dayon!"""
-LINES_TL = """Hoy boss, saglit lang! Huwag mo munang i-scroll. Eto na ang hearing natin ngayon, kaya ilista mo na agad!
-Boss at madam, kanina pa ako naghihintay sa inyo! Eto na ang guide natin ngayon. Sana lumusot, good luck!
-Madam, kumusta ang araw mo? May dala akong guide para sa'yo. Kuha ka na ng papel at ballpen, bilis!
-Boss, alam kong ito ang hinahanap mo! Nandito na ang hearing ngayon. I-save mo na 'to bago mo makalimutan.
-Chill lang tayo boss, pampasaya lang 'to! Eto na ang guide ngayong araw. I-share mo na rin sa barkada.
-Handa na ba kayo, boss at madam? Eto na ang pinakahihintay ninyong hearing. Ilista na agad bago pa makalimutan!
-Hoy madam, tumigil ka muna sandali! Para sa'yo talaga ang guide na 'to. Sana lumusot tayo ngayon, good luck!
-Boss, kape muna tayo habang tinitingnan ang hearing ngayon! Simple lang 'to, ilista mo lang. Good luck sa atin!
-Maraming salamat sa suporta, boss at madam! May bago na naman tayong guide ngayon. Sana lumusot, good luck sa lahat!
-Boss, huwag mong palampasin ang guide natin ngayon! Pampasaya lang, huwag sosobra sa taya. Good luck sa ating lahat!""".splitlines()
-PASKO_TL = """Boss, pahabol sa Noche Buena! Eto na ang guide natin ngayon. Sana lumusot para may panghanda ang pamilya!
-Maagang pamasko para sa inyo, boss at madam! Eto na ang hearing natin ngayon. Ilista na agad, good luck!
-Merry Christmas madam! May regalo akong guide para sa'yo. Huwag mong palampasin, at sana lumusot tayo ngayong Pasko!""".splitlines()
+LINES_TL = """Boss, gising ka pa? Ako rin, kaya eto na ang hearing natin. Ilista mo na bago ka antukin ulit!
+Madam, pakitago muna kay mister 'to ha? Eto na ang guide natin ngayon. Sana lumusot, good luck sa atin!
+Boss, alam kong gutom ka na, pero silipin mo muna 'to. Eto na ang hearing ngayon. Tapos kain na tayo!
+Kumusta boss at madam? Ako ulit 'to, ang kakwentuhan ninyo sa hearing. Eto na ang guide natin ngayon, ilista na!
+Boss, huwag mo nang tanungin kung saan galing 'to. Basta eto na ang hearing ngayon. Pampasaya lang, good luck!
+Madam, sabi ng nanay ko mag-ipon daw ako. Kaya eto, nag-ipon ako ng guide para sa inyo. Good luck!
+Boss, may kape ka na ba? Upo ka muna, kwentuhan tayo. Eto na ang hearing natin ngayon. Good luck sa atin!
+Hoy boss, saglit lang! Huwag mo munang i-scroll. Eto na ang guide ngayon, ilista mo na bago ka makalimot!
+Boss, kapag lumusot 'to, libre mo ako ng kape ha? Joke lang! Eto na ang hearing natin ngayon. Good luck!
+Madam, pasensya na at late ako, ang traffic kanina. Pero eto na ang guide natin ngayon. Good luck sa atin!
+Boss, pampasaya lang 'to ha? Huwag itaya ang pang-ulam! Eto na ang hearing natin ngayon. Good luck sa lahat!
+Boss at madam, salamat sa pagbalik! Para kayong ex ko, laging bumabalik. Eto na ang hearing ngayon, good luck!""".splitlines()
+PASKO_TL = """Boss, habang hinihintay ang Noche Buena, eto muna ang guide natin. Sana lumusot para may hamon sa mesa!
+Madam, ninang ka ba? Ihanda na ang pamasko! Pero eto muna ang hearing natin ngayon. Good luck sa atin!
+Merry Christmas boss at madam! Wala akong regalo, pero eto ang guide natin ngayon. Ilista na, good luck!""".splitlines()
 TALK_TL = "\n".join(LINES_TL[:4] + PASKO_TL[:1])
+STYLE = "chat-2"  # when the built-in style changes, lines Astra wrote in the old style are dropped once
 PROMISE = re.compile(r"sigurado|segurado|garanti|guarant|sure ?(win|ball|na)|100|daog na gyud|modaog gyud|makadaog gyud|yaman|dato na|panalo (ka|na|tayo)", re.I)
 busy = threading.Lock()
 
@@ -52,6 +58,8 @@ def fills(x):
 def line():
     """One new line, at once. Asks Astra for more in the background when the batch runs low."""
     tl, box = db.get("lang") == "tagalog", looks.key("lines_new")
+    if db.get("writer_style") != STYLE:
+        db.put("lines_new", "[]"), db.put("lines_new_tl", "[]"), db.put("writer_style", STYLE)
     used, pool = db.jget("lines_used"), [x for x in db.jget(box) if good(x) and fills(x)]
     if pool:
         x = pool.pop(0)
@@ -86,9 +94,11 @@ This is exactly how it must sound. Study the rhythm, the slang and the word orde
 {json.dumps(talk, ensure_ascii=False)}
 {"He typed these himself, so trust them most: " + json.dumps(mine, ensure_ascii=False) if mine else ""}
 
-Write 20 new scripts, then be strict: read each one as a native speaker. Drop every one that sounds translated, formal, poetic, like a joke that needs explaining, or {"Bisaya" if tl else "Tagalog"}. Return only the best 10.
+Write 20 new scripts, then be strict: read each one as a native speaker. Drop every one that sounds translated, formal, poetic, like an ad, like a joke that needs explaining, or {"Bisaya" if tl else "Tagalog"}. Return only the best 10.
 Rules:
 - Exactly 17 to 20 words each, so he talks for the whole 10 seconds. Count them. Three or four short sentences: a hook that stops the scroll, then the hearing or guide is here, then a quick closing such as good luck or save this.
+- Conversational: he is chatting with a friend, not announcing. Ask them something, react, share a small everyday moment, then give the guide.
+- About one in three is lightly funny: an everyday joke Filipinos laugh at in Reels (kape, ulam, sweldo, traffic, antok, nanay, mister or misis, ex, "joke lang"). Warm and quick, never mean, never about losing money, never a promise to win. The rest are friendly and warm.
 - Short punchy sentences, spoken, not written. No long explanations.
 - Build from words that appear in the examples, or words just as common: {words}. When you are not sure a word is natural, use one from the examples instead.
 - Call the viewers only Boss or Madam, or both as "{"boss at madam" if tl else "boss ug madam"}". Never suki.
