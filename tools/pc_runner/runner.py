@@ -261,9 +261,9 @@ class Flow:
                 document.querySelectorAll('[data-jr-row]').forEach(e => delete e.dataset.jrRow);
                 row.dataset.jrRow = '1';
                 const text = row.innerText || '';
-                const pic = [...row.querySelectorAll('img')].some(i => /\\/asb\\//.test(i.currentSrc || i.src) && i.naturalWidth > 0);
-                const ready = video ? [...row.querySelectorAll('video')].some(v => v.currentSrc || v.src || v.querySelector('source')) || (pic && /play_circle/.test(text))
-                                    : pic;
+                // a full-size preview (not the small thumbnail of the starting picture) means it is finished
+                const pic = [...row.querySelectorAll('img')].some(i => /\\/asb\\//.test(i.currentSrc || i.src) && i.naturalWidth > 0 && i.getBoundingClientRect().width > 120);
+                const ready = pic || [...row.querySelectorAll('video')].some(v => v.currentSrc || v.src || v.querySelector('source'));
                 return {state: /(^|\\s)\\d{1,2}%(\\s|$)/.test(text) ? 'busy' : ready ? 'ready' : 'wait', text: text.slice(0, 300)};
             }""", video)
             if st["state"] == "ready":
