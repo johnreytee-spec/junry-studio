@@ -529,15 +529,17 @@ def burn(src, out, draw, picks, hook="", layout="sample", edit=None, theme="red"
     for k, (a, b) in enumerate(parts_in):
         fc += f"[0:v]trim={a:.3f}:{b:.3f},setpts=PTS-STARTPTS"
         if k % 2:  # every other piece sits a touch closer, so a cut reads as a new angle and not as a jump
-            fc += ",crop=trunc(iw/1.09/2)*2:trunc(ih/1.09/2)*2:(iw-ow)/2:(ih-oh)*0.3,scale=%d:%d" % (w, h)
+            fc += ",crop=trunc(iw/1.06/2)*2:trunc(ih/1.06/2)*2:(iw-ow)/2:(ih-oh)*0.3,scale=%d:%d:flags=lanczos" % (w, h)
         fc += f",setsar=1[v{k}];"
         if sound:
             fc += f"[0:a]atrim={a:.3f}:{b:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.015,afade=t=out:st={max(0, b - a - .015):.3f}:d=0.015[a{k}];"
     fc += "".join(f"[v{k}]" + (f"[a{k}]" if sound else "") for k in range(n)) + f"concat=n={n}:v=1:a={int(sound)}[cut]" + ("[snd];" if sound else ";")
-    fc += (f"[cut]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}:'clip(iw*{fx:.3f}-ow/2,0,iw-ow)':'clip(ih*{fy:.3f}-oh*0.48,0,ih-oh)',"
+    fc += (f"[cut]scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H}:'clip(iw*{fx:.3f}-ow/2,0,iw-ow)':'clip(ih*{fy:.3f}-oh*0.48,0,ih-oh)',"
           f"eq=brightness={e['brightness']:.3f}:contrast={e['contrast']:.3f}:saturation={e['saturation']:.3f}")
     # a quick punch-in on the first frames, then the editor's slow push
-    fc += f",scale=w='2*trunc({W}*(1+0.14*exp(-7*t)+{e['zoom']:.3f}*t/{total:.3f})/2)':h=-2:eval=frame,crop={W}:{H}"
+    fc += f",scale=w='2*trunc({W}*(1+0.06*exp(-7*t)+{e['zoom']:.3f}*t/{total:.3f})/2)':h=-2:eval=frame:flags=lanczos,crop={W}:{H}"
+    if not small:  # Flow gives 720p: bring back the edges a 1.5x enlargement softens, gently
+        fc += ",unsharp=5:5:0.55:5:5:0"
     if boxed:
         fc += ",pad=1080:1920:0:%d:0x%02x%02x%02x" % (y0, *designs.edge(layout, theme))
     fc += "[b];[b][1:v]overlay=0:0[o0]"
@@ -559,7 +561,7 @@ def burn(src, out, draw, picks, hook="", layout="sample", edit=None, theme="red"
     if sound or music:
         maps += ["-map", "[a]", "-c:a", "aac", "-b:a", "160k"]
     try:
-        run(["ffmpeg", "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats", "-i", src, *[x for f in files_in for x in ("-i", f)], "-filter_complex", fc, *maps, "-c:v", "libx264", "-preset", "ultrafast" if small else "veryfast", "-crf", "24" if small else "18",
+        run(["ffmpeg", "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats", "-i", src, *[x for f in files_in for x in ("-i", f)], "-filter_complex", fc, *maps, "-c:v", "libx264", "-preset", "ultrafast" if small else "slow", "-crf", "24" if small else "17",
                         "-movflags", "+faststart", out], total, on)
     finally:
         for f in files:
