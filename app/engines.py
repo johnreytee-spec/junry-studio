@@ -157,6 +157,25 @@ def swap(v, photos, engine, on_paid):
     return n
 
 
+RATIOS = {"1:1": 1, "4:5": .8, "5:4": 1.25, "3:4": .75, "4:3": 4 / 3, "2:3": 2 / 3, "3:2": 1.5, "9:16": 9 / 16, "16:9": 16 / 9}
+
+
+def photo(v, photos, prompt, on_paid):
+    """Face swap on a still photo with Nano Banana Pro. The output keeps the shape of the photo."""
+    from PIL import Image
+    w, h = Image.open(path(v["src"])).size
+    shape = min(RATIOS, key=lambda k: abs(RATIOS[k] - w / h))
+    n, p = new(v["id"], "png", "photo")
+    on_paid(USD_STILL, 0)
+    r = _find(_post({"model": db.get("image_model"), "input": [{"type": "text", "text": prompt}, _img(path(v["src"])), *(_img(path(x)) for x in photos[:4])],
+                     "response_format": {"type": "image", "aspect_ratio": shape, "image_size": "2K"}}), "image")
+    if not r or not r.get("data"):
+        raise EngineError("Nano Banana returned no picture. Google may have blocked this photo. Try another photo or add a note.")
+    with open(p, "wb") as f:
+        f.write(base64.b64decode(r["data"]))
+    return n
+
+
 def reel_host(url):
     u = urlparse(url)
     h = (u.hostname or "").lower()

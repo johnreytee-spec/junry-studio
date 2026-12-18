@@ -50,7 +50,7 @@ document.querySelectorAll('dialog').forEach(d => {
   if (d.dataset.back) d.addEventListener('close', () => history.replaceState(null, '', d.dataset.back));
   if ('auto' in d.dataset) d.showModal();
 });
-document.querySelectorAll('input[type=file][name=images]').forEach(i => i.onchange = () => {
+document.querySelectorAll('input[type=file][name=images],input[type=file][name=photo]').forEach(i => i.onchange = () => {
   const box = i.closest('form').querySelector('.prev'); box.replaceChildren();
   [...i.files].slice(0, 10).forEach(f => { const m = new Image(); m.alt = f.name; m.src = URL.createObjectURL(f); box.append(m); });
 });

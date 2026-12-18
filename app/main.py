@@ -58,10 +58,10 @@ def headers(r):
 
 @app.context_processor
 def common():
-    n = {r["s"]: r["n"] for r in db.rows("SELECT kind='swap' s, COUNT(*) n FROM videos WHERE status IN ('still_review','waiting_flow','review','choosing') GROUP BY s")}
+    n = {r["s"]: r["n"] for r in db.rows("SELECT CASE kind WHEN 'swap' THEN 1 WHEN 'photo' THEN 2 ELSE 0 END s, COUNT(*) n FROM videos WHERE status IN ('still_review','waiting_flow','review','choosing') GROUP BY s")}
     st = setup_steps()
     left = sum(not x["ok"] and not x.get("optional") for x in st)
-    return dict(wide=designs.wide, nav=dict(home=n.get(0, 0), swap=n.get(1, 0), settings=left), setup_done=sum(x["ok"] for x in st), setup_all=len(st), csrf=session.get("csrf"), LABEL=LABEL, when=worker.when, running=db.flag("running"), test_mode=db.flag("test_mode"), tg_bot=db.get("tg_bot"), loads=json.loads, stamp=stamp())
+    return dict(wide=designs.wide, nav=dict(home=n.get(0, 0), swap=n.get(1, 0), faceswap=n.get(2, 0), settings=left), setup_done=sum(x["ok"] for x in st), setup_all=len(st), csrf=session.get("csrf"), LABEL=LABEL, when=worker.when, running=db.flag("running"), test_mode=db.flag("test_mode"), tg_bot=db.get("tg_bot"), loads=json.loads, stamp=stamp())
 
 
 def stamp():
@@ -138,7 +138,7 @@ def lists(where):
 
 @app.get("/")
 def home():
-    d = lists("kind!='swap'")
+    d = lists("kind NOT IN ('swap','photo')")
     engine, sec = worker.script_engine(), int(db.get("duration"))
     cost = "Uses your Higgsfield credits" if engine == "hf" else f"About ${engines.USD_STILL + engines.USD_SECOND * sec:.2f} per video, charged by Google"
     mode = session.pop("mode", "") or ("flow" if engine == "" else "auto")
@@ -323,6 +323,30 @@ def swap():
     return back(f"Added to the queue as #{i}.", to="/swap")
 
 
+@app.get("/faceswap")
+def faceswap_page():
+    return render_template("faceswap.html", page="faceswap", key=bool(db.get("gemini_key")), me=db.get("lotto_avatar"), usd=engines.USD_STILL, **lists("kind='photo'"))
+
+
+@app.post("/faceswap")
+def faceswap():
+    a = next((x for x in avatars() if str(x["id"]) == request.form.get("avatar") and x["images"]), None)
+    f = request.files.get("photo")
+    if not a:
+        return back("Choose a character.", "bad", to="/faceswap")
+    if not request.form.get("consent"):
+        return back("Tick the box to confirm you may use this photo.", "bad", to="/faceswap")
+    try:
+        im = ImageOps.exif_transpose(Image.open(f.stream)).convert("RGB")
+    except Exception:
+        return back("That file is not a photo. Use JPG, PNG, WEBP or HEIC.", "bad", to="/faceswap")
+    im.thumbnail((2048, 2048))
+    n, p = engines.new(0, "jpg", "up")
+    im.save(p, quality=92)
+    i = worker.add_photo(a["id"], n, request.form.get("notes", ""))
+    return back(f"Added as #{i}. It takes about a minute.", to="/faceswap")
+
+
 @app.post("/rejected/delete")
 def delete_rejected():
     swaps = request.form.get("swap") == "1"
@@ -333,7 +357,7 @@ def delete_rejected():
 @app.post("/videos/<int:i>/<act>")
 def act(i, act):
     v = db.video(i) or abort(404)
-    to = "/swap" if v["kind"] == "swap" else "/"
+    to = {"swap": "/swap", "photo": "/faceswap"}.get(v["kind"], "/")
     if act in ("approve", "now"):
         if v["status"] == "review" and "caption" in request.form:
             db.upd(i, caption=request.form["caption"].strip())

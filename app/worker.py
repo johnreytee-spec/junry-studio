@@ -147,6 +147,12 @@ def recreate(i, notes="", layout=""):
         return "The draw for this hint is over."
     if v["kind"] == "swap" and not (v["src"] or v["url"]):
         return "The source video is gone. Add the Reel again."
+    if v["kind"] == "photo":
+        if not v["src"]:
+            return "The photo is gone. Upload it again."
+        if v["file"] and os.path.exists(engines.path(v["file"])):
+            os.remove(engines.path(v["file"]))
+        return "Swapping again" + (" with your notes." if notes.strip() else ".") if db.move(i, v["status"], "queued", notes=notes.strip()[:300], error="", tries=0, retry_at=0, file="") else "This can no longer be recreated."
     notes, change = notes.strip()[:800], {}
     if layout == "new":  # only when he asks for a surprise
         change = dict(theme=theme(), layout=lotto.R.choice([k for k in designs.ALL if designs.wide(k) == designs.wide(v["layout"]) and k != v["layout"] and designs.SEASONAL.get(k, 0) in (0, datetime.now(tz()).month)]))
@@ -313,7 +319,7 @@ def pick_job():
             continue
         if v["kind"] == "lotto" and not v["still_ok"] and not v["still"]:
             return v  # stills have their own limit of two per script
-        if full and not v["raw"] and not v["request_id"]:
+        if full and not v["raw"] and not v["request_id"] and v["kind"] != "photo":
             continue
         if v["kind"] == "swap" and not db.flag("test_mode") and not db.get("hf_ok"):
             continue
@@ -342,7 +348,41 @@ def finish_lotto(v):
     db.upd(v["id"], file=name, edit_note=f"{said} {note}".strip(), music=(edit.get("music") or {}).get("id", ""))
 
 
+def make_photo(v):
+    i = v["id"]
+    if not db.move(i, "queued", "generating"):
+        return
+    db.upd(i, engine="omni", is_test=0, error="")
+    try:
+        av = [a for a in (db.avatar(x) for x in json.loads(v["avatars"])) if a and a["images"]]
+        if not av:
+            raise EngineError("The character for this photo has no photo.")
+        if not db.get("gemini_key"):
+            raise EngineError("Add your Google Gemini key in Setup first, then press Recreate.")
+        db.upd(i, prompt=looks.photo_prompt(v["notes"]))
+        stage(i, "Swapping the face with Nano Banana Pro", 3, 97, 40)
+        name = engines.photo(db.video(i), av[0]["images"], db.video(i)["prompt"], payer(v, "photo", False))
+        PROGRESS.pop(i, None)
+        db.move(i, "generating", "review", file=name, tries=0)
+    except Exception as e:
+        PROGRESS.pop(i, None)
+        if not isinstance(e, EngineError):
+            log.exception("photo %s", i)
+        msg = str(e) if isinstance(e, EngineError) else f"Unexpected error ({type(e).__name__}). Details are in the server log."
+        tries = v["tries"] + 1
+        if getattr(e, "retry", False) and tries <= 3:
+            db.move(i, "generating", "queued", tries=tries, retry_at=time.time() + 120 * 2 ** tries, error=msg)
+        else:
+            db.move(i, "generating", "failed", error=msg)
+
+
+def add_photo(aid, src, notes=""):
+    return db.add(kind="photo", status="queued", avatars=json.dumps([aid]), src=src, notes=notes.strip()[:300], title="Face swap")
+
+
 def make(v):
+    if v["kind"] == "photo":
+        return make_photo(v)
     i, test, seconds = v["id"], db.flag("test_mode"), int(db.get("duration"))
     if v["kind"] == "script":
         test = False  # Go makes the real thing; test mode only keeps it from being posted

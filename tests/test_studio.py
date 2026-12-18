@@ -644,3 +644,21 @@ def test_new_writing_style_drops_old_lines_once(m):
     assert m.writer.line() != old and m.db.get("writer_style") == m.writer.STYLE and m.db.jget("lines_new") == []
     funny = [x for x in m.writer.LINES_TL + m.writer.LINES if re.search(r"joke|kape|ulam|pangsud-an|mister|bana|ex ko|nanay|gutom|nangaon", x, re.I)]
     assert len(funny) >= 6 and all(m.writer.good(x) for x in m.writer.LINES_TL + m.writer.LINES)
+
+
+def test_face_swap_photo(m):
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    csrf = re.search(r'name="csrf" value="([^"]+)', c.get("/faceswap").text)[1]
+    assert "Face swap" in c.get("/").text
+    r = c.post("/faceswap", data={"csrf": csrf, "avatar": "1", "notes": "make him smile", "photo": (io.BytesIO(PNG), "me.png")}, content_type="multipart/form-data")
+    assert "permission" in c.get("/faceswap").text and not m.db.rows("SELECT id FROM videos WHERE kind='photo'")  # no consent, nothing added
+    c.post("/faceswap", data={"csrf": csrf, "avatar": "1", "consent": "on", "notes": "make him smile", "photo": (io.BytesIO(PNG), "me.png")}, content_type="multipart/form-data")
+    v = last(m); assert v["kind"] == "photo" and v["status"] == "queued"
+    i = v["id"]; m.worker.make(m.db.video(i))
+    v = m.db.video(i); assert v["status"] == "review", v["error"] and v["file"].endswith(".png") and "make him smile" in v["prompt"]
+    body = json.loads([r for p, r in S["calls"] if p.endswith("/interactions")][-1])
+    assert body["model"] == "gemini-3-pro-image" and body["response_format"]["aspect_ratio"] == "9:16" and len([x for x in body["input"] if x["type"] == "image"]) == 2
+    page = c.get("/faceswap").text
+    assert f"/media/{v['file']}" in page and "Download" in page and "3D" not in page.split("Face swap")[-1][:200]
+    assert f"#{v['id']}" not in c.get("/").text.split("For your approval")[-1] if "For your approval" in c.get("/").text else True
+    c.post(f"/videos/{i}/recreate", data={"csrf": csrf, "notes": "no glasses"}); assert m.db.video(i)["status"] == "queued" and m.db.video(i)["notes"] == "no glasses"

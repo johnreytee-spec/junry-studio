@@ -102,7 +102,7 @@ FILM = {
     "inside": dict(
         name="indoor, steady camera with changing angles", how="Filmed indoors like a small real production: the phone stands on a table or a friend holds it steady. He never holds a phone. Calm framing, warm indoor light, a foreground object slightly out of focus at the edge of some shots.",
         still="Filmed by someone else from across the table or counter, steady and level, warm indoor light. He is not holding a phone",
-        cuts=[("steady medium shot from across the table or counter", "closer medium shot from a slightly different height with a blurred foreground object at the edge, {act}", "tight close-up, shallow depth of field, he leans in on his elbows"),
+        cuts=[("steady medium shot from across the table or counter", "closer medium shot from a slightly different height with a sharp foreground object at the edge, {act}", "tight close-up, background still sharp and detailed, he leans in on his elbows"),
               ("wide establishing shot of the room with him settled in it, already facing the camera", "medium shot from slightly above, {act}", "steady close-up, warm smile, the room busy behind him"),
               ("slow short slide past a foreground object that reveals him", "straight-on medium shot, {act}", "close-up, he nods and laughs softly")]),
     "car": dict(
@@ -170,8 +170,12 @@ def still_prompt(look, n_photos, notes="", wide=True):
         "Framing: " + ("medium shot from the waist up, centered, some room around him" if wide else "waist up, centered, head in the upper half, lower third kept simple") +
         ". Eyes to camera, mouth slightly open as if about to speak, friendly and excited.",
         "Candid, like a frame from a real phone video: natural light, natural texture, relaxed posture caught mid-movement, believable hands, correct fingers. The background has real depth and everyday activity, like a place in use, never a flat backdrop.",
-        "No readable text, signs, numbers, captions, logos or watermark. Nothing covering the face. Other people only small and out of focus.",
+        SHARP,
+        "No readable text, signs, numbers, captions, logos or watermark. Nothing covering the face. Other people only small, in the background.",
         f"Correction from the owner: {notes}" if notes else ""] if x)
+
+
+SHARP = "Deep focus like a phone camera: the background is sharp and detailed, no blur, no bokeh, no portrait mode."
 
 
 RULES = """Multi-shot: cut between different camera angles in every video, never one static shot.
@@ -217,9 +221,17 @@ def video_prompt(script, avatar, seconds, lang, notes="", look=None, point=True)
         "He does not say any numbers. He only points down toward the bottom of the frame, which stays empty." if point else "",
         "No dead air: he is already talking in the first half second and keeps going, each sentence runs straight into the next with only a quick breath. He points while he is talking, never in silence, and is still smiling or laughing when the clip ends.",
         "Sound: his voice up front as a phone would record it in that place, with the real ambience of the place under it. No music.",
+        SHARP,
         "Always follow:\n" + "\n".join("- " + r for r in rules()) if rules() else "",
         f"Correction from the owner: {notes}" if notes else "",
         "No text, subtitles, numbers, logos or watermark on screen."] if x)
+
+
+def photo_prompt(notes=""):
+    return ("Edit the first image. The other images all show one person; if one is a character sheet with several panels, use it only to learn how he looks. "
+            "Give the main person in the first image this person's face and head: the same face shape, eyes, nose, mouth, skin tone, facial hair, hairstyle and glasses as in the other images. "
+            "Keep everything else in the first image exactly as it is: the pose, body, clothes, hands, background, light, colors, camera angle and framing. "
+            "Match the light and skin texture so it looks like one real, untouched photo. Do not blur the background. Output one photo, never a grid or a sheet." + (f" {notes}" if notes else ""))
 
 
 def swap_prompt(avatars, notes=""):
