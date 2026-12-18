@@ -10,5 +10,10 @@ if not defined PY (
   pause
   exit /b
 )
+:again
 "%PY%" runner.py
-pause
+if %errorlevel%==3 exit /b
+echo.
+echo The runner stopped. It starts again in 15 seconds. Close this window to turn it off.
+timeout /t 15 /nobreak >nul
+goto again

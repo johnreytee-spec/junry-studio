@@ -385,6 +385,57 @@ def run(job, srv, flow):
 
 
 CTX = []
+LOCK = []
+
+
+def one_runner():
+    """Only one runner at a time: a second click on the desktop icon just says it is already on."""
+    f = open(os.path.join(WORK, "runner.lock"), "a+")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        print("The Junry Studio runner is already on. You can close this window.", flush=True)
+        time.sleep(4)
+        sys.exit(3)
+    LOCK.append(f)
+
+
+def stay_awake():
+    """While the runner is on, Windows does not put the PC to sleep (the screen can still turn off), so the 5 AM videos get made."""
+    if os.name == "nt":
+        try:
+            import ctypes
+            ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
+        except Exception as e:
+            log("Could not keep the PC awake:", e)
+
+
+def icons():
+    """Once: a desktop icon to turn the runner on, and the same in Startup so it turns on by itself when Windows starts."""
+    if os.name != "nt" or CFG.get("icons"):
+        return
+    import subprocess
+    bat = os.path.join(HERE, "2 Start runner.bat")
+    ps = ("$s=New-Object -ComObject WScript.Shell;"
+          "foreach($d in @([Environment]::GetFolderPath('Desktop'),[Environment]::GetFolderPath('Startup'))){"
+          "$l=$s.CreateShortcut((Join-Path $d 'Junry Studio Runner.lnk'));"
+          f"$l.TargetPath='{bat}';$l.WorkingDirectory='{HERE}';$l.WindowStyle=7;"
+          "$l.IconLocation=\"$env:SystemRoot\\System32\\shell32.dll,137\";"
+          "$l.Description='Turns on the Junry Studio runner (Google Flow on this PC)';$l.Save()}")
+    try:
+        subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps], check=True, timeout=60,
+                       capture_output=True)
+        CFG["icons"] = 1
+        save_cfg()
+        log("Added the 'Junry Studio Runner' icon to your desktop. It also turns on by itself when Windows starts.")
+    except Exception as e:
+        log("Could not add the desktop icon:", e)
 
 
 def open_page(pw):
@@ -414,8 +465,11 @@ def open_page(pw):
 
 
 def main():
+    one_runner()
     srv = Server()
     log("Junry Studio runner starting. Server:", srv.url)
+    stay_awake()
+    icons()
     with sync_playwright() as pw:
         flow = Flow(None, lambda: open_page(pw))
         flow.alive()
