@@ -97,7 +97,7 @@ class Flow:
                     nap(0.6, 1)
             new = p.get_by_role("button", name=re.compile("New project", re.I))
             if not new.count() and "flow.google.com" in p.url:
-                tab = p.get_by_role("button", name=re.compile(r"Projects\s*$"))
+                tab = p.locator('[role=tab], button').filter(has_text=re.compile(r"Projects\s*$"))
                 if tab.count() and tab.first.is_visible():
                     tab.first.click()
                     nap(1.5, 2.5)
