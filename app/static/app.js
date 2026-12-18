@@ -234,3 +234,17 @@ if (hit) { for (let d = hit.closest('details'); d; d = d.parentElement.closest('
 
 // Show how many songs were chosen
 document.querySelectorAll('input[type=file][name=songs],input[type=file][name=reels]').forEach(i => i.onchange = () => { i.closest('label').querySelector('span').textContent = i.files.length === 1 ? i.files[0].name : `${i.files.length} files chosen`; });
+
+// Face swap: Automatic with the Gemini key, or made by hand in Google Flow
+const fs = document.getElementById('fswap');
+if (fs) {
+  const up = () => {
+    const flow = fs.elements.mode.value === 'flow', a = fs.querySelector('[name=avatar]:checked'), n = document.getElementById('fsnotes').value.trim();
+    fs.querySelectorAll('[data-fs]').forEach(e => e.hidden = e.dataset.fs !== (flow ? 'flow' : 'auto'));
+    fs.elements.photo.required = !flow; fs.elements.result.required = flow;
+    document.getElementById('fsgo').textContent = flow ? 'Save the result' : 'Swap face';
+    document.getElementById('fsprompt').value = fs.dataset.prompt + (n ? ' ' + n : '');
+    const l = document.getElementById('fsphoto'); if (a) { l.href = a.dataset.photo; l.hidden = false; } else l.hidden = true;
+  };
+  fs.addEventListener('input', up); fs.addEventListener('change', up); up();
+}

@@ -133,3 +133,6 @@ button:not(:disabled):active,.btn:active{transform:translateY(4px)}.swapform{gri
 /* phone on its side */
 @media(max-height:500px){.job[data-job]{position:static}}
 @media(max-height:500px) and (min-width:721px){.rail{inset:8px auto 8px calc(8px + var(--sl));padding:8px;width:100px}.rail .prog{display:none!important}.links{gap:4px}.links a{padding:2px;font-size:.74rem;gap:1px}.links img{width:28px;height:28px}.rail em{top:2px;right:4px;min-width:20px;height:20px;padding:0 5px;font-size:.72rem}.studio{min-height:0}.phone{flex:none;height:340px;max-height:none}}
+
+.fsflow{display:grid;gap:10px;padding:16px;border-radius:22px;background:#f6f3ff;box-shadow:var(--in)}.fsflow .how{margin:0}.fsflow textarea{font-size:.9rem}.fsflow .drop{background:#fff}
+@media(min-width:1000px){.fsflow{grid-column:1/-1}}

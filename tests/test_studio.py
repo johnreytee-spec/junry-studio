@@ -662,3 +662,17 @@ def test_face_swap_photo(m):
     assert f"/media/{v['file']}" in page and "Download" in page and "3D" not in page.split("Face swap")[-1][:200]
     assert f"#{v['id']}" not in c.get("/").text.split("For your approval")[-1] if "For your approval" in c.get("/").text else True
     c.post(f"/videos/{i}/recreate", data={"csrf": csrf, "notes": "no glasses"}); assert m.db.video(i)["status"] == "queued" and m.db.video(i)["notes"] == "no glasses"
+
+
+def test_face_swap_by_hand_in_flow(m):
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    page = c.get("/faceswap").text; csrf = re.search(r'name="csrf" value="([^"]+)', page)[1]
+    m.db.put("gemini_key", "")
+    assert 'value="flow" checked' in c.get("/faceswap").text and "Copy prompt" in page
+    c.post("/faceswap", data={"csrf": csrf, "mode": "flow", "avatar": "1", "consent": "on"}, content_type="multipart/form-data")
+    assert not m.db.rows("SELECT id FROM videos WHERE kind='photo'")  # no result, nothing saved
+    c.post("/faceswap", data={"csrf": csrf, "mode": "flow", "avatar": "1", "consent": "on", "result": (io.BytesIO(PNG), "flow.png")}, content_type="multipart/form-data")
+    v = last(m); assert v["kind"] == "photo" and v["status"] == "review" and v["engine"] == "flow" and v["file"].endswith(".jpg") and not S["calls"]
+    page = c.get("/faceswap").text
+    assert f"/media/{v['file']}" in page and "See the original" not in page and f"/videos/{v['id']}/recreate" not in page
+    c.post(f"/videos/{v['id']}/delete", data={"csrf": csrf}); assert m.db.video(v["id"])["status"] == "deleted"

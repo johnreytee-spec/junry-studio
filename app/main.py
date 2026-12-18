@@ -325,24 +325,44 @@ def swap():
 
 @app.get("/faceswap")
 def faceswap_page():
-    return render_template("faceswap.html", page="faceswap", key=bool(db.get("gemini_key")), me=db.get("lotto_avatar"), usd=engines.USD_STILL, **lists("kind='photo'"))
+    key = bool(db.get("gemini_key"))
+    return render_template("faceswap.html", page="faceswap", key=key, mode="auto" if key and db.get("fs_mode") == "auto" else "flow", prompt=worker.looks.photo_prompt(),
+                           me=db.get("lotto_avatar"), usd=engines.USD_STILL, **lists("kind='photo'"))
+
+
+def save_photo(f):
+    """Any phone photo, saved upright as JPEG. None when it is not a picture."""
+    if not f or not f.filename:
+        return None
+    try:
+        im = ImageOps.exif_transpose(Image.open(f.stream)).convert("RGB")
+    except Exception:
+        return None
+    im.thumbnail((2048, 2048))
+    n, p = engines.new(0, "jpg", "up")
+    im.save(p, quality=92)
+    return n
 
 
 @app.post("/faceswap")
 def faceswap():
     a = next((x for x in avatars() if str(x["id"]) == request.form.get("avatar") and x["images"]), None)
-    f = request.files.get("photo")
+    flow = request.form.get("mode") == "flow"
     if not a:
         return back("Choose a character.", "bad", to="/faceswap")
     if not request.form.get("consent"):
         return back("Tick the box to confirm you may use this photo.", "bad", to="/faceswap")
-    try:
-        im = ImageOps.exif_transpose(Image.open(f.stream)).convert("RGB")
-    except Exception:
+    db.put("fs_mode", "flow" if flow else "auto")
+    src = save_photo(request.files.get("photo"))
+    if flow:
+        res = save_photo(request.files.get("result"))
+        if not res:
+            return back("Choose the finished photo from Flow. Use JPG, PNG, WEBP or HEIC.", "bad", to="/faceswap")
+        i = db.add(kind="photo", status="review", engine="flow", avatars=json.dumps([a["id"]]), src=src or "", file=res, notes=request.form.get("notes", "").strip()[:300], title="Face swap")
+        return back(f"Saved as #{i}.", to="/faceswap")
+    if not src:
         return back("That file is not a photo. Use JPG, PNG, WEBP or HEIC.", "bad", to="/faceswap")
-    im.thumbnail((2048, 2048))
-    n, p = engines.new(0, "jpg", "up")
-    im.save(p, quality=92)
+    n = src
     i = worker.add_photo(a["id"], n, request.form.get("notes", ""))
     return back(f"Added as #{i}. It takes about a minute.", to="/faceswap")
 
