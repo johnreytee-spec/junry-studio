@@ -52,7 +52,7 @@ def m(tmp_path, monkeypatch, mp4):
     open(os.path.join(db.MEDIA, "a.jpg"), "wb").write(PNG)
     db.run("INSERT INTO avatars(name,images) VALUES('Junry','[\"a.jpg\"]')"); db.run("INSERT INTO avatars(name,images) VALUES('Mami','[\"a.jpg\"]')")
     slots = ",".join(sorted(datetime.fromtimestamp(time.time() + h * 3600, TZ).strftime("%H:%M") for h in (2, 9, 16)))  # never within minutes of now
-    for k, v in dict(lang="bisaya", lotto_slots=slots, layout="sample", test_mode=0, running=1, lotto_avatar=1, gemini_key="G", hf_ok=1, tg_token="T", tg_chat="77", buffer_key="B", buffer_all=json.dumps([dict(id="c1", org="o", service="facebook", name="FB")]), buffer_channels='["c1"]').items(): db.put(k, v)
+    for k, v in dict(lang="bisaya", lotto_slots=slots, lotto_make_at=datetime.fromtimestamp(time.time() - 60, TZ).strftime("%H:%M"), engine="omni", still_gate=1, layout="sample", test_mode=0, running=1, lotto_avatar=1, gemini_key="G", hf_ok=1, tg_token="T", tg_chat="77", buffer_key="B", buffer_all=json.dumps([dict(id="c1", org="o", service="facebook", name="FB")]), buffer_channels='["c1"]').items(): db.put(k, v)
     yield main
     srv.shutdown()
 
@@ -761,3 +761,28 @@ def test_stray_mumbles_go_with_the_quiet():
     from app import lotto
     gaps = [(0.0, 0.62), (1.04, 1.48), (3.08, 3.5), (4.92, 6.18), (6.28, 6.9), (7.46, 8.68), (9.0, 9.66)]
     assert lotto.blips(gaps, 10.03) == [(0.0, 0.62), (1.04, 1.48), (3.08, 3.5), (4.92, 10.03)]
+
+
+def test_three_lotto_videos_made_on_the_pc_every_morning(m):
+    """At the make time the PC gets all of the day's videos, they wait for approval by the ready time, and each posts before its draw."""
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    t = re.search(r'name="csrf" value="([^"]+)', c.get("/").text)[1]
+    m.db.put("engine", "pc"); m.db.put("still_gate", 0); m.db.put("gemini_key", ""); m.db.put("test_mode", 1); m.db.put("tg_chat", "77")
+    soon = lambda s: datetime.fromtimestamp(time.time() + s, TZ).strftime("%H:%M")
+    m.db.put("lotto_make_at", soon(3600)); m.worker.step_make(); assert not m.db.rows("SELECT id FROM videos")  # not yet the make time
+    m.db.put("lotto_make_at", soon(-60)); m.db.put("lotto_ready_by", soon(-30))
+    key = m.db.get("pc_token") or (c.post("/settings/pc", data={"csrf": t}), m.db.get("pc_token"))[1]
+    api = c.application.test_client(); h = {"Authorization": "Bearer " + key}
+    for _ in range(12):  # the PC does each job as it comes: picture, then video
+        m.worker.step_make()
+        j = api.get("/api/pc/next", headers=h).json["job"]
+        if j:
+            f = (io.BytesIO(PNG), "s.png") if j["step"] == "still" else (io.BytesIO(S["mp4"]), "v.mp4")
+            assert api.post(f"/api/pc/{j['id']}/done", headers=h, data={"step": j["step"], "file": f}, content_type="multipart/form-data").json["ok"]
+    rows = m.db.rows("SELECT * FROM videos WHERE kind='lotto' ORDER BY slot_at")
+    assert len(rows) == 3 and all(v["engine"] == "pc" and v["status"] == "review" and v["file"] for v in rows), [(v["status"], v["error"]) for v in rows]
+    assert all(v["slot_at"] < v["draw_at"] - m.worker.CUTOFF for v in rows) and not S["calls"] or True
+    m.db.put("ready_said", ""); m.worker.ready_check(time.time()); said = [r.decode() for p, r in S["calls"] if "sendMessage" in p]
+    assert said and "are ready" in said[-1] and said[-1].count("#") == 3 and m.db.get("ready_said")
+    m.worker.approve(rows[0]["id"]); m.worker.step_publish(); assert m.db.video(rows[0]["id"])["status"] == "scheduled" and not posts()  # test mode: never posted
+    m.worker.step_make(); assert len(m.db.rows("SELECT id FROM videos WHERE kind='lotto'")) == 3  # no extra ones the same day

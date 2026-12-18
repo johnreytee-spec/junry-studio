@@ -1,4 +1,4 @@
-import hmac, io, json, logging, os, secrets, subprocess, threading, time, uuid
+import hmac, io, json, logging, os, re, secrets, subprocess, threading, time, uuid
 from datetime import datetime
 from flask import Flask, abort, flash, redirect, render_template, request, send_from_directory, session, url_for
 from PIL import Image, ImageOps
@@ -697,6 +697,10 @@ def save_settings(part):
         if not a:
             return ok("Set at least one time for lotto videos.", "bad")
         db.put("lotto_slots", a)
+        for k in ("lotto_make_at", "lotto_ready_by"):
+            t = f.get(k, "").strip()
+            if re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t):
+                db.put(k, t)
     elif part == "reel":
         try:
             db.put("reel_slots", parse_times(f.getlist("reel")))

@@ -7,7 +7,7 @@ MEDIA = os.path.join(DATA, "media")
 
 def defaults():
     from . import looks, writer
-    return {"running": "0", "test_mode": "1", "lotto_on": "1", "lotto_avatar": "", "engine": "omni", "still_gate": "1",
+    return {"running": "0", "test_mode": "1", "lotto_on": "1", "lotto_avatar": "", "engine": "pc", "still_gate": "0", "lotto_make_at": "05:00", "lotto_ready_by": "09:00",
             "duration": "10", "lotto_slots": "10:00,15:00,18:30", "reel_slots": "12:00,20:30", "daily_cap": "8", "max_credits": "80",
             "num_style": "spanish", "point": "1", "no_dead_air": "1", "lang": "tagalog", "layout": "mix", "color": "mix", "hooks": looks.HOOKS, "talk_tl": writer.TALK_TL, "lines_new_tl": "[]", "tags": looks.TAGS, "ai_tag": "1", "timezone": "Asia/Manila", "gemini_key": "",
             "omni_model": "gemini-omni-1.2-flash", "image_model": "gemini-3-pro-image",
@@ -57,6 +57,9 @@ def init():
         for k in ("pc_claimed", "pc_sec"):
             if k not in have:
                 c.execute(f"ALTER TABLE videos ADD COLUMN {k} REAL DEFAULT 0")
+        if not c.execute("SELECT 1 FROM settings WHERE k='auto_morning'").fetchone():  # once: the day's three are made on his PC each morning, no picture check in between
+            for k, v in (("engine", "pc"), ("still_gate", "0"), ("auto_morning", "1")):
+                c.execute("INSERT OR REPLACE INTO settings(k,v) VALUES(?,?)", (k, v))
 
 
 def get(k):

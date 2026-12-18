@@ -84,8 +84,6 @@ def missing():
     if db.flag("lotto_on"):
         if not lotto_avatar():
             m.append("me")
-        if not test and db.get("engine") == "pc" and not pc_online():
-            m.append("pc")
         if not test and db.get("engine") in ("omni", "flow") and not db.get("gemini_key"):
             m.append("gemini")
         if not test and db.get("engine") == "hf" and not db.get("hf_ok"):
@@ -273,22 +271,52 @@ def hook(layout="sample"):
     return lotto.R.choice([x for x in h if x not in last] or h or [""])
 
 
+def clock(k, default):
+    try:
+        h, m = map(int, (db.get(k) or default).split(":"))
+    except ValueError:
+        h, m = map(int, default.split(":"))
+    return datetime.now(tz()).replace(hour=h, minute=m, second=0, microsecond=0).timestamp()
+
+
 def plan():
-    """One lotto video per posting time, prepared up to a day ahead."""
+    """Every morning at the make time, one lotto video for each of the day's posting times (before the 2 PM, 5 PM and 9 PM draws),
+    so all of them wait for his approval by the ready time."""
     if not db.flag("lotto_on"):
         return
-    for t in upcoming("lotto_slots", len(times("lotto_slots")), time.time() + 1500):
-        if t > time.time() + 86400 or db.one("SELECT id FROM videos WHERE kind='lotto' AND slot_at=?", t):
+    now, start = time.time(), clock("lotto_make_at", "05:00")
+    if now < start:
+        start -= 86400  # the lotto day began at yesterday's make time
+    for t in upcoming("lotto_slots", len(times("lotto_slots")), now + 1500):
+        if t >= start + 86400 or db.one("SELECT id FROM videos WHERE kind='lotto' AND slot_at=?", t):
             continue
         draw = lotto.next_draw(t, tz())
         look = style()
         picks = lotto.pick(draw, look)
         try:
-            db.add(kind="lotto", status="queued", slot_at=t, draw_at=draw.timestamp(), picks=json.dumps(picks), avatars=json.dumps([int(db.get("lotto_avatar"))]),
+            db.add(kind="lotto", status="queued", slot_at=t, engine="pc" if db.get("engine") == "pc" else "", draw_at=draw.timestamp(), picks=json.dumps(picks), avatars=json.dumps([int(db.get("lotto_avatar"))]),
                    title=" and ".join(dict.fromkeys(p["game"] for p in picks)) + " hint", hook=hook(look), layout=look, theme=theme(), lang=db.get("lang"),
                    script=lotto.script(draw, picks, db.get("num_style"), db.get("lang")), caption=lotto.caption(draw, picks))
         except sqlite3.IntegrityError:
             pass
+    ready_check(now)
+
+
+def ready_check(now):
+    """At the ready time, once a day: tell him on Telegram what is waiting for him, or what is late."""
+    day = datetime.now(tz()).strftime("%Y-%m-%d")
+    if now < clock("lotto_ready_by", "09:00") or db.get("ready_said") == day:
+        return
+    db.put("ready_said", day)
+    start = clock("lotto_make_at", "05:00")
+    start -= 86400 if now < start else 0
+    rows = db.rows("SELECT id,status FROM videos WHERE kind='lotto' AND slot_at>=? AND slot_at<?", start, start + 86400)
+    wait = [r["id"] for r in rows if r["status"] == "review"]
+    late = [r["id"] for r in rows if r["status"] not in ("review", "approved", "scheduled", "expired")]
+    if late:
+        telegram.say(f"⚠️ {len(late)} of today's lotto videos are not ready yet ({', '.join('#' + str(i) for i in late)}). Check that your PC and the runner are on.")
+    elif wait:
+        telegram.say(f"✅ Today's lotto videos are ready: {', '.join('#' + str(i) for i in wait)}. Approve them and they post before the 2 PM, 5 PM and 9 PM draws.")
 
 
 def script_engine():
@@ -495,8 +523,8 @@ def make(v):
     if v["kind"] == "photo":
         return make_photo(v)
     i, test, seconds = v["id"], db.flag("test_mode"), int(db.get("duration"))
-    if v["kind"] == "script":
-        test = False  # Go makes the real thing; test mode only keeps it from being posted
+    if v["kind"] == "script" or v["engine"] == "pc":
+        test = False  # the real thing is made; test mode only keeps it from being posted
     if v["kind"] != "swap" and not v["src"]:  # the clip is timed to the words that are really said
         safe = looks.safe_say(v["script"], v["lang"])
         if safe != v["script"]:
@@ -591,7 +619,7 @@ def make(v):
 
 def publish(v):
     i = v["id"]
-    if v["is_test"]:
+    if v["is_test"] or db.flag("test_mode"):
         db.move(i, "approved", "scheduled")
         telegram.say(f"🧪 Test #{i}: in live mode this would post {'now' if v['post_now'] else 'on ' + when(v['slot_at'])}. Nothing was posted.")
         return
