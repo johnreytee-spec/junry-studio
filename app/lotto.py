@@ -439,6 +439,19 @@ def pauses(src, shortest=.3):
             if (k - start) * .02 >= shortest:
                 out.append((start * .02, min(k, len(lv)) * .02))
             start = None
+    return blips(out, len(lv) * .02)
+
+
+def blips(gaps, dur, short=.6, wide=.5):
+    """A sound shorter than `short` with long quiet on both sides is a stray noise or a mumble, not a word: it goes with the quiet."""
+    out = []
+    for a, b in gaps:
+        if out and a - out[-1][1] < short and out[-1][1] - out[-1][0] >= wide and b - a >= wide:
+            out[-1] = (out[-1][0], b)
+        else:
+            out.append((a, b))
+    if out and dur - out[-1][1] < short and out[-1][1] - out[-1][0] >= wide:
+        out[-1] = (out[-1][0], dur)
     return out
 
 
@@ -455,7 +468,12 @@ def tighten(src, keep=(), least=5.0):
         if k not in keep and b2 - a2 > .12:
             cut.append([a2, b2])
     gone = sum(b - a for a, b in cut)
-    if cut and dur - gone < least:  # too short to read the numbers: give some of it back, evenly
+    if cut and dur - gone < least and cut[-1][1] >= dur - .01:  # too short to read the numbers: first let the end run on, unbroken
+        back = min(least - (dur - gone), cut[-1][1] - cut[-1][0])
+        cut[-1][0] += back
+        cut = [c for c in cut if c[1] - c[0] > .12]
+        gone = sum(b - a for a, b in cut)
+    if cut and dur - gone < least:  # still too short: give some back, evenly
         f = max(0, dur - least) / gone
         cut = [[a, a + (b - a) * f] if a > 0 else [a, b * f] for a, b in cut]
     parts, t = [], 0

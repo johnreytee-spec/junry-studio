@@ -306,6 +306,8 @@ def add_script(text, layout="", colors="", line="", draw=0, clip="", engine=""):
     if not clip and not engine and not script_engine():
         return 0, "Add your Gemini key first."
     picks, tongue = script.read(text)[0], script.lang(text, db.get("lang"))
+    if not clip:  # words Google Flow refuses, or that promise a win, never reach the video or the caption
+        text = looks.safe_say(text, tongue)
     spoken = script.spoken(text, tongue, db.get("num_style"), db.flag("point"))
     if not clip and not script.seconds(spoken, cap):
         return 0, f"Too long for {cap} seconds. Keep it to about {script.words_limit(cap)} words."
@@ -490,6 +492,11 @@ def make(v):
     i, test, seconds = v["id"], db.flag("test_mode"), int(db.get("duration"))
     if v["kind"] == "script":
         test = False  # Go makes the real thing; test mode only keeps it from being posted
+    if v["kind"] != "swap" and not v["src"]:  # the clip is timed to the words that are really said
+        safe = looks.safe_say(v["script"], v["lang"])
+        if safe != v["script"]:
+            db.upd(i, script=safe, caption=v["caption"].replace(v["script"], safe))
+            v = db.video(i)
     if v["kind"] != "swap":  # a clip no longer than the words need, so there is nothing to wait through
         seconds = script.seconds(script.spoken(v["script"], v["lang"], db.get("num_style"), db.flag("point")), seconds) or seconds
     need_still = v["kind"] != "swap" and not v["still_ok"]
@@ -657,7 +664,22 @@ def step_make():
         make(v)
 
 
+SAFE_DONE = []
+
+
+def safe_words():
+    """Once per start: words a video tool refuses, or that promise a win, come out of scripts and captions not posted yet."""
+    if SAFE_DONE:
+        return
+    SAFE_DONE.append(1)
+    for v in db.rows("SELECT * FROM videos WHERE kind='script' AND src='' AND status IN ('queued','making_still','still_review','generating','waiting_pc','review','approved')"):
+        safe = looks.safe_say(v["script"], v["lang"])
+        if safe != v["script"]:
+            db.upd(v["id"], script=safe, caption=v["caption"].replace(v["script"], safe))
+
+
 def step_publish():
+    safe_words()
     for v in db.rows("SELECT * FROM videos WHERE status='approved' ORDER BY slot_at"):
         publish(v)
     clean()

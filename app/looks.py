@@ -181,11 +181,28 @@ RISKY = re.compile(r"\blibre\b|\bfree\b|wala\s*(ni|y|ng)?\s*bayad|walang bayad|m
 
 def safe_say(text, lang="bisaya"):
     """The spoken words without sentences a video tool would refuse."""
-    keep = [p for p in re.split(r"(?<=[.!?])\s+", (text or "").strip()) if p and not RISKY.search(p)]
-    if not keep:
+    keep, cut = [], False
+    for p in re.split(r"(?<=[.!?])\s+", (text or "").strip()):
+        if p and not RISKY.search(p):
+            keep.append(p)
+        elif p:  # the numbers in a dropped sentence still have to be said
+            cut = True
+            keep += [n.strip(" ,") + "." for n in re.findall(r"\b\d\s*D\s*:?\s*\d[\d ,\-]*", p, re.I)]
+    if not [p for p in keep if not re.fullmatch(r"[\d\sD:,.\-]+", p, re.I)]:
         keep = ["Mga boss, naa tay bag-o karon! Ania ra sa ubos, tan-awa ninyo. Kita-kits sunod!" if lang == "bisaya"
-                else "Mga boss, may bago tayo ngayon! Nandito sa ibaba, tingnan niyo. Kita-kits ulit!"]
+                else "Mga boss, may bago tayo ngayon! Nandito sa ibaba, tingnan niyo. Kita-kits ulit!"] + keep
+    words = lambda: len(re.findall(r"[^\W\d_]+", " ".join(p for p in keep if not re.fullmatch(r"[\d\sD:,.\-]+", p, re.I))))
+    fill = FILL["bisaya" if lang == "bisaya" else "tagalog"]
+    for f in fill:  # a cut line leaves him with too little to say: top it up so he never stands there silent
+        if not cut or words() >= 14 or " ".join(f.split()[:3]).lower() in " ".join(keep).lower():
+            continue
+        at = next((k for k, p in enumerate(keep) if re.fullmatch(r"[\d\sD:,.\-]+", p, re.I)), len(keep))
+        keep.insert(at, f)
     return " ".join(keep)
+
+
+FILL = {"bisaya": ["Ania ra sa ubos, tan-awa ninyo.", "Ayaw kalimti i-share sa barkada, boss!"],
+        "tagalog": ["Nandito sa ibaba, tingnan niyo.", "Huwag kalimutang i-share sa barkada, boss!"]}
 
 
 SHARP = "Deep focus like a phone camera: the background is sharp and detailed, no blur, no bokeh, no portrait mode."

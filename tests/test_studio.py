@@ -713,7 +713,7 @@ def test_pc_runner_makes_script_and_face_swap(m):
 
 def test_spoken_words_safe_for_video_tools(m):
     L = m.worker.looks
-    assert L.safe_say("Mga boss, pinaskuhan ni nako sa imoha! Libre ra ni, wala ni bayad. Basin kusog mohatag karon kay Pasko! Ania ra sa ubos, tan-awa.") == "Mga boss, pinaskuhan ni nako sa imoha! Ania ra sa ubos, tan-awa."
+    assert L.safe_say("Mga boss, pinaskuhan ni nako sa imoha! Libre ra ni, wala ni bayad. Basin kusog mohatag karon kay Pasko! Ania ra sa ubos, tan-awa.").startswith("Mga boss, pinaskuhan ni nako sa imoha! Ania ra sa ubos, tan-awa. ")
     assert L.safe_say("Libre ra ni, wala ni bayad.", "tagalog").startswith("Mga boss, may bago") and L.safe_say("Guide hearing karon boss!") == "Guide hearing karon boss!"
     p = L.video_prompt("Libre ra ni boss! Tan-awa lang.", {"voice": ""}, 10, "bisaya", look={"place": "x | y"}); assert "Libre" not in p and "Tan-awa lang." in p
 
@@ -738,3 +738,20 @@ def test_genjutsu_runs_in_test_mode(m):
     v = last(m); assert v["gj_mode"] == "motion" and v["src"]
     m.worker.make(v); v = m.db.video(v["id"]); assert v["status"] == "review" and v["file"], v["error"]
     assert v["prompt"].startswith("Animate @image1")
+
+
+def test_safe_words_keep_numbers_and_fill_time():
+    from app import looks
+    s = looks.safe_say("Mga boss, pinaskuhan ni nako sa imoha! Libre ra ni, wala ni bayad. Basin kusog mohatag karon kay Pasko! 3D: 992. 2D: 21, 20.")
+    assert "Libre" not in s and "mohatag" not in s
+    assert "3D: 992" in s and "2D: 21, 20" in s
+    assert "Ania ra sa ubos" in s
+    assert looks.safe_say("Swerte ta karon boss 3D: 290!").endswith("3D: 290.")
+    clean = "Boss, tan-awa! 3D: 1 2 3."
+    assert looks.safe_say(clean) == clean
+
+
+def test_stray_mumbles_go_with_the_quiet():
+    from app import lotto
+    gaps = [(0.0, 0.62), (1.04, 1.48), (3.08, 3.5), (4.92, 6.18), (6.28, 6.9), (7.46, 8.68), (9.0, 9.66)]
+    assert lotto.blips(gaps, 10.03) == [(0.0, 0.62), (1.04, 1.48), (3.08, 3.5), (4.92, 10.03)]
