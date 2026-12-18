@@ -256,8 +256,15 @@ class Flow:
                 const h = [...document.querySelectorAll('button[aria-label="Trash batch"]')].filter(b => !b.dataset.jrOld)
                     .sort((a, b) => a.getBoundingClientRect().y - b.getBoundingClientRect().y)[0];
                 if (!h) return {state: 'none', text: [...document.querySelectorAll('[role=alert],[role=status]')].map(e => e.innerText).join(' ').slice(0, 300)};
+                // widen from this job's buttons to its whole row (its preview included), never into another job
+                const big = e => [...e.querySelectorAll('img')].some(i => i.getBoundingClientRect().width > 120);
                 let row = h;
-                while (row.parentElement && row.getBoundingClientRect().height < 150) row = row.parentElement;
+                for (let k = 0; k < 12; k++) {
+                    const p = row.parentElement;
+                    if (!p || p.querySelectorAll('button[aria-label="Trash batch"]').length > 1) break;
+                    row = p;
+                    if (big(row)) break;
+                }
                 document.querySelectorAll('[data-jr-row]').forEach(e => delete e.dataset.jrRow);
                 row.dataset.jrRow = '1';
                 const text = row.innerText || '';

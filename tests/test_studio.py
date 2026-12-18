@@ -716,3 +716,25 @@ def test_spoken_words_safe_for_video_tools(m):
     assert L.safe_say("Mga boss, pinaskuhan ni nako sa imoha! Libre ra ni, wala ni bayad. Basin kusog mohatag karon kay Pasko! Ania ra sa ubos, tan-awa.") == "Mga boss, pinaskuhan ni nako sa imoha! Ania ra sa ubos, tan-awa."
     assert L.safe_say("Libre ra ni, wala ni bayad.", "tagalog").startswith("Mga boss, may bago") and L.safe_say("Guide hearing karon boss!") == "Guide hearing karon boss!"
     p = L.video_prompt("Libre ra ni boss! Tan-awa lang.", {"voice": ""}, 10, "bisaya", look={"place": "x | y"}); assert "Libre" not in p and "Tan-awa lang." in p
+
+
+def test_genjutsu_page(m):
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    page = c.get("/swap").text; t = re.search(r'name="csrf" value="([^"]+)', page)[1]
+    assert "Motion transfer" in page and "Objects swap" in page and "Characters &amp; objects" in page and 'name="res"' in page and "Genjutsu" in c.get("/").text
+    r = c.post("/swap", data={"csrf": t, "mode": "motion", "url": "https://www.facebook.com/reel/123"}, follow_redirects=True); assert b"Add at least one picture" in r.data
+    c.post("/swap", data={"csrf": t, "mode": "object", "avatar": "1", "res": "1080p", "use_prompt": "1", "prompt": "Put @1 in the car and @2 on the shelf",
+                          "pics": [(io.BytesIO(PNG), "shoe.png")], "url": "https://www.facebook.com/reel/123"}, content_type="multipart/form-data")
+    v = last(m); assert v["kind"] == "swap" and v["gj_mode"] == "object" and v["gj_res"] == "1080p" and len(json.loads(v["gj_imgs"])) == 1 and v["status"] == "queued" and v["title"] == "Objects swap"
+    assert m.worker.gj_prompt(v, 2) == "Put @image1 in the car and @image2 on the shelf"
+    assert "@image1, @image2" in m.worker.gj_prompt(dict(v, notes=""), 2)
+    assert m.worker.hf.model("motion") == "hf_mult_motion_control" and m.worker.hf.model("object") == "hf_mult_replace_object"
+
+
+def test_genjutsu_runs_in_test_mode(m):
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    t = re.search(r'name="csrf" value="([^"]+)', c.get("/swap").text)[1]; m.db.put("test_mode", 1)
+    c.post("/swap", data={"csrf": t, "mode": "motion", "pics": [(io.BytesIO(PNG), "me.png")], "clip": (io.BytesIO(S["mp4"]), "dance.mp4")}, content_type="multipart/form-data")
+    v = last(m); assert v["gj_mode"] == "motion" and v["src"]
+    m.worker.make(v); v = m.db.video(v["id"]); assert v["status"] == "review" and v["file"], v["error"]
+    assert v["prompt"].startswith("Animate @image1")

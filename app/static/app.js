@@ -248,3 +248,36 @@ if (fs) {
   };
   fs.addEventListener('input', up); fs.addEventListener('change', up); up();
 }
+
+// Genjutsu page: mode, reference video preview, pictures numbered @1 @2 ..., prompt switch
+const gj = document.getElementById('gj');
+if (gj) {
+  const vid = gj.querySelector('#gjvid'), vin = vid.querySelector('input'), vtag = vid.querySelector('video');
+  const pin = gj.querySelector('input[name=pics]'), chosen = gj.querySelector('.gjchosen'), ta = gj.querySelector('textarea[name=prompt]');
+  const tog = gj.querySelector('input[name=use_prompt]');
+  let urls = [];
+  const mode = () => gj.elements.mode.value;
+  const draw = () => {
+    gj.querySelectorAll('[data-gj]').forEach(e => e.hidden = e.dataset.gj !== mode());
+    urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
+    const pics = [...gj.querySelectorAll('input[name=avatar]:checked')].map(a => a.dataset.photo)
+      .concat([...pin.files].map(f => { const u = URL.createObjectURL(f); urls.push(u); return u; }));
+    chosen.innerHTML = '';
+    pics.forEach((src, k) => {
+      const b = document.createElement('button'); b.type = 'button'; b.title = 'Add @' + (k + 1) + ' to the prompt';
+      b.innerHTML = '<img alt=""><em>@' + (k + 1) + '</em>'; b.querySelector('img').src = src;
+      b.onclick = () => { if (!tog.checked) { tog.checked = true; ta.disabled = false; } ta.focus(); const p = ta.selectionStart ?? ta.value.length;
+        const add = (p && !/\s$/.test(ta.value.slice(0, p)) ? ' ' : '') + '@' + (k + 1) + ' '; ta.setRangeText(add, p, ta.selectionEnd ?? p, 'end'); };
+      chosen.append(b);
+    });
+    ta.disabled = !tog.checked;
+  };
+  vin.addEventListener('change', () => {
+    const f = vin.files[0]; if (!f) return;
+    vtag.src = URL.createObjectURL(f); vtag.hidden = false; vtag.play().catch(() => {});
+    vid.classList.add('has');
+  });
+  gj.addEventListener('change', draw); draw();
+  gj.addEventListener('submit', e => { const n = gj.querySelectorAll('input[name=avatar]:checked').length + pin.files.length, top = mode() === 'motion' ? 49 : 30;
+    if (n > top) { e.preventDefault(); alert('Use up to ' + top + ' pictures in total.'); } });
+}

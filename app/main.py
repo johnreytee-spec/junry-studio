@@ -136,7 +136,8 @@ def lists(where):
     q = lambda s, o="id", n=40: db.rows(f"SELECT * FROM videos WHERE {where} AND status IN ({s}) ORDER BY {o} LIMIT {n}")
     waiting = q("'queued','making_still','generating','waiting_pc','approved'")
     busy = lambda v: v["status"] in ("making_still", "generating", "waiting_pc") or v["status"] == "queued" and (v["kind"] != "lotto" or v["still_ok"])
-    return dict(progress=worker.progress, active=[v for v in waiting if busy(v)], review=q("'still_review','waiting_flow','review','choosing'", "id DESC"), trouble=q("'failed','post_failed'", "id DESC"), queue=[v for v in waiting if not busy(v)],
+    pc = live_progress()
+    return dict(progress=lambda i: pc.get(i) or worker.progress(i), active=[v for v in waiting if busy(v)], review=q("'still_review','waiting_flow','review','choosing'", "id DESC"), trouble=q("'failed','post_failed'", "id DESC"), queue=[v for v in waiting if not busy(v)],
                 later=[v for v in q("'scheduled'", "slot_at DESC") if v["slot_at"] > time.time()], rejected=q("'rejected'", "updated DESC", 5),
                 avatars=[a for a in avatars() if a["images"]], names={a["id"]: a["name"] for a in avatars()})
 
@@ -292,8 +293,10 @@ def live_progress():
         if v["status"] == "waiting_pc":
             what = {"still": "your picture", "video": "the video", "photo": "the face swap"}.get(v["pc_step"], "it")
             busy = v["pc_claimed"] > time.time() - worker.PC_STALE
+            other = worker.pc_busy()
             out[v["id"]] = dict(pct={"still": 30, "video": 65, "photo": 50}.get(v["pc_step"], 40) if busy else 5,
-                                label=f"Your PC is making {what} in Google Flow" if busy else ("Waiting for your PC" if worker.pc_online() else "Waiting for your PC. Turn it on and start the runner."))
+                                label=f"Your PC is making {what} in Google Flow" if busy else f"In line. Your PC is busy with #{other['id']}." if other
+                                else "Waiting for your PC" if worker.pc_online() else "Waiting for your PC. Turn it on and start the runner.")
             continue
         p = worker.progress(v["id"])
         if v["status"] == "queued":

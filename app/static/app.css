@@ -139,3 +139,51 @@ button:not(:disabled):active,.btn:active{transform:translateY(4px)}.swapform{gri
 .seg.modes,#fswap .seg{grid-template-columns:repeat(3,1fr)}.modes{max-width:520px}
 @media(max-width:420px){.seg.modes,#fswap .seg{grid-template-columns:1fr}}
 .pcbox{padding:16px;border-radius:20px;background:#f6f3ff;box-shadow:var(--in);margin-bottom:18px}.pcbox h3{margin:0 0 8px}.pcbox .no{color:#b4232a;font-weight:800}
+/* Genjutsu page: dark panel like the Genjutsu tool */
+.gjwrap{display:flex;justify-content:center}
+.gj{--gl:#d7f34a;--gb:#121214;--gc:#1d1d21;--gd:#2a2a30;--gt:#f4f4f6;--gm:#9a9aa6;width:100%;max-width:440px;background:var(--gb);color:var(--gt);border-radius:26px;padding:14px;display:grid;gap:12px;box-shadow:0 20px 50px #0004}
+.gj b{font-weight:800}.gj small{color:var(--gm);font-size:.85rem;line-height:1.35}
+.gjmodel{display:flex;align-items:center;gap:10px;background:var(--gc);border-radius:16px;padding:12px 14px}.gjmodel small{margin-left:auto}
+.gjlogo{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--gd);color:var(--gt)}.gjlogo svg{width:20px;height:20px}
+.gjseg{display:grid;grid-template-columns:1fr 1fr;background:var(--gc);border-radius:14px;padding:4px;gap:4px}
+.gjseg label{position:relative;cursor:pointer}.gjseg input{position:absolute;opacity:0}
+.gjseg span{display:block;text-align:center;padding:10px 6px;border-radius:11px;color:var(--gm);font-weight:700}
+.gjseg input:checked+span{background:var(--gd);color:var(--gt);box-shadow:inset 0 0 0 1px #ffffff14}.gjseg input:focus-visible+span{outline:2px solid var(--gl)}
+.gjdrop{display:grid;justify-items:center;gap:6px;text-align:center;padding:22px 14px;border:1.5px dashed #ffffff26;border-radius:18px;background:var(--gc);cursor:pointer}
+.gjdrop:hover{border-color:#ffffff4d}.gjdrop video{width:100%;max-height:260px;border-radius:12px;background:#000}
+.gjic{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--gd)}.gjic svg{width:22px;height:22px;color:var(--gt)}
+.gjlink{width:100%;background:var(--gc);border:1px solid #ffffff14;color:var(--gt);border-radius:12px;padding:11px 12px;font:inherit}
+.gjlink::placeholder,.gj textarea::placeholder{color:#6f6f7a}
+.gjpics{cursor:default}.gjadd{display:grid;justify-items:center;gap:6px;cursor:pointer;width:100%}
+.gjicons{display:flex;gap:8px}.gjicons i{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--gd)}.gjicons svg{width:18px;height:18px;color:var(--gt)}
+.gjmine{margin:8px 0 0;color:var(--gm);font-size:.8rem}
+.gjfaces{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.gjfaces label{position:relative;cursor:pointer;display:grid;justify-items:center;gap:3px;font-size:.72rem;color:var(--gm)}
+.gjfaces input{position:absolute;opacity:0}.gjfaces img{width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid transparent}
+.gjfaces input:checked+img{border-color:var(--gl)}.gjfaces input:focus-visible+img{outline:2px solid var(--gl)}
+.gjchosen{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.gjchosen:empty{display:none}
+.gjchosen button{position:relative;width:58px;height:58px;padding:0;border:0;border-radius:12px;overflow:hidden;background:var(--gd);cursor:pointer}
+.gjchosen img{width:100%;height:100%;object-fit:cover}.gjchosen em{position:absolute;left:4px;top:4px;background:#000c;color:var(--gl);font:800 .7rem/1 inherit;font-style:normal;padding:3px 5px;border-radius:6px}
+.gjbox{background:var(--gc);border-radius:18px;padding:12px 14px;display:grid;gap:8px}
+.gjrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.gj textarea{width:100%;background:transparent;border:0;color:var(--gt);font:inherit;resize:vertical;min-height:84px;outline:0}
+.gj textarea:disabled{opacity:.4}
+.gjtog{position:relative;display:inline-block;width:46px;height:26px;cursor:pointer}.gjtog input{position:absolute;opacity:0}
+.gjtog i{position:absolute;inset:0;border-radius:20px;background:#3a3a42;transition:.2s}.gjtog i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
+.gjtog input:checked+i{background:var(--gl)}.gjtog input:checked+i::after{transform:translateX(20px);background:#141414}.gjtog input:focus-visible+i{outline:2px solid #fff}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.gjhint{font-size:.78rem}
+.gjq select{background:transparent;color:var(--gt);border:0;font:inherit;font-weight:800;text-align:right;cursor:pointer}.gjq select option{color:#111}
+.gjmore{background:var(--gc);border-radius:14px;padding:10px 14px}.gjmore summary{cursor:pointer;color:var(--gm);font-weight:700}.gjmore textarea{min-height:60px;margin-top:8px;border-top:1px solid #ffffff14}
+.gjgo{width:100%;border:0;border-radius:16px;padding:16px;background:var(--gl);color:#141414;font:inherit;font-weight:900;font-size:1.1rem;cursor:pointer;box-shadow:0 6px 0 #9fb72b}
+.gjgo:hover{filter:brightness(1.05)}.gjgo:active{transform:translateY(3px);box-shadow:0 3px 0 #9fb72b}
+.gjnote{margin:0;color:var(--gm);font-size:.78rem;text-align:center}
+@media(max-width:480px){.gj{border-radius:20px;padding:10px}}
+.gjdrop.has .gjic,.gjdrop.has>b,.gjdrop.has>small{display:none}
+.gj input.gjlink,.gj input.gjlink:focus{background:var(--gc);color:var(--gt);border:1px solid #ffffff1a;box-shadow:none;border-radius:12px}
+.gj .gjbox textarea,.gj .gjmore textarea,.gj .gjbox textarea:focus,.gj .gjmore textarea:focus{background:transparent;color:var(--gt);border:0;box-shadow:none;padding:0;border-radius:0}
+.gj .gjq select,.gj .gjq select:focus{background:transparent;color:var(--gt);border:0;box-shadow:none;padding:0 4px;width:auto;min-height:0;appearance:auto}
+.gj .gjchosen button,.gj .gjchosen button:hover{background:var(--gd);box-shadow:none;transform:none;border:0;min-height:0;padding:0;color:inherit}
+.gj .gjchosen img{display:block}
+.gj button.gjgo{background:var(--gl);color:#141414;box-shadow:0 6px 0 #9fb72b;border:0}
+.gj label{color:inherit}
+.gj label{margin:0}.gjseg label{display:block}.gj .gjdrop{margin:0}.gj .gjseg{align-items:center}

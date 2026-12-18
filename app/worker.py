@@ -409,8 +409,13 @@ def add_photo(aid, src, notes="", engine=""):
 PC_STALE = 900  # a job the PC took but never finished goes back in line after this
 
 
+def pc_busy():
+    """The job the PC is working on right now, if any."""
+    return db.one("SELECT id FROM videos WHERE status='waiting_pc' AND pc_claimed>? ORDER BY pc_claimed DESC LIMIT 1", time.time() - PC_STALE)
+
+
 def pc_online():
-    return time.time() - float(db.get("pc_seen") or 0) < 180
+    return time.time() - float(db.get("pc_seen") or 0) < 180 or bool(pc_busy())
 
 
 def pc_next():
