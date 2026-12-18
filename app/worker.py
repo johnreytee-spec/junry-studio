@@ -401,7 +401,10 @@ def finish_lotto(v):
     name, out = engines.new(v["id"], "mp4")
     stage(i, "Adding the template, numbers, motion" + (" and music" if edit.get("music") else ""), lo + (100 - lo) * .35, 99)
     lotto.burn(engines.path(v["raw"]), out, v["bar"] if v["kind"] == "script" else local(v["draw_at"]), json.loads(v["picks"]), v["hook"], v["layout"], edit, v["theme"], v["say"], on=part(i), music=edit.get("music"))
+    if v["auto_redo"]:
+        note = "Made again once by itself: Astra found a problem in the first take. " + note
     db.upd(v["id"], file=name, edit_note=f"{said} {note}".strip(), music=(edit.get("music") or {}).get("id", ""))
+    return edit.get("redo")
 
 
 def make_photo(v):
@@ -494,7 +497,11 @@ def pc_done(i, step, name):
     else:
         db.upd(i, raw=name)
         try:
-            finish_lotto(db.video(i))
+            redo = finish_lotto(db.video(i))
+            if redo and not v["auto_redo"]:  # Astra saw a real defect: one new take on the PC before he ever sees it
+                db.move(i, "waiting_pc", "waiting_pc", pc_step="video", pc_claimed=0, auto_redo=1, raw="", file="")
+                log.info("auto redo %s", i)
+                return ""
         except Exception as e:
             log.exception("pc finish %s", i)
             db.move(i, "waiting_pc", "failed", error=str(e) if isinstance(e, EngineError) else f"Unexpected error ({type(e).__name__}).", pc_step="")

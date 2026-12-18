@@ -100,11 +100,11 @@ FILM = {
               ("self-held from slightly above, chin up, eyes to the lens", "self-held at shoulder height, closer, {act}", "self-held, stepped back so more of the place shows around him, smiling"),
               ("he lifts the phone into position and starts talking right away, self-held", "self-held, he steadies the phone, {act}", "self-held close-up, he leans a little closer, then smiles")]),
     "inside": dict(
-        name="indoor, steady camera with changing angles", how="Filmed indoors like a small real production: the phone stands on a table or a friend holds it steady. He never holds a phone. Calm framing, warm indoor light, a foreground object slightly out of focus at the edge of some shots.",
+        name="indoor, steady camera with changing angles", how="Filmed indoors like a small real production: the phone stands on a table or a friend holds it steady. He never holds a phone. Calm framing, warm indoor light, a foreground object slightly out of focus at the edge of some shots, never in front of his face.",
         still="Filmed by someone else from across the table or counter, steady and level, warm indoor light. He is not holding a phone",
         cuts=[("steady medium shot from across the table or counter", "closer medium shot from a slightly different height with a sharp foreground object at the edge, {act}", "tight close-up, background still sharp and detailed, he leans in on his elbows"),
               ("wide establishing shot of the room with him settled in it, already facing the camera", "medium shot from slightly above, {act}", "steady close-up, warm smile, the room busy behind him"),
-              ("slow short slide past a foreground object that reveals him", "straight-on medium shot, {act}", "close-up, he nods and laughs softly")]),
+              ("slow short slide sideways with a foreground object only at the frame edge, his face always fully clear", "straight-on medium shot, {act}", "close-up, he nods and laughs softly")]),
     "car": dict(
         name="inside the vehicle, phone on the dashboard", how="Filmed inside the parked vehicle with the phone fixed on the dashboard, plus one closer view. In every view he is turned to face the camera. The vehicle is parked and he never drives. He is not holding a phone.",
         still="Seen from a phone fixed on the dashboard, slightly wide, head and shoulders, seat and side window visible. The vehicle is parked and he is not holding a phone",
@@ -244,7 +244,7 @@ def video_prompt(script, avatar, seconds, lang, notes="", look=None, point=True)
         f"How it is filmed: {film(look)['how']}",
         *cut,
         f"He wears {look['outfit']} in every shot." if (look or {}).get("outfit") else "",
-        "He faces the camera in every shot, from the first frame to the last: he looks at the lens the whole time, even while he points. Only the distance, height and framing change between shots. His face stays clear in the upper half of the frame.",
+        "He faces the camera in every shot, from the first frame to the last: he looks at the lens the whole time, even while he points. Only the distance, height and framing change between shots. His face stays clear in the upper half of the frame: nothing ever passes in front of it.",
         LIFE,
         f"Background: {name + ', ' if name else ''}{see or 'the same real place as in the image'}. It is alive in every shot: {SCENES[kind]['alive']}. Real depth, nothing frozen.",
         f"He speaks native {tongue}. Relaxed and friendly like a real conversation, with accurate lip sync" + (f". Voice: {avatar['voice']}" if avatar["voice"] else "") + ". It is one unbroken recording: his voice continues smoothly across the cuts, same tone and same room.",

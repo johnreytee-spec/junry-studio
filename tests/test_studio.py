@@ -786,3 +786,18 @@ def test_three_lotto_videos_made_on_the_pc_every_morning(m):
     assert said and "are ready" in said[-1] and said[-1].count("#") == 3 and m.db.get("ready_said")
     m.worker.approve(rows[0]["id"]); m.worker.step_publish(); assert m.db.video(rows[0]["id"])["status"] == "scheduled" and not posts()  # test mode: never posted
     m.worker.step_make(); assert len(m.db.rows("SELECT id FROM videos WHERE kind='lotto'")) == 3  # no extra ones the same day
+
+
+def test_a_bad_take_is_made_again_once_by_itself(m):
+    m.db.put("engine", "pc"); m.db.put("gemini_key", "")
+    i = m.db.add(kind="script", status="waiting_pc", pc_step="video", script="Boss, tan-awa! 3D: 1 2 3.", lang="bisaya", layout="sample", theme="red/rays",
+                 avatars="[1]", picks=json.dumps([{"game": "3D", "nums": [1, 2, 3]}]), bar="3D", still="a.jpg", still_ok=1)
+    calls = []
+    real = m.editor.plan
+    m.editor.plan = lambda v, a: (calls.append(1), ({**real(v, a)[0], "redo": len(calls) == 1 or True}, "⚠️ face hidden"))[1]
+    open(os.path.join(m.db.MEDIA, "t1.mp4"), "wb").write(S["mp4"])
+    assert m.worker.pc_done(i, "video", "t1.mp4") == ""
+    v = m.db.video(i); assert v["status"] == "waiting_pc" and v["pc_step"] == "video" and v["auto_redo"] == 1 and not v["raw"]
+    open(os.path.join(m.db.MEDIA, "t2.mp4"), "wb").write(S["mp4"])
+    m.worker.pc_done(i, "video", "t2.mp4"); v = m.db.video(i)
+    assert v["status"] == "review" and "Made again once by itself" in v["edit_note"] and len(calls) == 2  # never more than one new take

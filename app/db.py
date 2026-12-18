@@ -54,7 +54,7 @@ def init():
         for k in ("bar", "say", "music", "pc_step", "gj_mode", "gj_res", "gj_imgs"):  # added after the first release
             if k not in have:
                 c.execute(f"ALTER TABLE videos ADD COLUMN {k} TEXT DEFAULT ''")
-        for k in ("pc_claimed", "pc_sec"):
+        for k in ("pc_claimed", "pc_sec", "auto_redo"):
             if k not in have:
                 c.execute(f"ALTER TABLE videos ADD COLUMN {k} REAL DEFAULT 0")
         if not c.execute("SELECT 1 FROM settings WHERE k='auto_morning'").fetchone():  # once: the day's three are made on his PC each morning, no picture check in between

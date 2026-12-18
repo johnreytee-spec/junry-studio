@@ -294,8 +294,11 @@ def live_progress():
             what = {"still": "your picture", "video": "the video", "photo": "the face swap"}.get(v["pc_step"], "it")
             busy = v["pc_claimed"] > time.time() - worker.PC_STALE
             other = worker.pc_busy()
-            out[v["id"]] = dict(pct={"still": 30, "video": 65, "photo": 50}.get(v["pc_step"], 40) if busy else 5,
-                                label=f"Your PC is making {what} in Google Flow" if busy else f"In line. Your PC is busy with #{other['id']}." if other
+            took = max(0, time.time() - v["pc_claimed"])
+            lo, hi, need = {"still": (8, 40, 70), "video": (45, 88, 170), "photo": (10, 85, 90)}.get(v["pc_step"], (10, 80, 120))
+            left = max(0, need - took)
+            out[v["id"]] = dict(pct=round(lo + (hi - lo) * min(1, took / need)) if busy else 5,
+                                label=(f"Your PC is making {what} in Google Flow" + (f", about {max(1, round(left / 60))} min left" if left > 20 else ", almost done")) if busy else f"In line. Your PC is busy with #{other['id']}." if other
                                 else "Waiting for your PC" if worker.pc_online() else "Waiting for your PC. Turn it on and start the runner.")
             continue
         p = worker.progress(v["id"])

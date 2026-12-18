@@ -9,8 +9,8 @@ from .common import EngineError
 log = logging.getLogger("editor")
 BIN = os.environ.get("CODEX_BIN", "codex")
 LIMITS = {"trim_start": (0, 2), "trim_end": (0, 2), "zoom": (0, .12), "brightness": (-.06, .06), "contrast": (.92, 1.12), "saturation": (.88, 1.18)}
-SCHEMA = {"type": "object", "additionalProperties": False, "required": [*LIMITS, "keep_pauses", "face_x", "face_y", "music", "music_db", "problems", "summary"],
-          "properties": {**{k: {"type": "number"} for k in LIMITS}, "keep_pauses": {"type": "array", "items": {"type": "integer"}}, "face_x": {"type": "number"}, "face_y": {"type": "number"}, "music": {"type": "integer"}, "music_db": {"type": "number"}, "problems": {"type": "array", "items": {"type": "string"}}, "summary": {"type": "string"}}}
+SCHEMA = {"type": "object", "additionalProperties": False, "required": [*LIMITS, "keep_pauses", "face_x", "face_y", "music", "music_db", "problems", "redo", "summary"],
+          "properties": {**{k: {"type": "number"} for k in LIMITS}, "keep_pauses": {"type": "array", "items": {"type": "integer"}}, "face_x": {"type": "number"}, "face_y": {"type": "number"}, "music": {"type": "integer"}, "music_db": {"type": "number"}, "problems": {"type": "array", "items": {"type": "string"}}, "redo": {"type": "boolean"}, "summary": {"type": "string"}}}
 _login = {}
 
 
@@ -100,7 +100,8 @@ face_x, face_y: where the middle of his face usually is in the stills, as a frac
 music: the number of the background track that fits the place, the mood and the cuts best: {"; ".join(f"{k}: {t['name']} ({t['mood']})" for k, t in enumerate(songs)) or "none, return 0"}.
 music_db: make that track a little quieter or louder than usual, -3 to 3. Usually 0. His voice must stay clear.
 brightness -0.06 to 0.06, contrast 0.92 to 1.12, saturation 0.88 to 1.18: correct only what the stills need.
-problems: in short plain English, only real defects a viewer would notice: the face stops matching image 1, broken hands or mouth, a sudden change of place or clothes, stray text. Empty if none.
+problems: in short plain English, only real defects a viewer would notice: the face stops matching image 1, broken hands or mouth, something passing in front of his face, a sudden change of place or clothes, stray text. Empty if none.
+redo: true only if a problem makes the clip not good enough to post: his face does not match image 1, his face is hidden or broken, or the hands or mouth are clearly broken. False for small things.
 summary: one short plain English sentence on what you changed. You cannot hear the clip or the music, so say nothing about the audio."""
         out = os.path.join(d, "out.json")
         imgs = [x for f in [ref] + [s for s, _ in shots] for x in ("-i", f)]
@@ -124,6 +125,7 @@ summary: one short plain English sentence on what you changed. You cannot hear t
             k = j.get("music")
             e["music"] = music.bed(songs[k] if isinstance(k, int) and 0 <= k < len(songs) else songs[0], float(j.get("music_db") or 0))
         bad = [str(x)[:140] for x in j["problems"]][:4]
+        e["redo"] = bool(j.get("redo")) and bool(bad)
         return e, (cut(e) + " Astra: ").lstrip() + str(j["summary"])[:200] + ("\n⚠️ " + "; ".join(bad) if bad else "")
     except (subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError) as x:
         log.warning("astra: %s", type(x).__name__)
