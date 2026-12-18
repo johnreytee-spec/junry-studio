@@ -243,6 +243,8 @@ class Flow:
     def generate(self, video):
         p = self.p
         p.evaluate("""() => document.querySelectorAll('button[aria-label="Trash batch"]').forEach(b => b.dataset.jrOld = '1')""")
+        fails = lambda: p.evaluate(r"""() => (document.querySelector('main')?.innerText.match(/(^|\n)Failed\n[^\n]*/g) || [])""")
+        failed_before = len(fails())
         p.locator(GO).click()
         log("Generating in Flow...")
         t, limit = time.time(), 900 if video else 300
@@ -263,6 +265,9 @@ class Flow:
             }""", video)
             if st["state"] == "ready":
                 return
+            f = fails()
+            if len(f) > failed_before:
+                raise Problem("Flow said: " + " ".join(f[0].split()[1:])[:250])
             if st["state"] in ("wait", "none") and BAD_WORDS.search(st["text"] or "") and time.time() - t > 15:
                 raise Problem("Flow said: " + " ".join(st["text"].split())[:250])
         raise Problem(f"Flow did not finish within {limit // 60} minutes.")

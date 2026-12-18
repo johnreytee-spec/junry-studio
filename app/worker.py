@@ -457,7 +457,7 @@ def pc_failed(i, msg):
     if not v or v["status"] != "waiting_pc":
         return
     msg = ("Google Flow on your PC: " + (msg or "it did not finish.").strip())[:400]
-    if v["tries"] < 2 and "policy" not in msg.lower():
+    if v["tries"] < 2:  # Flow's filter often lets the same job through on another try
         db.upd(i, tries=v["tries"] + 1, pc_claimed=time.time() - PC_STALE + 120, error=msg)  # one more try in two minutes
         return
     db.move(i, "waiting_pc", "failed", error=msg, pc_step="")
