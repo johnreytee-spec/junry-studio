@@ -2,6 +2,7 @@
 services:
   app:
     build: ${BUILD_FROM:-https://github.com/johnreytee-spec/junry-studio.git#main}
+    pull_policy: build
     restart: unless-stopped
     environment:
       COOKIE_SECURE: "1"
