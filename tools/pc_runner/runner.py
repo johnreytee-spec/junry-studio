@@ -90,8 +90,19 @@ class Flow:
         while True:
             if p.locator(BOX).count():
                 break
+            for name in ("Skip", "Got it", "Dismiss"):  # welcome tours
+                t = p.get_by_role("button", name=name, exact=True)
+                if t.count() and t.first.is_visible():
+                    t.first.click()
+                    nap(0.6, 1)
             new = p.get_by_role("button", name=re.compile("New project", re.I))
-            if new.count():
+            if not new.count() and "flow.google.com" in p.url:
+                tab = p.get_by_role("button", name=re.compile(r"Projects\s*$"))
+                if tab.count() and tab.first.is_visible():
+                    tab.first.click()
+                    nap(1.5, 2.5)
+                    new = p.get_by_role("button", name=re.compile("New project", re.I))
+            if new.count() and new.first.is_visible():
                 nap()
                 new.first.click()
                 p.wait_for_url(re.compile(r"/project/"), timeout=90000)
