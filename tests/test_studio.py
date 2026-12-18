@@ -337,7 +337,7 @@ def test_autopilot_page(m):
     m.db.put("running", 0); m.db.put("lotto_on", 0); h = c.get("/videos").data.decode(); assert "Autopilot</h1>" in h and h.index("More settings") < h.index('id="design"') and h.count('name="lotto"') == 4
     c.post("/settings/schedule", data={"csrf": t, "lotto": ["09:00"]}); assert m.db.get("lotto_slots") == "09:00" and m.db.get("reel_slots") == "12:00,20:30"
     assert c.post("/settings/reel", data={"csrf": t, "reel": ["13:00"]}).headers["Location"].endswith("/videos#reel") and m.db.get("reel_slots") == "13:00"
-    c.post("/power", data={"csrf": t}); assert m.db.flag("running") and m.db.flag("lotto_on"); assert c.get("/videos").status_code == 200
+    c.post("/power", data={"csrf": t}); assert m.db.flag("running") and m.db.flag("lotto_on"); assert c.get("/videos").status_code == 200; m.db.put("engine", "pc"); assert "Made on your PC" in c.get("/videos").text
 
 
 def test_draw_time_and_year(m):
