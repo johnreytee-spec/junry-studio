@@ -34,13 +34,18 @@ def password_ok(x):
 
 _fails = []
 LABEL = {"choosing": "Choose a character", "queued": "In queue", "making_still": "Making image", "still_review": "Check the image", "generating": "Making video",
-         "waiting_flow": "Waiting for Flow clip", "review": "For approval", "approved": "Sending to Buffer", "scheduled": "Scheduled", "rejected": "Rejected",
+         "waiting_flow": "Waiting for Flow clip", "waiting_pc": "Your PC is making it", "review": "For approval", "approved": "Sending to Buffer", "scheduled": "Scheduled", "rejected": "Rejected",
          "failed": "Failed", "post_failed": "Not posted", "expired": "Draw has passed"}
 
 
 @app.before_request
 def guard():
     if request.endpoint in ("login", "setup", "static", "health"):
+        return
+    if request.path.startswith("/api/pc/"):  # the runner on his PC: its own key, no browser session
+        k = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+        if not db.get("pc_token") or not hmac.compare_digest(k.encode(), db.get("pc_token").encode()):
+            abort(401)
         return
     if not session.get("ok"):
         return redirect(url_for("login"))
@@ -129,8 +134,8 @@ def avatars():
 
 def lists(where):
     q = lambda s, o="id", n=40: db.rows(f"SELECT * FROM videos WHERE {where} AND status IN ({s}) ORDER BY {o} LIMIT {n}")
-    waiting = q("'queued','making_still','generating','approved'")
-    busy = lambda v: v["status"] in ("making_still", "generating") or v["status"] == "queued" and (v["kind"] != "lotto" or v["still_ok"])
+    waiting = q("'queued','making_still','generating','waiting_pc','approved'")
+    busy = lambda v: v["status"] in ("making_still", "generating", "waiting_pc") or v["status"] == "queued" and (v["kind"] != "lotto" or v["still_ok"])
     return dict(progress=worker.progress, active=[v for v in waiting if busy(v)], review=q("'still_review','waiting_flow','review','choosing'", "id DESC"), trouble=q("'failed','post_failed'", "id DESC"), queue=[v for v in waiting if not busy(v)],
                 later=[v for v in q("'scheduled'", "slot_at DESC") if v["slot_at"] > time.time()], rejected=q("'rejected'", "updated DESC", 5),
                 avatars=[a for a in avatars() if a["images"]], names={a["id"]: a["name"] for a in avatars()})
@@ -141,11 +146,11 @@ def home():
     d = lists("kind NOT IN ('swap','photo')")
     engine, sec = worker.script_engine(), int(db.get("duration"))
     cost = "Uses your Higgsfield credits" if engine == "hf" else f"About ${engines.USD_STILL + engines.USD_SECOND * sec:.2f} per video, charged by Google"
-    mode = session.pop("mode", "") or ("flow" if engine == "" else "auto")
+    mode = session.pop("mode", "") or ("pc" if engine in ("pc", "") else "auto")
     return render_template("home.html", page="home", mode=mode, cost=cost, draft=session.pop("draft", ""), point=db.flag("point"), max_words=script.words_limit(sec),
                            layout=worker.style(), designs=designs.ALL, theme=worker.theme(), hooks=worker.looks.lines("hooks"), tags=worker.looks.lines("tags"), lang=db.get("lang"), patterns=lotto.PATTERNS,
                            swatches=[(k, l, *("#%02x%02x%02x" % lotto.THEMES[k][x] for x in ("top", "low", "line"))) for k, l in COLORS if k in lotto.THEMES],
-                           need="me" if not worker.lotto_avatar() else "" if engine else "key", **d)
+                           need="me" if not worker.lotto_avatar() else "" if engine and engine != "pc" or db.get("gemini_key") else "key", pc_on=worker.pc_online(), pc_ready=bool(db.get("pc_token")), **d)
 
 
 def save_key(k):
@@ -172,15 +177,18 @@ def go():
             bad = "Paste a script first."
         else:
             clip, bad = save_clip(up, lo=3, hi=60, why="Use a video of 3 to 60 seconds.")
-    elif k:
+    elif request.form.get("mode") != "pc" and k:
         bad = save_key(k)
-    i, err = (0, bad) if bad else worker.add_script(text, request.form.get("layout", ""), request.form.get("theme", ""), request.form.get("hook", ""), request.form.get("draw", 0, int), clip or "")
+    i, err = (0, bad) if bad else worker.add_script(text, request.form.get("layout", ""), request.form.get("theme", ""), request.form.get("hook", ""), request.form.get("draw", 0, int), clip or "",
+                                                     "pc" if request.form.get("mode") == "pc" else "omni" if request.form.get("mode") == "auto" and db.get("gemini_key") else "")
     if not i:
         session["mode"] = request.form.get("mode", "")
         if clip:
             os.remove(engines.path(clip))
         session["draft"] = text[:1500]  # never make him paste it again
         return back(err, "bad")
+    if request.form.get("mode") == "pc" and not worker.pc_online():
+        return back(f"#{i} is waiting for your PC. Turn on your PC and start the runner (Setup, step 4).")
     return back(f"Making #{i} now." + (" I will send it to Telegram when it is done." if db.get("tg_chat") else " It will show up here when it is done."))
 
 
@@ -280,7 +288,13 @@ def moving():
 @app.get("/progress")
 def live_progress():
     out = {}
-    for v in db.rows("SELECT id,status,still_ok,raw,retry_at FROM videos WHERE status IN ('queued','making_still','generating')"):
+    for v in db.rows("SELECT id,status,still_ok,raw,retry_at,pc_step,pc_claimed FROM videos WHERE status IN ('queued','making_still','generating','waiting_pc')"):
+        if v["status"] == "waiting_pc":
+            what = {"still": "your picture", "video": "the video", "photo": "the face swap"}.get(v["pc_step"], "it")
+            busy = v["pc_claimed"] > time.time() - worker.PC_STALE
+            out[v["id"]] = dict(pct={"still": 30, "video": 65, "photo": 50}.get(v["pc_step"], 40) if busy else 5,
+                                label=f"Your PC is making {what} in Google Flow" if busy else ("Waiting for your PC" if worker.pc_online() else "Waiting for your PC. Turn it on and start the runner."))
+            continue
         p = worker.progress(v["id"])
         if v["status"] == "queued":
             p = dict(pct=25, label="Starting the video") if v["still_ok"] and not v["raw"] and p else dict(pct=0, label="Waiting to try again. It starts by itself." if (v["retry_at"] or 0) > time.time() else "In line. It starts by itself.")
@@ -326,7 +340,8 @@ def swap():
 @app.get("/faceswap")
 def faceswap_page():
     key = bool(db.get("gemini_key"))
-    return render_template("faceswap.html", page="faceswap", key=key, mode="auto" if key and db.get("fs_mode") == "auto" else "flow", prompt=worker.looks.photo_prompt(),
+    fm = db.get("fs_mode") or "pc"
+    return render_template("faceswap.html", page="faceswap", key=key, mode=fm if fm in ("pc", "flow") or key else "pc", pc_on=worker.pc_online(), prompt=worker.looks.photo_prompt(),
                            me=db.get("lotto_avatar"), usd=engines.USD_STILL, **lists("kind='photo'"))
 
 
@@ -347,12 +362,13 @@ def save_photo(f):
 @app.post("/faceswap")
 def faceswap():
     a = next((x for x in avatars() if str(x["id"]) == request.form.get("avatar") and x["images"]), None)
-    flow = request.form.get("mode") == "flow"
+    mode = request.form.get("mode", "pc")
+    flow = mode == "flow"
     if not a:
         return back("Choose a character.", "bad", to="/faceswap")
     if not request.form.get("consent"):
         return back("Tick the box to confirm you may use this photo.", "bad", to="/faceswap")
-    db.put("fs_mode", "flow" if flow else "auto")
+    db.put("fs_mode", mode if mode in ("pc", "flow", "auto") else "pc")
     src = save_photo(request.files.get("photo"))
     if flow:
         res = save_photo(request.files.get("result"))
@@ -363,8 +379,71 @@ def faceswap():
     if not src:
         return back("That file is not a photo. Use JPG, PNG, WEBP or HEIC.", "bad", to="/faceswap")
     n = src
-    i = worker.add_photo(a["id"], n, request.form.get("notes", ""))
+    i = worker.add_photo(a["id"], n, request.form.get("notes", ""), "pc" if mode == "pc" else "")
+    if mode == "pc":
+        return back(f"Added as #{i}. " + ("Your PC is making it in Google Flow." if worker.pc_online() else "It starts when your PC and the runner are on."), to="/faceswap")
     return back(f"Added as #{i}. It takes about a minute.", to="/faceswap")
+
+
+# ---------- the runner on his PC ----------
+
+@app.get("/api/pc/next")
+def pc_next():
+    v = worker.pc_next()
+    return {"job": worker.pc_job(v) if v else None, "wait": 20}
+
+
+@app.get("/api/pc/file/<name>")
+def pc_file(name):
+    if name != os.path.basename(name) or not db.one("SELECT id FROM videos WHERE status='waiting_pc' AND (still=? OR src=?)", name, name) and not any(name in a["images"] for a in avatars()):
+        abort(404)
+    return send_from_directory(db.MEDIA, name)
+
+
+@app.post("/api/pc/<int:i>/done")
+def pc_done(i):
+    v, f = db.video(i), request.files.get("file")
+    if not v or not f:
+        abort(400)
+    step = request.form.get("step", "")
+    if step == "video":
+        n, bad = save_clip(f, lo=2, hi=60, why="Flow sent a clip of the wrong length.")
+        if bad:
+            worker.pc_failed(i, bad)
+            return {"error": bad}, 400
+    else:
+        n = save_photo(f)
+        if not n:
+            worker.pc_failed(i, "Flow sent something that is not a picture.")
+            return {"error": "not a picture"}, 400
+    err = worker.pc_done(i, step, n)
+    if err:
+        os.remove(engines.path(n))
+        return {"error": err}, 409
+    return {"ok": True}
+
+
+@app.post("/api/pc/<int:i>/fail")
+def pc_fail(i):
+    worker.pc_failed(i, request.form.get("error", ""))
+    return {"ok": True}
+
+
+RUNNER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "pc_runner")
+
+
+@app.get("/pc/runner.zip")
+def pc_runner():
+    """The runner for his PC, with this site's address and key already filled in."""
+    import zipfile
+    if not db.get("pc_token"):
+        db.put("pc_token", secrets.token_urlsafe(32))
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(os.listdir(RUNNER)):
+            z.write(os.path.join(RUNNER, f), "JunryStudioRunner/" + f)
+        z.writestr("JunryStudioRunner/config.json", json.dumps({"server": request.host_url.rstrip("/").replace("http://", "https://"), "token": db.get("pc_token"), "project": ""}, indent=2))
+    return b.getvalue(), 200, {"Content-Type": "application/zip", "Content-Disposition": "attachment; filename=JunryStudioRunner.zip", "Cache-Control": "no-store"}
 
 
 @app.post("/rejected/delete")
@@ -509,7 +588,7 @@ def setup_steps():
     steps = [dict(title="Your photos", icon="face", why="The face used in every lotto video", ok=bool(worker.lotto_avatar())),
              dict(title="Telegram", icon="phone", why="Where you approve videos", ok=bool(db.get("tg_chat"))),
              dict(title="Facebook page", icon="horn", why="Where videos are posted, through Buffer", ok=bool(db.jget("buffer_channels"))),
-             dict(title="Google Gemini", icon="banana", why="Makes your picture and video", ok=bool(db.get("gemini_key"))),
+             dict(title="Make the videos", icon="banana", why="Google Flow on your PC, or a Gemini key", ok=bool(db.get("gemini_key") or db.get("pc_seen"))),
              dict(title="Higgsfield", icon="swap", why="Swaps faces in Reels", ok=bool(db.get("hf_ok")), optional=db.get("engine") != "hf"),
              dict(title="ChatGPT (GPT Astra)", icon="robot", why="Edits videos and checks for mistakes", ok=bool(db.get("gpt_ok")), optional=True),
              dict(title="ElevenLabs voice", icon="horn", why="Gives your videos your real voice", ok=bool(db.get("el_key") and db.get("el_voice")), optional=True)]
@@ -525,7 +604,7 @@ def settings():
     steps, ids = setup_steps(), ("me", "telegram", "buffer", "gemini", "higgsfield", "astra", "voice")
     left = [i for i, x in zip(ids, steps) if not x["ok"] and not x.get("optional")]
     want = request.args.get("open")
-    return render_template("settings.html", page="settings", s=s, has=has, steps=steps, left=left, done_n=sum(x["ok"] for x in steps), open=want if want in ids else (left or [""])[0],
+    return render_template("settings.html", page="settings", s=s, has=has, pc_on=worker.pc_online(), pc_seen=worker.when(float(db.get("pc_seen") or 0)) if db.get("pc_seen") else "", steps=steps, left=left, done_n=sum(x["ok"] for x in steps), open=want if want in ids else (left or [""])[0],
                            channels=db.jget("buffer_all"), chosen=db.jget("buffer_channels"), usd=usd, month=usd * n * 30, n=n, voices=db.jget("el_voices"), login_url=hf._login.get("url"), gpt=editor._login)
 
 
@@ -574,6 +653,13 @@ def save_settings(part):
         db.put("max_credits", min(1000, max(1, f.get("max_credits", 80, int))))
         db.put("daily_cap", min(50, max(1, f.get("daily_cap", 8, int))))
         db.put("duration", min(15, max(6, f.get("duration", 10, int))))
+    elif part == "pc":
+        db.put("pc_token", secrets.token_urlsafe(32))
+        db.put("engine", "pc")
+        return back("New runner key made. Download the runner again; the old one stops working.", "ok", "/settings?open=gemini#gemini")
+    elif part == "pc-use":
+        db.put("engine", "pc" if f.get("on") == "1" else "omni")
+        return back("Autopilot videos are made on your PC." if db.get("engine") == "pc" else "Autopilot videos use the Gemini key.", "ok", "/settings?open=gemini#gemini")
     elif part == "gemini":
         bad = save_key(f.get("gemini_key", "").strip())
         if bad:

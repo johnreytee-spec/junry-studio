@@ -3,6 +3,7 @@ import json, logging, os, re, sqlite3, threading, time
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from . import buffer, db, designs, editor, engines, hf, looks, lotto, script, telegram, voice
+from PIL import Image
 from .common import EngineError
 
 log = logging.getLogger("worker")
@@ -30,7 +31,7 @@ def progress(i):
     return dict(pct=round(p["lo"] + (p["hi"] - p["lo"]) * min(x, .98 if not p["part"] else 1), 1), label=p["label"])
 
 
-OPEN = ("queued", "making_still", "still_review", "generating", "waiting_flow", "review", "failed")
+OPEN = ("queued", "making_still", "still_review", "generating", "waiting_flow", "waiting_pc", "review", "failed")
 CUTOFF = 600  # a hint is useless this close to its draw
 
 
@@ -83,6 +84,8 @@ def missing():
     if db.flag("lotto_on"):
         if not lotto_avatar():
             m.append("me")
+        if not test and db.get("engine") == "pc" and not pc_online():
+            m.append("pc")
         if not test and db.get("engine") in ("omni", "flow") and not db.get("gemini_key"):
             m.append("gemini")
         if not test and db.get("engine") == "hf" and not db.get("hf_ok"):
@@ -133,7 +136,7 @@ def reject(i):
 def delete(i):
     """Removes the files for good. The empty row stays hidden, so Autopilot does not fill the same time slot again."""
     v = db.video(i)
-    if not v or not db.move(i, ("review", "still_review", "waiting_flow", "failed", "rejected", "expired"), "deleted"):
+    if not v or not db.move(i, ("review", "still_review", "waiting_flow", "waiting_pc", "failed", "rejected", "expired"), "deleted"):
         return False
     drop_files(v)
     return True
@@ -141,7 +144,7 @@ def delete(i):
 
 def recreate(i, notes="", layout=""):
     v = db.video(i)
-    if not v or v["status"] not in ("review", "still_review", "waiting_flow", "failed", "rejected"):
+    if not v or v["status"] not in ("review", "still_review", "waiting_flow", "waiting_pc", "failed", "rejected"):
         return "This can no longer be recreated."
     if v["kind"] == "lotto" and v["draw_at"] - CUTOFF < time.time():
         return "The draw for this hint is over."
@@ -271,12 +274,14 @@ def plan():
 
 def script_engine():
     """Where a pasted script is made. Never the manual Flow route: pressing Go must finish by itself."""
+    if db.get("engine") == "pc":
+        return "pc"
     if db.get("engine") == "hf" and db.get("hf_ok"):
         return "hf"
     return "omni" if db.get("gemini_key") else ""
 
 
-def add_script(text, layout="", colors="", line="", draw=0, clip=""):
+def add_script(text, layout="", colors="", line="", draw=0, clip="", engine=""):
     """One pasted script = picture, video and overlay with no more questions. Returns (id, error)."""
     text = text.strip()
     cap = int(db.get("duration"))
@@ -284,7 +289,7 @@ def add_script(text, layout="", colors="", line="", draw=0, clip=""):
         return 0, "Paste a script first."
     if not lotto_avatar():
         return 0, "Add your photo in Characters first."
-    if not clip and not script_engine():
+    if not clip and not engine and not script_engine():
         return 0, "Add your Gemini key first."
     picks, tongue = script.read(text)[0], script.lang(text, db.get("lang"))
     spoken = script.spoken(text, tongue, db.get("num_style"), db.flag("point"))
@@ -299,12 +304,14 @@ def add_script(text, layout="", colors="", line="", draw=0, clip=""):
     mine = {}
     if clip:  # his own video, for example from Google Flow: nothing to generate, only the overlay
         mine = dict(src=clip, raw=clip, still_ok=1, still=engines.first_look(clip))
+    if engine and not clip:
+        mine["engine"] = engine
     return db.add(**mine, kind="script", status="queued", picks=json.dumps(picks), avatars=json.dumps([int(db.get("lotto_avatar"))]), title=title, hook=script.rows(line) or head or hook(look), layout=look, theme=colors,
                   lang=tongue, script=text, bar=script.strip(text, picks, now, draw), say="" if picks else script.closing(text), caption=cap_text), ""
 
 
 def expire():
-    for v in db.rows("SELECT id,status FROM videos WHERE kind='lotto' AND draw_at<? AND status IN ('queued','still_review','waiting_flow','review','failed')", time.time() + CUTOFF):
+    for v in db.rows("SELECT id,status FROM videos WHERE kind='lotto' AND draw_at<? AND status IN ('queued','still_review','waiting_flow','waiting_pc','review','failed')", time.time() + CUTOFF):
         db.move(v["id"], v["status"], "expired")
 
 
@@ -357,6 +364,9 @@ def make_photo(v):
         av = [a for a in (db.avatar(x) for x in json.loads(v["avatars"])) if a and a["images"]]
         if not av:
             raise EngineError("The character for this photo has no photo.")
+        if v["engine"] == "pc":
+            db.move(i, "generating", "waiting_pc", prompt=looks.photo_prompt(v["notes"]), pc_step="photo", pc_claimed=0)
+            return
         if not db.get("gemini_key"):
             raise EngineError("Add your Google Gemini key in Setup first, then press Recreate.")
         db.upd(i, prompt=looks.photo_prompt(v["notes"]))
@@ -376,8 +386,83 @@ def make_photo(v):
             db.move(i, "generating", "failed", error=msg)
 
 
-def add_photo(aid, src, notes=""):
-    return db.add(kind="photo", status="queued", avatars=json.dumps([aid]), src=src, notes=notes.strip()[:300], title="Face swap")
+def add_photo(aid, src, notes="", engine=""):
+    return db.add(kind="photo", status="queued", engine=engine, avatars=json.dumps([aid]), src=src, notes=notes.strip()[:300], title="Face swap")
+
+
+# ---------- the runner on his PC (Google Flow in his own Chrome) ----------
+
+PC_STALE = 900  # a job the PC took but never finished goes back in line after this
+
+
+def pc_online():
+    return time.time() - float(db.get("pc_seen") or 0) < 180
+
+
+def pc_next():
+    """The oldest job for the PC, marked as taken. None when there is nothing to do."""
+    db.put("pc_seen", time.time())
+    expire()
+    for v in db.rows("SELECT * FROM videos WHERE status='waiting_pc' AND pc_claimed<? ORDER BY (kind='script') DESC, id", time.time() - PC_STALE):
+        if db.run("UPDATE videos SET pc_claimed=? WHERE id=? AND status='waiting_pc' AND pc_claimed=?", time.time(), v["id"], v["pc_claimed"])[1]:
+            return db.video(v["id"])
+    return None
+
+
+def pc_job(v):
+    """What the runner needs: the prompt, the pictures in order, the shape and the length."""
+    av = [a for a in (db.avatar(x) for x in json.loads(v["avatars"])) if a and a["images"]]
+    pics = av[0]["images"][:3] if av else []
+    step = v["pc_step"]
+    if step == "video":
+        return dict(id=v["id"], step=step, prompt=v["prompt"], ratio=engines.ratio(v), seconds=int(v["pc_sec"] or db.get("duration")), images=[v["still"]])
+    if step == "photo":
+        with Image.open(engines.path(v["src"])) as im:
+            r = im.width / im.height
+        ratio = min(engines.RATIOS, key=lambda k: abs(engines.RATIOS[k] - r))
+        return dict(id=v["id"], step=step, prompt=v["prompt"], ratio=ratio, images=[v["src"]] + pics)
+    return dict(id=v["id"], step=step, prompt=v["prompt"], ratio=engines.ratio(v), images=pics)
+
+
+def pc_done(i, step, name):
+    """The runner finished a step. Returns an error text, or empty."""
+    v = db.video(i)
+    if not v or v["status"] != "waiting_pc" or v["pc_step"] != step:
+        return "This job is no longer waiting for the PC."
+    if step == "still":
+        if v["kind"] == "lotto" and db.flag("still_gate"):
+            db.move(i, "waiting_pc", "still_review", still=name, tries=0, pc_step="")
+            telegram.send_still(i)
+        else:
+            db.move(i, "waiting_pc", "queued", still=name, still_ok=1, notes="", tries=0, pc_step="")
+    elif step == "photo":
+        db.move(i, "waiting_pc", "review", file=name, tries=0, pc_step="")
+    else:
+        db.upd(i, raw=name)
+        try:
+            finish_lotto(db.video(i))
+        except Exception as e:
+            log.exception("pc finish %s", i)
+            db.move(i, "waiting_pc", "failed", error=str(e) if isinstance(e, EngineError) else f"Unexpected error ({type(e).__name__}).", pc_step="")
+            telegram.notify_failed(i)
+            return ""
+        if db.move(i, "waiting_pc", "review", tries=0, pc_step=""):
+            telegram.send_review(i)
+    db.put("fail_streak", 0)
+    return ""
+
+
+def pc_failed(i, msg):
+    v = db.video(i)
+    if not v or v["status"] != "waiting_pc":
+        return
+    msg = ("Google Flow on your PC: " + (msg or "it did not finish.").strip())[:400]
+    if v["tries"] < 2 and "policy" not in msg.lower():
+        db.upd(i, tries=v["tries"] + 1, pc_claimed=time.time() - PC_STALE + 120, error=msg)  # one more try in two minutes
+        return
+    db.move(i, "waiting_pc", "failed", error=msg, pc_step="")
+    if v["kind"] != "photo":
+        telegram.notify_failed(i)
 
 
 def make(v):
@@ -391,7 +476,7 @@ def make(v):
     need_still = v["kind"] != "swap" and not v["still_ok"]
     if not db.move(i, "queued", "making_still" if need_still else "generating"):
         return
-    engine = "flow" if v["src"] and v["kind"] == "script" else script_engine() or "omni" if v["kind"] == "script" else "demo" if test else ("hf" if v["kind"] == "swap" else db.get("engine"))
+    engine = "pc" if v["engine"] == "pc" and v["kind"] != "swap" else "flow" if v["src"] and v["kind"] == "script" else script_engine() or "omni" if v["kind"] == "script" else "demo" if test else ("hf" if v["kind"] == "swap" else db.get("engine"))
     if v["engine"] and v["engine"] != engine:
         v["interaction_id"] = v["request_id"] = ""
         db.upd(i, interaction_id="", request_id="")
@@ -400,6 +485,11 @@ def make(v):
         av = [a for a in (db.avatar(x) for x in json.loads(v["avatars"])) if a and a["images"]]
         if not av:
             raise EngineError("The character for this video has no photo.")
+        if need_still and engine == "pc":
+            look = json.loads(v["look"]) if v["look"] else looks.pick()
+            db.move(i, "making_still", "waiting_pc", look=json.dumps(look), pc_step="still", pc_claimed=0, still_tries=v["still_tries"] + (0 if v["tries"] else 1),
+                    prompt=looks.still_prompt(look, min(5, len(av[0]["images"])), v["notes"], engines.wide(v)))
+            return
         if need_still:
             stage(i, "Making your picture", 2, 25 if v["kind"] == "script" else 99, 45)
             look = json.loads(v["look"]) if v["look"] else looks.pick()
@@ -416,6 +506,9 @@ def make(v):
             if not v["raw"]:
                 db.upd(i, prompt=looks.video_prompt(script.spoken(v["script"], v["lang"], db.get("num_style"), db.flag("point")), av[0], seconds, v["lang"], v["notes"],
                                                        json.loads(db.video(i)["look"] or "{}"), db.flag("point")))
+                if engine == "pc":
+                    db.move(i, "generating", "waiting_pc", pc_step="video", pc_claimed=0, pc_sec=seconds)
+                    return
                 if engine == "flow":
                     payer(v, "video", test)(0, 0)
                     db.move(i, "generating", "waiting_flow")

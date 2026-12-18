@@ -8,7 +8,8 @@ from .common import EngineError
 GEMINI = os.environ.get("GEMINI_BASE", "https://generativelanguage.googleapis.com")
 POLL = float(os.environ.get("POLL_SECONDS", "8"))
 USD_SECOND, USD_STILL = 0.07, 0.134  # approximate, December 2026; for the on-screen estimate only
-ENGINES = {"omni": "Google API: Nano Banana Pro and Omni Flash (the Google Flow model)",
+ENGINES = {"pc": "Google Flow on my PC: the runner on my computer makes it in Flow by itself",
+           "omni": "Google API: Nano Banana Pro and Omni Flash (the Google Flow model)",
            "hf": "My Higgsfield account: Nano Banana Pro and Omni Flash",
            "flow": "Google Flow, manual: the bot sends the picture and prompt, I make it in Flow"}
 HOSTS = ("facebook.com", "fb.watch", "fb.com")

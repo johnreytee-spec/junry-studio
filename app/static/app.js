@@ -239,10 +239,10 @@ document.querySelectorAll('input[type=file][name=songs],input[type=file][name=re
 const fs = document.getElementById('fswap');
 if (fs) {
   const up = () => {
-    const flow = fs.elements.mode.value === 'flow', a = fs.querySelector('[name=avatar]:checked'), n = document.getElementById('fsnotes').value.trim();
-    fs.querySelectorAll('[data-fs]').forEach(e => e.hidden = e.dataset.fs !== (flow ? 'flow' : 'auto'));
+    const m = fs.elements.mode.value, flow = m === 'flow', a = fs.querySelector('[name=avatar]:checked'), n = document.getElementById('fsnotes').value.trim();
+    fs.querySelectorAll('[data-fs]').forEach(e => e.hidden = e.dataset.fs !== m);
     fs.elements.photo.required = !flow; fs.elements.result.required = flow;
-    document.getElementById('fsgo').textContent = flow ? 'Save the result' : 'Swap face';
+    document.getElementById('fsgo').textContent = flow ? 'Save the result' : m === 'pc' ? 'Swap on my PC' : 'Swap face';
     document.getElementById('fsprompt').value = fs.dataset.prompt + (n ? ' ' + n : '');
     const l = document.getElementById('fsphoto'); if (a) { l.href = a.dataset.photo; l.hidden = false; } else l.hidden = true;
   };

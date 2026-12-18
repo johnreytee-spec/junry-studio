@@ -371,7 +371,7 @@ def test_own_flow_video(m):
     m.db.put("gemini_key", ""); m.db.put("running", 0); c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
     with c.session_transaction() as s: t = s["csrf"]
     go = lambda **k: c.post("/script", data={"csrf": t, "mode": "flow", "script": "Guide hearing boss! 729, 260. " + "salita " * 50, **k}, content_type="multipart/form-data")
-    h = c.get("/").data.decode(); assert 'value="flow" checked' in h
+    h = c.get("/").data.decode(); assert 'value="pc" checked' in h
     go(); assert not last(m) and "Choose your Flow video" in c.get("/").data.decode()
     go(clip=(io.BytesIO(b"nope"), "a.mp4")); assert not last(m)
     go(clip=(io.BytesIO(S["mp4"]), "flow.mp4"), layout="viral", theme="gold/dots"); v = last(m); assert v["raw"] and v["still"] and v["layout"] == "viral"
@@ -652,7 +652,7 @@ def test_face_swap_photo(m):
     assert "Face swap" in c.get("/").text
     r = c.post("/faceswap", data={"csrf": csrf, "avatar": "1", "notes": "make him smile", "photo": (io.BytesIO(PNG), "me.png")}, content_type="multipart/form-data")
     assert "permission" in c.get("/faceswap").text and not m.db.rows("SELECT id FROM videos WHERE kind='photo'")  # no consent, nothing added
-    c.post("/faceswap", data={"csrf": csrf, "avatar": "1", "consent": "on", "notes": "make him smile", "photo": (io.BytesIO(PNG), "me.png")}, content_type="multipart/form-data")
+    c.post("/faceswap", data={"csrf": csrf, "mode": "auto", "avatar": "1", "consent": "on", "notes": "make him smile", "photo": (io.BytesIO(PNG), "me.png")}, content_type="multipart/form-data")
     v = last(m); assert v["kind"] == "photo" and v["status"] == "queued"
     i = v["id"]; m.worker.make(m.db.video(i))
     v = m.db.video(i); assert v["status"] == "review", v["error"] and v["file"].endswith(".png") and "make him smile" in v["prompt"]
@@ -668,7 +668,7 @@ def test_face_swap_by_hand_in_flow(m):
     c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
     page = c.get("/faceswap").text; csrf = re.search(r'name="csrf" value="([^"]+)', page)[1]
     m.db.put("gemini_key", "")
-    assert 'value="flow" checked' in c.get("/faceswap").text and "Copy prompt" in page
+    assert 'value="pc" checked' in c.get("/faceswap").text and "Copy prompt" in page
     c.post("/faceswap", data={"csrf": csrf, "mode": "flow", "avatar": "1", "consent": "on"}, content_type="multipart/form-data")
     assert not m.db.rows("SELECT id FROM videos WHERE kind='photo'")  # no result, nothing saved
     c.post("/faceswap", data={"csrf": csrf, "mode": "flow", "avatar": "1", "consent": "on", "result": (io.BytesIO(PNG), "flow.png")}, content_type="multipart/form-data")
@@ -676,3 +676,36 @@ def test_face_swap_by_hand_in_flow(m):
     page = c.get("/faceswap").text
     assert f"/media/{v['file']}" in page and "See the original" not in page and f"/videos/{v['id']}/recreate" not in page
     c.post(f"/videos/{v['id']}/delete", data={"csrf": csrf}); assert m.db.video(v["id"])["status"] == "deleted"
+
+
+def test_pc_runner_makes_script_and_face_swap(m):
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    page = c.get("/").text; t = re.search(r'name="csrf" value="([^"]+)', page)[1]
+    m.db.put("gemini_key", ""); m.db.put("engine", "pc")
+    assert 'value="pc" checked' in c.get("/").text
+    z = c.get("/pc/runner.zip"); assert z.status_code == 200
+    import zipfile
+    names = zipfile.ZipFile(io.BytesIO(z.data)).namelist(); assert "JunryStudioRunner/runner.py" in names and "JunryStudioRunner/config.json" in names
+    key = m.db.get("pc_token"); api = c.application.test_client(); h = {"Authorization": "Bearer " + key}
+    assert api.get("/api/pc/next").status_code == 401 and api.get("/api/pc/next", headers={"Authorization": "Bearer nope"}).status_code == 401
+    assert api.get("/api/pc/next", headers=h).json["job"] is None and m.worker.pc_online()
+    c.post("/script", data=dict(csrf=t, script="Guide hearing boss! 3D: 214.", mode="pc")); v = last(m); assert v["engine"] == "pc" and v["status"] == "queued"
+    m.worker.make(v); v = m.db.video(v["id"]); assert v["status"] == "waiting_pc" and v["pc_step"] == "still" and not S["calls"]
+    assert "Your PC is making" in c.get("/").text or "waiting_pc" in v["status"]
+    j = api.get("/api/pc/next", headers=h).json["job"]; assert j["step"] == "still" and j["images"] == ["a.jpg"] and j["ratio"] in ("9:16", "16:9")
+    assert api.get("/api/pc/next", headers=h).json["job"] is None  # taken
+    assert api.get("/api/pc/file/a.jpg", headers=h).status_code == 200 and api.get("/api/pc/file/app.db", headers=h).status_code == 404
+    r = api.post(f"/api/pc/{j['id']}/done", headers=h, data={"step": "still", "file": (io.BytesIO(PNG), "s.png")}, content_type="multipart/form-data"); assert r.json["ok"]
+    v = m.db.video(j["id"]); assert v["status"] == "queued" and v["still_ok"] and v["still"]
+    m.worker.make(v); v = m.db.video(v["id"]); assert v["status"] == "waiting_pc" and v["pc_step"] == "video" and v["prompt"]
+    j = api.get("/api/pc/next", headers=h).json["job"]; assert j["step"] == "video" and j["images"] == [v["still"]] and 3 <= j["seconds"] <= 10
+    r = api.post(f"/api/pc/{j['id']}/done", headers=h, data={"step": "video", "file": (io.BytesIO(S["mp4"]), "v.mp4")}, content_type="multipart/form-data"); assert r.json["ok"], r.json
+    v = m.db.video(j["id"]); assert v["status"] == "review" and v["file"], v["error"]
+    # face swap on the PC, with one failed try that goes back in line
+    c.post("/faceswap", data={"csrf": t, "mode": "pc", "avatar": "1", "consent": "on", "photo": (io.BytesIO(PNG), "me.png")}, content_type="multipart/form-data")
+    p = last(m); assert p["engine"] == "pc"; m.worker.make(p); assert m.db.video(p["id"])["status"] == "waiting_pc"
+    j = api.get("/api/pc/next", headers=h).json["job"]; assert j["step"] == "photo" and j["images"][0] == p["src"] and len(j["images"]) == 2
+    api.post(f"/api/pc/{j['id']}/fail", headers=h, data={"error": "Flow did not finish."}); p = m.db.video(p["id"]); assert p["status"] == "waiting_pc" and p["tries"] == 1
+    m.db.upd(p["id"], pc_claimed=0); j = api.get("/api/pc/next", headers=h).json["job"]
+    api.post(f"/api/pc/{j['id']}/done", headers=h, data={"step": "photo", "file": (io.BytesIO(PNG), "r.png")}, content_type="multipart/form-data")
+    assert m.db.video(p["id"])["status"] == "review"

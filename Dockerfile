@@ -11,6 +11,7 @@ WORKDIR /srv
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app app
+COPY tools/pc_runner tools/pc_runner
 ENV DATA_DIR=/data PYTHONUNBUFFERED=1
 VOLUME /data
 CMD ["python", "-m", "app.main"]

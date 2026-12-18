@@ -136,3 +136,6 @@ button:not(:disabled):active,.btn:active{transform:translateY(4px)}.swapform{gri
 
 .fsflow{display:grid;gap:10px;padding:16px;border-radius:22px;background:#f6f3ff;box-shadow:var(--in)}.fsflow .how{margin:0}.fsflow textarea{font-size:.9rem}.fsflow .drop{background:#fff}
 @media(min-width:1000px){.fsflow{grid-column:1/-1}}
+.seg.modes,#fswap .seg{grid-template-columns:repeat(3,1fr)}.modes{max-width:520px}
+@media(max-width:420px){.seg.modes,#fswap .seg{grid-template-columns:1fr}}
+.pcbox{padding:16px;border-radius:20px;background:#f6f3ff;box-shadow:var(--in);margin-bottom:18px}.pcbox h3{margin:0 0 8px}.pcbox .no{color:#b4232a;font-weight:800}
