@@ -1717,6 +1717,114 @@ def colorbox(j, y):
 
 
 
+
+# ---------- Dec 19, 2026 round 4: more in the CapCut boxes / Lotto balls family ----------
+def _capboxes(lay, j, fills, inks, r=22, size=70, top=905):
+    """Headline rows as caption boxes; fills and inks per row."""
+    yy = top
+    for k, t in enumerate([x for x in (j.a, j.b) if x]):
+        f = fitted(t, "Montserrat", size, 880)
+        w = f.getlength(t) + 60
+        panel(lay, (540 - w / 2, yy, 540 + w / 2, yy + 100), r, fills[k % len(fills)], shadow=.35, drop=6, blur=10)
+        b = f.getbbox("H", anchor="ls")
+        text(lay, yy + 50 - b[1] / 2, t, f, inks[k % len(inks)])
+        yy += 112
+
+
+def wbox(s, c, t):
+    """White box, red number, thin black edge."""
+    im = Image.new("RGBA", (s, s))
+    stamp(im, rr(s, s, s * .18), (0, 0), (14, 14, 16))
+    e = max(3, s // 30)
+    stamp(im, rr(s - 2 * e, s - 2 * e, s * .16), (e, e), WHITE)
+    _num(im, s, t, "Anton", .78, (214, 18, 32))
+    return im
+
+
+
+
+def gboxnum(s, c, t):
+    """Gold box, black number."""
+    im = Image.new("RGBA", (s, s))
+    stamp(im, rr(s, s, s * .18), (0, 0), ((0, (255, 236, 160)), (.5, (238, 186, 56)), (1, (176, 112, 14))))
+    _num(im, s, t, "Anton", .78, (14, 14, 16))
+    return im
+
+
+def blackgold(j, y):
+    """Black caption boxes with gold words, numbers in gold boxes."""
+    im = Image.new("RGBA", (W, H))
+    shadow_bottom(im, 900, 170)
+    lift(im, lambda lay: _capboxes(lay, j, [(14, 14, 16)], [(246, 200, 80), WHITE]))
+    j.body(im, 1140, 1400, gboxnum, "Anton", WHITE, gap=18, room=960, shadow=.45, biggest=150, apart=40, textkw=dict(line=10))
+    plate(im, j, 1415, (14, 14, 16), (246, 200, 80), size=36, shadow=.3)
+    return im
+
+
+def greenbox(s, c, t):
+    """Money-green box, white number."""
+    im = Image.new("RGBA", (s, s))
+    stamp(im, rr(s, s, s * .18), (0, 0), (18, 150, 70))
+    _num(im, s, t, "Anton", .78, WHITE)
+    return im
+
+
+def moneybox(j, y):
+    """CapCut boxes in money green and white."""
+    im = Image.new("RGBA", (W, H))
+    shadow_bottom(im, 900, 160)
+    lift(im, lambda lay: _capboxes(lay, j, [WHITE, (18, 150, 70)], [(14, 14, 16), WHITE]))
+    j.body(im, 1140, 1400, greenbox, "Anton", WHITE, gap=18, room=960, shadow=.45, biggest=150, apart=40, textkw=dict(line=10))
+    plate(im, j, 1415, WHITE, (14, 14, 16), size=36, shadow=.3)
+    return im
+
+
+def whitebox(j, y):
+    """CapCut boxes, red title box, numbers in white boxes with red numbers."""
+    im = Image.new("RGBA", (W, H))
+    shadow_bottom(im, 900, 170)
+    lift(im, lambda lay: _capboxes(lay, j, [(214, 18, 32), WHITE], [WHITE, (214, 18, 32)]))
+    j.body(im, 1140, 1400, wbox, "Anton", WHITE, gap=18, room=960, shadow=.45, biggest=150, apart=40, textkw=dict(line=10))
+    plate(im, j, 1415, (214, 18, 32), WHITE, size=36, shadow=.3)
+    return im
+
+
+def goldball(s, c, t):
+    """Shiny gold lotto ball."""
+    return jewel(s, (226, 168, 30), t)
+
+
+def goldballs(j, y):
+    """Lotto balls, all gold, black outlined title."""
+    im = Image.new("RGBA", (W, H))
+    shadow_bottom(im, 880, 230)
+    two(im, j, 960, 1060, "Anton", 112, WHITE, (255, 214, 0), line=10, lc=(0, 0, 0), drop=8, dc=(0, 0, 0))
+    j.body(im, 1110, 1390, goldball, gap=16, room=980, shadow=.55, biggest=170, apart=46)
+    plate(im, j, 1405, (14, 14, 16), (246, 200, 80), size=36, shadow=.3)
+    return im
+
+
+def tiltbox(j, y):
+    """CapCut boxes tipped a little, like stickers slapped on."""
+    im = Image.new("RGBA", (W, H))
+    shadow_bottom(im, 900, 160)
+    def boxes(lay):
+        yy = 905
+        for k, t in enumerate([x for x in (j.a, j.b) if x]):
+            f = fitted(t, "Montserrat", 70, 860)
+            w = int(f.getlength(t) + 60)
+            one = Image.new("RGBA", (w + 60, 160))
+            panel(one, (30, 30, 30 + w, 130), 22, WHITE if k == 0 else (255, 214, 0), shadow=.35, drop=6, blur=10)
+            b = f.getbbox("H", anchor="ls")
+            text(one, 80 - b[1] / 2, t, f, (14, 14, 16), x=30 + w / 2)
+            one = one.rotate(3 if k == 0 else -3, Image.BICUBIC, expand=True)
+            lay.alpha_composite(one, (int(540 - one.width / 2), int(yy - (one.height - 160) / 2 - 30)))
+            yy += 114
+    lift(im, boxes)
+    j.body(im, 1140, 1400, ybox, "Anton", WHITE, gap=18, room=960, shadow=.45, biggest=150, apart=40, textkw=dict(line=10))
+    plate(im, j, 1415, WHITE, (14, 14, 16), size=36, shadow=.3)
+    return im
+
 # id: (name, wide clip?, top of the clip, painter). "sample" and "red" are the two original looks, drawn in lotto.py.
 ALL = {"sample": ("Classic", True, 500, None), "red": ("Classic full", False, 0, None),
        "ticket": ("Lucky ticket", True, 510, ticket), "news": ("Big news", True, 510, headline_news), "fiesta": ("Fiesta", True, 540, fiesta), "pasko": ("Pasko", True, 545, pasko),
@@ -1728,7 +1836,9 @@ ALL = {"sample": ("Classic", True, 500, None), "red": ("Classic full", False, 0,
        "bold": ("Bold caption", False, 0, bold), "breaking": ("Breaking news", False, 0, breaking), "notes": ("Phone notes", False, 0, notes), "giant": ("Giant numbers", False, 0, giant),
        "whiteboard": ("Whiteboard", False, 0, whiteboard), "sticky": ("Sticky notes", False, 0, sticky), "calendar": ("Calendar", False, 0, calendar), "sms": ("Text message", False, 0, sms),
        "capcut": ("CapCut boxes", False, 0, capcut), "lottoballs": ("Lotto balls", False, 0, lottoballs),
-       "darkbox": ("CapCut dark", False, 0, darkbox), "colorbox": ("CapCut color", False, 0, colorbox)}
+       "darkbox": ("CapCut dark", False, 0, darkbox), "colorbox": ("CapCut color", False, 0, colorbox),
+       "blackgold": ("Black and gold", False, 0, blackgold), "moneybox": ("Money green", False, 0, moneybox),
+       "whitebox": ("CapCut red", False, 0, whitebox), "goldballs": ("Gold balls", False, 0, goldballs), "tiltbox": ("Tilted boxes", False, 0, tiltbox)}
 # Taken out on Dec 19, 2026: hard to read in the newsfeed (thin or dim numbers, small text, busy). Old videos that used them get Classic.
 RETIRED = ("luxe", "neon", "galaxy", "scratch", "comic", "jackpot", "board", "retro", "royal", "glass", "neonfull", "ticketfull", "score", "jackpot", "editorial", "podcast")
 # Dec 19, 2026: every video is full-screen 9:16 now, so the boxed 16:9 looks are taken out too.
