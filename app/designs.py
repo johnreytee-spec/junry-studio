@@ -1871,15 +1871,15 @@ ALL = {"sample": ("Classic", True, 500, None), "red": ("Classic full", False, 0,
        "slot": ("Slot machine", True, 530, slot),
        "viral": ("Viral caption", False, 0, viral), "firefull": ("Fire full", False, 0, lambda j, y: fire(j, y, True)), "moneyfull": ("Gold rain full", False, 0, lambda j, y: money(j, y, True)),
        "chatfull": ("Boss chat full", False, 0, lambda j, y: chat(j, y, True)),
-       "bold": ("Bold caption", False, 0, bold), "breaking": ("Breaking news", False, 0, breaking), "giant": ("Giant numbers", False, 0, giant),
-       "calendar": ("Calendar", False, 0, calendar), "sms": ("Text message", False, 0, sms),
+       "bold": ("Bold caption", False, 0, bold), "giant": ("Giant numbers", False, 0, giant),
+       "calendar": ("Calendar", False, 0, calendar),
        "capcut": ("CapCut boxes", False, 0, capcut), "lottoballs": ("Lotto balls", False, 0, lottoballs),
        "darkbox": ("CapCut dark", False, 0, darkbox), "colorbox": ("CapCut color", False, 0, colorbox),
        "blackgold": ("Black and gold", False, 0, blackgold), "moneybox": ("Money green", False, 0, moneybox),
        "whitebox": ("CapCut red", False, 0, whitebox), "goldballs": ("Gold balls", False, 0, goldballs), "tiltbox": ("Tilted boxes", False, 0, tiltbox),
        "outlinebox": ("Outlined boxes", False, 0, outlined_boxes)}
 # Taken out on Dec 19, 2026: hard to read in the newsfeed (thin or dim numbers, small text, busy). Old videos that used them get Classic.
-RETIRED = ("luxe", "neon", "galaxy", "scratch", "comic", "jackpot", "board", "retro", "royal", "glass", "neonfull", "ticketfull", "score", "jackpot", "editorial", "podcast", "whiteboard", "sticky", "notes")
+RETIRED = ("luxe", "neon", "galaxy", "scratch", "comic", "jackpot", "board", "retro", "royal", "glass", "neonfull", "ticketfull", "score", "jackpot", "editorial", "podcast", "whiteboard", "sticky", "notes", "breaking", "sms")
 # Dec 19, 2026: every video is full-screen 9:16 now, so the boxed 16:9 looks are taken out too.
 BOXED = tuple(k for k, v in ALL.items() if v[1])
 for k in BOXED:
