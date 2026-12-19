@@ -262,7 +262,7 @@ def theme():
     return lotto.R.choice(fresh) + "/" + lotto.R.choice(pats)
 
 
-def hook(layout="sample"):
+def hook(layout="red"):
     """Never the same text twice in a row when there is a choice."""
     h = looks.lines("hooks" if designs.wide(layout) else "tags")
     if datetime.now(tz()).month != 12:

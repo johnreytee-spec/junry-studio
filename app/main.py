@@ -196,7 +196,7 @@ def go():
 def choice():
     """What the Home form has selected right now."""
     f = request.form
-    lay = f.get("layout") if f.get("layout") in designs.ALL else "sample"
+    lay = f.get("layout") if f.get("layout") in designs.ALL else "red"
     boxed, y = designs.wide(lay), designs.clip_top(lay)
     text, theme = f.get("script", "").strip()[:1500], f.get("theme", "")
     picks, now, pick = script.read(text)[0], datetime.now(worker.tz()), f.get("draw", 0, int)

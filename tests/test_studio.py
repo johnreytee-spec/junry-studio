@@ -72,8 +72,7 @@ def test_numbers_and_draws(m):
     for _ in range(300):
         p = L.pick(datetime(2026, 12, 16, 21, tzinfo=TZ))[0]  # Wednesday night
         assert p["game"] in ("6/45", "6/55") and len(set(p["nums"])) == 6 and 1 <= min(p["nums"]) and max(p["nums"]) <= int(p["game"][2:])
-        a, c = L.pick(datetime(2026, 12, 16, 14, tzinfo=TZ)); assert a["game"] == c["game"] == "3D"
-        a, c = L.pick(datetime(2026, 12, 16, 17, tzinfo=TZ)); assert all(0 <= n <= 9 for n in a["nums"]) and all(1 <= n <= 31 for n in c["nums"])
+        for h in (14, 17): p = L.pick(datetime(2026, 12, 16, h, tzinfo=TZ)); assert len(p) == 4 and all(x["game"] == "3D" and all(0 <= n <= 9 for n in x["nums"]) for x in p)
     for wd in range(7): assert L.pick(datetime(2026, 12, 14 + wd, 21, tzinfo=TZ))
     assert [L.say_number(n, "english") for n in (0, 17, 42, 50)] == ["zero", "seventeen", "forty two", "fifty"]
     assert [L.say_number(n, "tagalog") for n in (0, 17, 42, 50)] == ["sero", "labimpito", "apatnapu't dalawa", "limampu"]
@@ -86,7 +85,7 @@ def test_lotto_end_to_end(m):
     for _ in range(8): m.worker.step_make()
     st = m.db.rows("SELECT * FROM videos"); assert len(st) == 3 and all(v["status"] == "still_review" for v in st), [v["error"] for v in st]
     assert len({v["slot_at"] for v in st}) == 3 and "Cebu" in json.loads(st[0]["look"])["place"]
-    body = json.loads([r for p, r in S["calls"] if p.endswith("/interactions")][0]); assert body["model"] == "gemini-3-pro-image" and body["response_format"]["aspect_ratio"] == "16:9"
+    body = json.loads([r for p, r in S["calls"] if p.endswith("/interactions")][0]); assert body["model"] == "gemini-3-pro-image" and body["response_format"]["aspect_ratio"] == "9:16"
     v = max(st, key=lambda x: x["draw_at"]); press(m, f"still:{v['id']}"); m.worker.step_make(); v = m.db.video(v["id"]); assert v["status"] == "review", v["error"]
     body = json.loads([r for p, r in S["calls"] if p.endswith("/interactions")][-1]); assert body["model"] == "gemini-omni-1.2-flash" and body["input"][0]["type"] == "image" and m.worker.script.pointed(v["script"], v["lang"]) in body["input"][1]["text"] and v["script"] not in body["input"][1]["text"]
     assert m.lotto.probe(m.engines.path(v["file"]))[:2] == (1080, 1920) and v["file"] != v["raw"] and not posts()
@@ -355,16 +354,16 @@ def test_draw_time_and_year(m):
 
 def test_every_template(m, tmp_path):
     D = m.worker.designs; s = m.worker.script; now = datetime(2026, 12, 16, 13, tzinfo=TZ); a = str(tmp_path / "a.mp4"); open(a, "wb").write(S["mp4"])
-    assert len(D.ALL) == 27 and {f[:-5] for f in os.listdir(os.path.join(m.app.static_folder, "t"))} == set(D.ALL)
+    assert len(D.ALL) == 14 and {f[:-5] for f in os.listdir(os.path.join(m.app.static_folder, "t"))} == set(D.ALL)
     for n, k in enumerate(D.ALL):
         for x in ("602 953 039 168 111 222 TR", "729", "6/49: 1 2 3 4 5 6", "2D: 3, 14", "Kumusta mga suki. Bukas na ang tindahan natin sa Greenhills", "Hi"):
             p = s.read(x)[0]; D.render(k, str(tmp_path / "o.png"), s.strip(x, p, now), p, "Andam na / Mga Suki?", list(m.lotto.THEMES)[n % 10] + "/dots", "" if p else s.closing(x))
         im = Image.open(tmp_path / "o.png"); assert im.size == (1080, 1920) and im.getpixel((540, D.clip_top(k) + 300 if D.wide(k) else 400))[3] < 40, k
-    for k in ("bold", "breaking", "notes", "giant", "whiteboard", "sticky", "calendar", "sms", "editorial", "podcast", "red"):
+    for k in ("bold", "breaking", "notes", "giant", "whiteboard", "sticky", "calendar", "sms", "red"):
         o = str(tmp_path / "v.mp4"); m.lotto.burn(a, o, datetime(2026, 12, 16, 14, tzinfo=TZ), [{"game": "3D", "nums": [1, 2, 3]}], "Hi / Boss", k, None, "gold/dots"); assert m.lotto.probe(o)[:2] == (1080, 1920)
     m.db.put("layout", "mix"); seen = []
-    for _ in range(27): seen.append(m.worker.style()); m.db.add(kind="lotto", status="expired", layout=seen[-1])
-    assert len(set(seen[:25])) >= 24 and all(x != y for x, y in zip(seen, seen[1:]))
+    for _ in range(14): seen.append(m.worker.style()); m.db.add(kind="lotto", status="expired", layout=seen[-1])
+    assert len(set(seen)) >= 13 and all(x != y for x, y in zip(seen, seen[1:]))
 
 
 def test_own_flow_video(m):
@@ -378,7 +377,7 @@ def test_own_flow_video(m):
     m.worker.step_make(); v = last(m); assert v["status"] == "review", v["error"]; assert m.lotto.probe(m.engines.path(v["file"]))[:2] == (1080, 1920) and not m.db.rows("SELECT id FROM spend") and not [1 for p, _ in S["calls"] if "interactions" in p]
     c.post(f"/videos/{v['id']}/recreate", data={"csrf": t}); w = last(m); assert w["status"] == "queued" and w["layout"] == "viral" and w["theme"] == v["theme"]
     m.worker.step_make(); assert last(m)["status"] == "review" and not [1 for p, _ in S["calls"] if "interactions" in p]
-    d = c.post("/flow", data=dict(csrf=t, script="Guide boss! 729, 260", layout="fire")).get_json(); assert d["ratio"].startswith("16:9") and "Ania ra sa ubos" in d["video"] and "siyete" not in d["video"] and "Cebu" in d["picture"] and not d["long"]
+    d = c.post("/flow", data=dict(csrf=t, script="Guide boss! 729, 260", layout="firefull")).get_json(); assert d["ratio"].startswith("9:16") and "Ania ra sa ubos" in d["video"] and "siyete" not in d["video"] and "Cebu" in d["picture"] and not d["long"]
 
 
 def test_learnings_reach_every_video(m):
@@ -590,13 +589,13 @@ def test_prompts_use_plain_words(m):
 def test_template_is_what_he_picked(m):
     D, W = m.db, m.worker; D.put("gemini_key", ""); D.put("running", 0); c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
     with c.session_transaction() as s: t = s["csrf"]
-    wide = next(k for k in W.designs.ALL if W.designs.wide(k)); full = next(k for k in W.designs.ALL if not W.designs.wide(k))
+    assert not any(W.designs.wide(k) for k in W.designs.ALL); wide, full = list(W.designs.ALL)[:2]
     c.post("/script", data={"csrf": t, "mode": "flow", "script": "Guide boss! 729, 260", "layout": wide, "theme": "gold/dots", "clip": (io.BytesIO(S["mp4"]), "a.mp4")}, content_type="multipart/form-data"); W.step_make()
     v = last(m); assert v["layout"] == wide and v["theme"] == "gold/dots" and v["status"] == "review", v["error"]  # the clip is portrait, the template is not: it stays his choice
     h = c.get("/").data.decode(); assert f'value="{wide}" selected' in h and "Surprise me" in h
     again = lambda **k: (c.post(f"/videos/{v['id']}/recreate", data={"csrf": t, **k}), W.step_make(), last(m))[2]
     assert (again()["layout"], last(m)["theme"]) == (wide, "gold/dots") and again(layout=full)["layout"] == full and last(m)["status"] == "review"
-    n = again(layout="new")["layout"]; assert n != full and not W.designs.wide(n)
+    n = again(layout="new")["layout"]; assert n != full and n in W.designs.ALL
 
 
 def test_job_waiting_to_retry_is_not_called_done(m):

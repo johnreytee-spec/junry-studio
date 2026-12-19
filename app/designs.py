@@ -1605,19 +1605,23 @@ ALL = {"sample": ("Classic", True, 500, None), "red": ("Classic full", False, 0,
        "viral": ("Viral caption", False, 0, viral), "firefull": ("Fire full", False, 0, lambda j, y: fire(j, y, True)), "moneyfull": ("Gold rain full", False, 0, lambda j, y: money(j, y, True)),
        "chatfull": ("Boss chat full", False, 0, lambda j, y: chat(j, y, True)),
        "bold": ("Bold caption", False, 0, bold), "breaking": ("Breaking news", False, 0, breaking), "notes": ("Phone notes", False, 0, notes), "giant": ("Giant numbers", False, 0, giant),
-       "whiteboard": ("Whiteboard", False, 0, whiteboard), "sticky": ("Sticky notes", False, 0, sticky), "calendar": ("Calendar", False, 0, calendar), "sms": ("Text message", False, 0, sms),
-       "editorial": ("Editorial type", False, 0, editorial), "podcast": ("Podcast caption", False, 0, podcast)}
+       "whiteboard": ("Whiteboard", False, 0, whiteboard), "sticky": ("Sticky notes", False, 0, sticky), "calendar": ("Calendar", False, 0, calendar), "sms": ("Text message", False, 0, sms)}
 # Taken out on Dec 19, 2026: hard to read in the newsfeed (thin or dim numbers, small text, busy). Old videos that used them get Classic.
-RETIRED = ("luxe", "neon", "galaxy", "scratch", "comic", "jackpot", "board", "retro", "royal", "glass", "neonfull", "ticketfull", "score", "jackpot")
+RETIRED = ("luxe", "neon", "galaxy", "scratch", "comic", "jackpot", "board", "retro", "royal", "glass", "neonfull", "ticketfull", "score", "jackpot", "editorial", "podcast")
+# Dec 19, 2026: every video is full-screen 9:16 now, so the boxed 16:9 looks are taken out too.
+BOXED = tuple(k for k, v in ALL.items() if v[1])
+for k in BOXED:
+    ALL.pop(k)
+RETIRED += BOXED
 SEASONAL = {"pasko": 12}  # left out of the automatic rotation in other months
 
 
 def wide(i):
-    return ALL.get(i, ALL["sample"])[1]
+    return ALL.get(i, ALL["red"])[1]
 
 
 def clip_top(i):
-    return ALL.get(i, ALL["sample"])[2]
+    return ALL.get(i, ALL["red"])[2]
 
 
 def edge(i, theme):
@@ -1627,7 +1631,7 @@ def edge(i, theme):
 
 def compose(i, bar, picks, hook, theme="blue/rays", say=""):
     """(base picture, moving pieces)."""
-    i = i if i in ALL else "sample"
+    i = i if i in ALL else "red"
     name, w, y, paint_ = ALL[i]
     if (w or i == "viral") and "/" not in hook and len(hook) > 20 and " " in hook.strip():  # one long line would end up tiny, so it becomes two even rows
         ws = hook.split()
@@ -1658,4 +1662,4 @@ def render(i, path, bar, picks, hook, theme="blue/rays", say=""):
 
 
 _first = ("bold", "breaking", "giant", "notes", "viral", "firefull", "moneyfull", "chatfull", "ribbon", "mega", "fire", "money", "chat")  # the newsfeed-safe ones lead the gallery
-ALL = {k: ALL[k] for k in (*_first, *(k for k in ALL if k not in _first))}
+ALL = {k: ALL[k] for k in (*(k for k in _first if k in ALL), *(k for k in ALL if k not in _first))}

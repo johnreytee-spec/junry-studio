@@ -51,7 +51,7 @@ def next_draw(ts, tz):
                 return t
 
 
-def pick(draw, layout="sample"):
+def pick(draw, layout="red"):
     """2 PM: two 3D numbers. 5 PM: 3D plus 2D. 9 PM: one of tonight's six-number games."""
     d3 = lambda: {"game": "3D", "nums": [R.randrange(10) for _ in range(3)]}
     if not designs.wide(layout) and draw.hour != 21:
@@ -508,7 +508,7 @@ def has_audio(src):
     return bool(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", src], capture_output=True, text=True).stdout.strip())
 
 
-def burn(src, out, draw, picks, hook="", layout="sample", edit=None, theme="red", say="", small=False, on=None, music=None):
+def burn(src, out, draw, picks, hook="", layout="red", edit=None, theme="red", say="", small=False, on=None, music=None):
     """Final edit. `edit` comes from the AI editor and only touches trim, zoom and color; numbers are always drawn here."""
     e = {"trim_start": 0, "trim_end": 0, "zoom": 0, "brightness": 0, "contrast": 1, "saturation": 1, **(edit or {})}
     w, h, dur = probe(src)

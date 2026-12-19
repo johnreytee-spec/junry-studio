@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS avatars(id INTEGER PRIMARY KEY, name TEXT, voice TEXT
 CREATE TABLE IF NOT EXISTS videos(
   id INTEGER PRIMARY KEY, kind TEXT, title TEXT DEFAULT '', status TEXT, is_test INTEGER DEFAULT 0, engine TEXT DEFAULT '',
   avatars TEXT DEFAULT '[]', url TEXT DEFAULT '', src TEXT DEFAULT '', draw_at REAL DEFAULT 0, picks TEXT DEFAULT '[]',
-  look TEXT DEFAULT '', hook TEXT DEFAULT '', layout TEXT DEFAULT 'sample', theme TEXT DEFAULT 'red', lang TEXT DEFAULT 'bisaya', still TEXT DEFAULT '', still_ok INTEGER DEFAULT 0, still_tries INTEGER DEFAULT 0,
+  look TEXT DEFAULT '', hook TEXT DEFAULT '', layout TEXT DEFAULT 'red', theme TEXT DEFAULT 'red', lang TEXT DEFAULT 'bisaya', still TEXT DEFAULT '', still_ok INTEGER DEFAULT 0, still_tries INTEGER DEFAULT 0,
   script TEXT DEFAULT '', caption TEXT DEFAULT '', notes TEXT DEFAULT '', prompt TEXT DEFAULT '',
   request_id TEXT DEFAULT '', interaction_id TEXT DEFAULT '', raw TEXT DEFAULT '', edit_note TEXT DEFAULT '', file TEXT DEFAULT '',
   tg_message INTEGER DEFAULT 0, slot_at REAL DEFAULT 0, post_now INTEGER DEFAULT 0, asset_id TEXT DEFAULT '{}', posts TEXT DEFAULT '{}',
