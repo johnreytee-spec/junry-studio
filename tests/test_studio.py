@@ -354,16 +354,16 @@ def test_draw_time_and_year(m):
 
 def test_every_template(m, tmp_path):
     D = m.worker.designs; s = m.worker.script; now = datetime(2026, 12, 16, 13, tzinfo=TZ); a = str(tmp_path / "a.mp4"); open(a, "wb").write(S["mp4"])
-    assert len(D.ALL) == 23 and {f[:-5] for f in os.listdir(os.path.join(m.app.static_folder, "t"))} == set(D.ALL)
+    assert len(D.ALL) == 24 and {f[:-5] for f in os.listdir(os.path.join(m.app.static_folder, "t"))} == set(D.ALL)
     for n, k in enumerate(D.ALL):
         for x in ("602 953 039 168 111 222 TR", "729", "6/49: 1 2 3 4 5 6", "2D: 3, 14", "Kumusta mga suki. Bukas na ang tindahan natin sa Greenhills", "Hi"):
             p = s.read(x)[0]; D.render(k, str(tmp_path / "o.png"), s.strip(x, p, now), p, "Andam na / Mga Suki?", list(m.lotto.THEMES)[n % 10] + "/dots", "" if p else s.closing(x))
         im = Image.open(tmp_path / "o.png"); assert im.size == (1080, 1920) and im.getpixel((540, D.clip_top(k) + 300 if D.wide(k) else 400))[3] < 40, k
-    for k in ("bold", "breaking", "notes", "giant", "whiteboard", "sticky", "calendar", "sms", "capcut", "lottoballs", "darkbox", "colorbox", "blackgold", "moneybox", "whitebox", "goldballs", "tiltbox", "red"):
+    for k in ("bold", "breaking", "notes", "giant", "whiteboard", "sticky", "calendar", "sms", "capcut", "lottoballs", "darkbox", "colorbox", "blackgold", "moneybox", "whitebox", "goldballs", "tiltbox", "outlinebox", "red"):
         o = str(tmp_path / "v.mp4"); m.lotto.burn(a, o, datetime(2026, 12, 16, 14, tzinfo=TZ), [{"game": "3D", "nums": [1, 2, 3]}], "Hi / Boss", k, None, "gold/dots"); assert m.lotto.probe(o)[:2] == (1080, 1920)
     m.db.put("layout", "mix"); seen = []
-    for _ in range(23): seen.append(m.worker.style()); m.db.add(kind="lotto", status="expired", layout=seen[-1])
-    assert len(set(seen)) >= 22 and all(x != y for x, y in zip(seen, seen[1:]))
+    for _ in range(24): seen.append(m.worker.style()); m.db.add(kind="lotto", status="expired", layout=seen[-1])
+    assert len(set(seen)) >= 23 and all(x != y for x, y in zip(seen, seen[1:]))
 
 
 def test_own_flow_video(m):

@@ -1825,6 +1825,43 @@ def tiltbox(j, y):
     plate(im, j, 1415, WHITE, (14, 14, 16), size=36, shadow=.3)
     return im
 
+
+# ---------- Dec 19, 2026 round 5 ----------
+
+
+def _boxes_tpl(j, fills, inks, make, plate_fill, plate_ink):
+    im = Image.new("RGBA", (W, H))
+    shadow_bottom(im, 900, 165)
+    lift(im, lambda lay: _capboxes(lay, j, fills, inks))
+    j.body(im, 1140, 1400, make, "Anton", WHITE, gap=18, room=960, shadow=.45, biggest=150, apart=40, textkw=dict(line=10))
+    plate(im, j, 1415, plate_fill, plate_ink, size=36, shadow=.3)
+    return im
+
+
+def outlinebox(s, c, t):
+    """See-through dark box with a thick white edge."""
+    im = Image.new("RGBA", (s, s))
+    stamp(im, rr(s, s, s * .18), (0, 0), WHITE)
+    e = max(4, s // 18)
+    stamp(im, rr(s - 2 * e, s - 2 * e, s * .15), (e, e), (14, 14, 16), .72)
+    _num(im, s, t, "Anton", .76, WHITE)
+    return im
+
+
+def outlined_boxes(j, y):
+    """White caption boxes, numbers in dark boxes with white edges."""
+    return _boxes_tpl(j, [WHITE, (255, 214, 0)], [(14, 14, 16)], outlinebox, WHITE, (14, 14, 16))
+
+
+
+
+
+
+
+
+
+
+
 # id: (name, wide clip?, top of the clip, painter). "sample" and "red" are the two original looks, drawn in lotto.py.
 ALL = {"sample": ("Classic", True, 500, None), "red": ("Classic full", False, 0, None),
        "ticket": ("Lucky ticket", True, 510, ticket), "news": ("Big news", True, 510, headline_news), "fiesta": ("Fiesta", True, 540, fiesta), "pasko": ("Pasko", True, 545, pasko),
@@ -1838,7 +1875,8 @@ ALL = {"sample": ("Classic", True, 500, None), "red": ("Classic full", False, 0,
        "capcut": ("CapCut boxes", False, 0, capcut), "lottoballs": ("Lotto balls", False, 0, lottoballs),
        "darkbox": ("CapCut dark", False, 0, darkbox), "colorbox": ("CapCut color", False, 0, colorbox),
        "blackgold": ("Black and gold", False, 0, blackgold), "moneybox": ("Money green", False, 0, moneybox),
-       "whitebox": ("CapCut red", False, 0, whitebox), "goldballs": ("Gold balls", False, 0, goldballs), "tiltbox": ("Tilted boxes", False, 0, tiltbox)}
+       "whitebox": ("CapCut red", False, 0, whitebox), "goldballs": ("Gold balls", False, 0, goldballs), "tiltbox": ("Tilted boxes", False, 0, tiltbox),
+       "outlinebox": ("Outlined boxes", False, 0, outlined_boxes)}
 # Taken out on Dec 19, 2026: hard to read in the newsfeed (thin or dim numbers, small text, busy). Old videos that used them get Classic.
 RETIRED = ("luxe", "neon", "galaxy", "scratch", "comic", "jackpot", "board", "retro", "royal", "glass", "neonfull", "ticketfull", "score", "jackpot", "editorial", "podcast")
 # Dec 19, 2026: every video is full-screen 9:16 now, so the boxed 16:9 looks are taken out too.
