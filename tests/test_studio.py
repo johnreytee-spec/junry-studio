@@ -355,16 +355,16 @@ def test_draw_time_and_year(m):
 
 def test_every_template(m, tmp_path):
     D = m.worker.designs; s = m.worker.script; now = datetime(2026, 12, 16, 13, tzinfo=TZ); a = str(tmp_path / "a.mp4"); open(a, "wb").write(S["mp4"])
-    assert len(D.ALL) == 21 and {f[:-5] for f in os.listdir(os.path.join(m.app.static_folder, "t"))} == set(D.ALL)
+    assert len(D.ALL) == 25 and {f[:-5] for f in os.listdir(os.path.join(m.app.static_folder, "t"))} == set(D.ALL)
     for n, k in enumerate(D.ALL):
         for x in ("602 953 039 168 111 222 TR", "729", "6/49: 1 2 3 4 5 6", "2D: 3, 14", "Kumusta mga suki. Bukas na ang tindahan natin sa Greenhills", "Hi"):
             p = s.read(x)[0]; D.render(k, str(tmp_path / "o.png"), s.strip(x, p, now), p, "Andam na / Mga Suki?", list(m.lotto.THEMES)[n % 10] + "/dots", "" if p else s.closing(x))
         im = Image.open(tmp_path / "o.png"); assert im.size == (1080, 1920) and im.getpixel((540, D.clip_top(k) + 300 if D.wide(k) else 400))[3] < 40, k
-    for k in ("bold", "breaking", "notes", "giant", "fire", "chatfull", "red"):
+    for k in ("bold", "breaking", "notes", "giant", "whiteboard", "sticky", "calendar", "sms", "fire", "red"):
         o = str(tmp_path / "v.mp4"); m.lotto.burn(a, o, datetime(2026, 12, 16, 14, tzinfo=TZ), [{"game": "3D", "nums": [1, 2, 3]}], "Hi / Boss", k, None, "gold/dots"); assert m.lotto.probe(o)[:2] == (1080, 1920)
     m.db.put("layout", "mix"); seen = []
-    for _ in range(21): seen.append(m.worker.style()); m.db.add(kind="lotto", status="expired", layout=seen[-1])
-    assert len(set(seen[:19])) >= 18 and all(x != y for x, y in zip(seen, seen[1:]))
+    for _ in range(25): seen.append(m.worker.style()); m.db.add(kind="lotto", status="expired", layout=seen[-1])
+    assert len(set(seen[:23])) >= 22 and all(x != y for x, y in zip(seen, seen[1:]))
 
 
 def test_own_flow_video(m):
@@ -619,7 +619,7 @@ def test_every_template_keeps_mixed_numbers_and_long_text_inside(m):
     try:
         for lay in D.ALL:
             seen.clear(); D.compose(lay, d, picks, "Para sa tanan Boss ug Madam sa Sugbo")
-            assert len(seen) >= 11 and all(x >= -40 and x + w <= 1120 and y + h <= 1920 for x, y, w, h in seen), lay
+            assert len(seen) >= (3 if lay == "sticky" else 11) and all(x >= -40 and x + w <= 1120 and y + h <= 1920 for x, y, w, h in seen), lay
     finally:
         D.place = real
 

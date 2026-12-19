@@ -1415,6 +1415,133 @@ def giant(j, y):
     return im
 
 
+def _marker_circle(lay, box, color, width=9, seed=1):
+    """A hand-drawn loop around a box, like a marker circling a number."""
+    import random as _r
+    rnd = _r.Random(seed)
+    x, y, x2, y2 = box
+    cx, cy, rx, ry = (x + x2) / 2, (y + y2) / 2, (x2 - x) / 2 + 16, (y2 - y) / 2 + 12
+    pts = []
+    for k in range(48):
+        a = 2 * math.pi * k / 44 - .6
+        r = 1 + .05 * math.sin(3 * a + rnd.random())
+        pts.append((cx + rx * r * math.cos(a), cy + ry * r * math.sin(a)))
+    ImageDraw.Draw(lay).line(pts, fill=color, width=width, joint="curve")
+
+
+def whiteboard(j, y):
+    """The board the hint pages film: a marker grid with today's numbers circled in red."""
+    im = Image.new("RGBA", (W, H))
+    shadow_bottom(im, 860, 150)
+    blue, red = (24, 52, 150), (214, 26, 34)
+    def board(lay):
+        panel(lay, (40, 860, W - 40, 1478), 18, (196, 200, 206), shadow=.5, drop=14, blur=22)
+        panel(lay, (58, 878, W - 58, 1460), 10, (250, 251, 252), shadow=0)
+        f = fitted(j.one, "Marker", 76, 900)
+        text(lay, 960, j.one, f, blue, x=540)
+        d = ImageDraw.Draw(lay)
+        d.line((110, 990, W - 110, 990), fill=red, width=6)
+    lift(im, board, "still")
+    j.body(im, 1010, 1380, handwritten, "Marker", blue, gap=26, room=820, shadow=0, biggest=150, colors=[blue])
+    def loops(lay):
+        rows = lotto.grid(j.picks) if j.picks else []
+        if not rows:
+            return
+        _marker_circle(lay, (170, 1020, W - 170, 1375), red, 8, 4)
+    lift(im, loops, "head")
+    plate(im, j, 1395, blue, WHITE, name="Montserrat", size=34, shadow=.2)
+    return im
+
+
+def sticky(j, y):
+    """Yellow sticky notes slapped on the screen, one per game."""
+    im = Image.new("RGBA", (W, H))
+    shadow_bottom(im, 860, 170)
+    f = fitted(j.one, "Anton", 96, 960)
+    lift(im, lambda lay: text(lay, 935, j.one, f, WHITE, line=10, lc=(0, 0, 0), drop=7, dc=(0, 0, 0)))
+    colors = [(255, 226, 64), (255, 160, 190), (140, 230, 255), (170, 240, 140)]
+    groups = j.picks or []
+    n = max(1, len(groups))
+    w = min(470, (W - 80 - 30 * (n - 1)) // n)
+    for k, g in enumerate(groups[:4]):
+        note = Image.new("RGBA", (w + 60, 470), (0, 0, 0, 0))
+        nl = Image.new("RGBA", (w, 400))
+        stamp(nl, rr(w, 400, 10), (0, 0), colors[k % 4])
+        stamp(nl, Image.new("L", (w, 46), 255), (0, 0), shade(colors[k % 4], -.12))
+        game = g.get("game", "")
+        text(nl, 34, game, font("Montserrat", 30), (60, 40, 0), x=w / 2)
+        fmt = (lambda x: str(x)) if game in ("3D", "4D") else (lambda x: "%02d" % int(x))
+        g = {**g, "nums": [fmt(x) for x in g.get("nums", [])]}
+        nums = " ".join(g["nums"])
+        fn = fitted(nums, "Marker", 150, w - 40)
+        if fn.size < 70 and len(g.get("nums", [])) > 3:
+            half = (len(g["nums"]) + 1) // 2
+            a, b = " ".join(map(str, g["nums"][:half])), " ".join(map(str, g["nums"][half:]))
+            fn = fitted(max(a, b, key=len), "Marker", 120, w - 40)
+            text(nl, 210, a, fn, (20, 20, 30), x=w / 2); text(nl, 210 + fn.size + 10, b, fn, (20, 20, 30), x=w / 2)
+        else:
+            text(nl, 270, nums, fn, (20, 20, 30), x=w / 2)
+        soft(note, nl.getchannel("A"), (30, 50), (0, 0, 0), 18, .45)
+        note.alpha_composite(nl, (30, 30))
+        note = note.rotate((-4, 3, -2, 4)[k % 4], Image.BICUBIC, expand=True)
+        x = 540 - (n * w + 30 * (n - 1)) / 2 + k * (w + 30) - (note.width - w) / 2
+        place(im, note, x, 990)
+    plate(im, j, 1415, (0, 0, 0), WHITE, size=36, shadow=0)
+    return im
+
+
+def calendar(j, y):
+    """A tear-off calendar page for the draw day: the date is the hook."""
+    im = Image.new("RGBA", (W, H))
+    shadow_bottom(im, 880, 180)
+    red = (210, 30, 40)
+    when = j.draw or ""
+    day = ""
+    for part in j.bar.split("  •  "):
+        bits = part.split()
+        if len(bits) == 3 and bits[1].rstrip(",").isdigit():
+            day = (bits[0][:3], bits[1].rstrip(","))
+    def page(lay):
+        panel(lay, (60, 840, 420, 1200), 26, WHITE, shadow=.5, drop=14, blur=22)
+        stamp(lay, rr(360, 112, 26), (60, 840), red)
+        stamp(lay, Image.new("L", (360, 40), 255), (60, 912), red)
+        for k in range(4):
+            stamp(lay, _disc(20), (110 + k * 78, 852), (255, 255, 255))
+        if day:
+            text(lay, 932, day[0].upper(), font("Montserrat", 58), WHITE, x=240)
+            text(lay, 1125, day[1], font("Anton", 190), (20, 20, 26), x=240)
+        text(lay, 1178, when, fitted(when, "Montserrat", 34, 320), red, x=240)
+        f = fitted(j.a or j.one, "Anton", 92, 580)
+        text(lay, 990, j.a or j.one, f, WHITE, x=750, line=8, lc=(0, 0, 0))
+        if j.b:
+            f2 = fitted(j.b, "Anton", 92, 580)
+            text(lay, 990 + f.size + 10, j.b, f2, (255, 222, 0), x=750, line=8, lc=(0, 0, 0))
+    lift(im, page, "still")
+    j.body(im, 1215, 1460, outlined, "Anton", WHITE, gap=18, room=980, shadow=0, biggest=150, apart=40, textkw=dict(line=8))
+    return im
+
+
+def sms(j, y):
+    """A text message on a lock screen, from Boss James."""
+    im = Image.new("RGBA", (W, H))
+    shadow_bottom(im, 900, 170)
+    def card(lay):
+        panel(lay, (50, 880, W - 50, 1470), 48, (245, 245, 248), shadow=.45, drop=14, blur=24, alpha=.96)
+        stamp(lay, rr(72, 72, 18), (90, 915), (52, 199, 89))
+        text(lay, 965, "✉", font("Montserrat", 40), WHITE, x=126) if False else None
+        ImageDraw.Draw(lay).rounded_rectangle((104, 935, 148, 967), 6, outline=WHITE, width=5)
+        ImageDraw.Draw(lay).line((104, 937, 126, 954, 148, 937), fill=WHITE, width=5)
+        text(lay, 950, "MESSAGES", font("Montserrat", 30), (110, 110, 118), x=186, anchor="l")
+        text(lay, 950, "now", font("Montserrat", 30), (110, 110, 118), x=W - 100, anchor="r")
+        text(lay, 1030, "Boss James", font("Montserrat", 50), (20, 20, 24), x=100, anchor="l")
+        f = fitted(j.one.title(), "Montserrat", 44, 860)
+        text(lay, 1095, j.one.title(), f, (60, 60, 68), x=100, anchor="l")
+    lift(im, card, "slide", frm=-900)
+    j.body(im, 1125, 1390, tile, "Anton", (20, 20, 24), gap=14, room=880, shadow=.25, biggest=140)
+    plate(im, j, 1400, (52, 199, 89), WHITE, size=34, shadow=0)
+    return im
+
+
 # id: (name, wide clip?, top of the clip, painter). "sample" and "red" are the two original looks, drawn in lotto.py.
 ALL = {"sample": ("Classic", True, 500, None), "red": ("Classic full", False, 0, None),
        "ticket": ("Lucky ticket", True, 510, ticket), "news": ("Big news", True, 510, headline_news), "fiesta": ("Fiesta", True, 540, fiesta), "pasko": ("Pasko", True, 545, pasko),
@@ -1423,7 +1550,8 @@ ALL = {"sample": ("Classic", True, 500, None), "red": ("Classic full", False, 0,
        "slot": ("Slot machine", True, 530, slot),
        "viral": ("Viral caption", False, 0, viral), "firefull": ("Fire full", False, 0, lambda j, y: fire(j, y, True)), "moneyfull": ("Gold rain full", False, 0, lambda j, y: money(j, y, True)),
        "chatfull": ("Boss chat full", False, 0, lambda j, y: chat(j, y, True)),
-       "bold": ("Bold caption", False, 0, bold), "breaking": ("Breaking news", False, 0, breaking), "notes": ("Phone notes", False, 0, notes), "giant": ("Giant numbers", False, 0, giant)}
+       "bold": ("Bold caption", False, 0, bold), "breaking": ("Breaking news", False, 0, breaking), "notes": ("Phone notes", False, 0, notes), "giant": ("Giant numbers", False, 0, giant),
+       "whiteboard": ("Whiteboard", False, 0, whiteboard), "sticky": ("Sticky notes", False, 0, sticky), "calendar": ("Calendar", False, 0, calendar), "sms": ("Text message", False, 0, sms)}
 # Taken out on Dec 19, 2026: hard to read in the newsfeed (thin or dim numbers, small text, busy). Old videos that used them get Classic.
 RETIRED = ("luxe", "neon", "galaxy", "scratch", "comic", "jackpot", "board", "retro", "royal", "glass", "neonfull", "ticketfull", "score", "jackpot")
 SEASONAL = {"pasko": 12}  # left out of the automatic rotation in other months
