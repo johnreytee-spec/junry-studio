@@ -548,6 +548,14 @@ def pc_failed(i, msg):
     if not v or v["status"] != "waiting_pc":
         return
     msg = ("Google Flow on your PC: " + (msg or "it did not finish.").strip())[:400]
+    if v["pc_step"] == "video" and re.search(r"violate|policy|policies", msg, re.I) and v["tries"] < 2:
+        look = json.loads(v["look"] or "{}")  # Flow refused the words: try once more without the show-off extras
+        if any(look.get(k) for k in looks.EXTRAS):
+            for k in looks.EXTRAS:
+                look.pop(k, None)
+            db.move(i, "waiting_pc", "queued", look=json.dumps(look), tries=v["tries"] + 1, pc_step="", pc_claimed=0,
+                    error="Flow refused the first video prompt. Trying again with a plainer one.")
+            return
     if v["tries"] < 2:  # Flow's filter often lets the same job through on another try
         db.upd(i, tries=v["tries"] + 1, pc_claimed=time.time() - PC_STALE + 120, error=msg)  # one more try in two minutes
         return

@@ -187,9 +187,9 @@ def pick():
 
 
 # Outside he shows off too, but it must look like a normal day.
-OUT_STREET = ("a shiny luxury car is parked close behind him; real people walk past close by, and one or two look over at him or his car, "
-              "everyday and believable, nobody posing, nobody crowding him")
-OUT_BEACH = "real beachgoers and resort guests around him at natural distances, one or two look over, everyday and believable, nobody posing"
+OUT_STREET = "a shiny new car parked behind him and other passersby walking by in the background, everyday and believable"
+OUT_BEACH = "other beachgoers and resort guests in the background at natural distances, everyday and believable"
+EXTRAS = ("flex", "cash", "phone")  # left out again when Flow refuses a video, so the second try is plain
 
 # Seated at a table, he always has cash in front of him.
 CASH = "thick neat stacks of Philippine 1000-peso bills piled on the table in front of him, clearly real money"

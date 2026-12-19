@@ -943,3 +943,18 @@ def test_runner_reopens_its_own_chrome_and_never_swaps_browser(tmp_path, monkeyp
     with pytest.raises(R.Problem): R.open_page(pw)
     assert None not in pw.calls
     R.CTX.clear(); pw = Pw(0, missing=True); assert R.open_page(pw) == "page" and pw.calls == ["chrome", None]
+
+
+def test_flow_refusal_retries_with_a_plain_video_prompt(m):
+    """When Flow says a video prompt may break its rules, the next try drops the show-off extras and keeps the same picture."""
+    W = m.worker
+    look = {"place": "Il Corso | promenade | walking", "outfit": "blazer", "jewelry": ["gold watch"], "phone": "x", "flex": W.looks.OUT_STREET, "cash": ""}
+    i = W.db.add(kind="script", status="waiting_pc", pc_step="video", look=json.dumps(look), still="s.jpg", still_ok=1, script="Boss!", lang="bisaya", tries=0)
+    W.pc_failed(i, "Flow said: This generation might violate our policies.")
+    v = W.db.video(i); lk = json.loads(v["look"])
+    assert v["status"] == "queued" and v["still_ok"] == 1 and "flex" not in lk and "phone" not in lk and lk["jewelry"] == ["gold watch"]
+    p = W.looks.video_prompt("Boss!", {"name": "x", "voice": ""}, 8, "bisaya", "", lk)
+    assert "car parked" not in p and "Around him" not in p
+    W.db.move(i, "queued", "waiting_pc", pc_step="video")
+    W.pc_failed(i, "Flow said: This generation might violate our policies.")
+    assert W.db.video(i)["status"] == "waiting_pc"  # plain already: ordinary retry, no second rewrite
