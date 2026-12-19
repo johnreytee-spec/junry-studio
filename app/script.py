@@ -223,14 +223,17 @@ def draw_hour(text, picks, now, pick=0):
     return pick if pick in (14, 17, 21) else said or next((x for x in (14, 17, 21) if now.hour < x), 14)
 
 
-def strip(text, picks, now, pick=0):
-    """Game, date with year, and draw time for the colored strip. The script's own date wins."""
+def strip(text, picks, now, pick=0, on=None):
+    """Game, date with year, and draw time for the colored strip. A date he picked wins, then the script's own date."""
     games = list(dict.fromkeys(p["game"] for p in picks))
     six = [g for g in games if "/" in g]
     name = " + ".join([g for g in games if g in ("3D", "2D")] + (["LOTTO " + " + ".join(six)] if six else ["LOTTO"] if "LOTTO" in games else []))
     hour = draw_hour(text, picks, now, pick)
-    d = re.search(DATE, text, re.I)
-    if d:
+    d = None if on else re.search(DATE, text, re.I)
+    if on:
+        hour = hour or 21 if picks else hour
+        day = f"{on.strftime('%b')} {on.day}, {on.year}"
+    elif d:
         day = re.sub(r"\s+", " ", d.group())
         m = re.match(r"[^\W\d_]+", day)[0].lower()
         n = next((k % 12 + 1 for k, x in enumerate("january february march april may june july august september october november december enero pebrero marso abril mayo hunyo hulyo agosto setyembre oktubre nobyembre disyembre".split()) if x.startswith(m)), now.month)

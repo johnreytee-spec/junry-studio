@@ -108,6 +108,11 @@ def approve(i, now=False):
         if not db.jget("buffer_channels"):
             return "Connect your Facebook page in Setup first."
         now, slot = True, time.time()
+        if v["draw_at"] and post_before(v["draw_at"]) > time.time() + 420:  # made ahead for a later day: wait for that day
+            now, slot = False, post_before(v["draw_at"])
+        elif v["draw_at"] and v["draw_at"] - CUTOFF < time.time():
+            db.move(i, "review", "expired")
+            return "Too late: the draw on its date is about to start or already over. This will not be posted."
     if v["kind"] == "lotto":
         if v["draw_at"] - CUTOFF < time.time():
             db.move(i, "review", "expired")
@@ -328,7 +333,7 @@ def script_engine():
     return "omni" if db.get("gemini_key") else ""
 
 
-def add_script(text, layout="", colors="", line="", draw=0, clip="", engine=""):
+def add_script(text, layout="", colors="", line="", draw=0, clip="", engine="", day=""):
     """One pasted script = picture, video and overlay with no more questions. Returns (id, error)."""
     text = text.strip()
     cap = int(db.get("duration"))
@@ -348,6 +353,10 @@ def add_script(text, layout="", colors="", line="", draw=0, clip="", engine=""):
     c, _, p = colors.partition("/")
     colors = colors if c in lotto.THEMES and p in lotto.PATTERNS else theme()
     head = script.headline(text)
+    on, draw_at = pick_day(day), 0
+    if on:  # made ahead for a chosen day: the strip shows that day, and it posts before that day's draw
+        h = script.draw_hour(text, picks, now, draw) or 21
+        draw_at = datetime(on.year, on.month, on.day, h, tzinfo=tz()).timestamp()
     cap_text = text + (f"\n\n{lotto.DISCLAIMER}\n#LottoHint #PCSO" if picks else "")
     title = " and ".join(dict.fromkeys(p["game"] for p in picks)) + " hint" if picks else (script.sentences(text) or ["Script"])[0][:60]
     mine = {}
@@ -355,8 +364,29 @@ def add_script(text, layout="", colors="", line="", draw=0, clip="", engine=""):
         mine = dict(src=clip, raw=clip, still_ok=1, still=engines.first_look(clip))
     if engine and not clip:
         mine["engine"] = engine
-    return db.add(**mine, kind="script", status="queued", picks=json.dumps(picks), avatars=json.dumps([int(db.get("lotto_avatar"))]), title=title, hook=script.rows(line) or head or hook(look), layout=look, theme=colors,
-                  lang=tongue, script=text, bar=script.strip(text, picks, now, draw), say="" if picks else script.closing(text), caption=cap_text), ""
+    return db.add(**mine, kind="script", status="queued", picks=json.dumps(picks), avatars=json.dumps([int(db.get("lotto_avatar"))]), title=title, hook=script.rows(line) or head or hook(look), layout=look, theme=colors, draw_at=draw_at,
+                  lang=tongue, script=text, bar=script.strip(text, picks, now, draw, on), say="" if picks else script.closing(text), caption=cap_text), ""
+
+
+def pick_day(day):
+    """The date he chose on Home (YYYY-MM-DD), only today or later; None for automatic."""
+    try:
+        d = datetime.strptime(day or "", "%Y-%m-%d").date()
+    except ValueError:
+        return None
+    today = datetime.now(tz()).date()
+    return d if today <= d <= today + timedelta(days=60) else None
+
+
+def post_before(draw_at):
+    """For a video made ahead: the day's posting time that comes before its draw, or two hours before it."""
+    d = local(draw_at)
+    best = 0
+    for h, m in times("lotto_slots"):
+        t = d.replace(hour=h, minute=m, second=0, microsecond=0).timestamp()
+        if t <= draw_at - CUTOFF and lotto.next_draw(t, tz()).timestamp() == draw_at:
+            best = max(best, t)
+    return best or draw_at - 7200
 
 
 def expire():

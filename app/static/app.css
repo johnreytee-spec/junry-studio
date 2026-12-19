@@ -187,3 +187,5 @@ button:not(:disabled):active,.btn:active{transform:translateY(4px)}.swapform{gri
 .gj button.gjgo{background:var(--gl);color:#141414;box-shadow:0 6px 0 #9fb72b;border:0}
 .gj label{color:inherit}
 .gj label{margin:0}.gjseg label{display:block}.gj .gjdrop{margin:0}.gj .gjseg{align-items:center}
+
+.day{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;margin:8px 0 0;font-weight:800;font-size:.92rem}.day input{margin:0;min-height:44px;padding:8px 12px}.dayhelp{margin:4px 0 0;font-size:.8rem;opacity:.8;font-weight:600}.look .day,.look .dayhelp{grid-column:1/-1}

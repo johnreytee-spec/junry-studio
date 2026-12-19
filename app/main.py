@@ -1,5 +1,5 @@
 import gzip, hmac, io, json, logging, os, re, secrets, subprocess, threading, time, uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from flask import Flask, abort, flash, redirect, render_template, request, send_from_directory, session, url_for
 from PIL import Image, ImageOps
 from pillow_heif import register_heif_opener
@@ -173,7 +173,8 @@ def home():
     engine, sec = worker.script_engine(), int(db.get("duration"))
     cost = "Uses your Higgsfield credits" if engine == "hf" else f"About ${engines.USD_STILL + engines.USD_SECOND * sec:.2f} per video, charged by Google"
     mode = session.pop("mode", "") or ("pc" if engine in ("pc", "") else "auto")
-    return render_template("home.html", page="home", mode=mode, cost=cost, draft=session.pop("draft", ""), point=db.flag("point"), max_words=script.words_limit(sec),
+    day0 = datetime.now(worker.tz()).date()
+    return render_template("home.html", page="home", mode=mode, today=day0.isoformat(), today_max=(day0 + timedelta(days=60)).isoformat(), cost=cost, draft=session.pop("draft", ""), point=db.flag("point"), max_words=script.words_limit(sec),
                            layout=worker.style(), designs=designs.ALL, theme=worker.theme(), hooks=worker.looks.lines("hooks"), tags=worker.looks.lines("tags"), lang=db.get("lang"), patterns=lotto.PATTERNS,
                            swatches=[(k, l, *("#%02x%02x%02x" % lotto.THEMES[k][x] for x in ("top", "low", "line"))) for k, l in COLORS if k in lotto.THEMES],
                            need="me" if not worker.lotto_avatar() else "" if engine and engine != "pc" or db.get("gemini_key") else "key", pc_on=worker.pc_online(), pc_ready=bool(db.get("pc_token")), **d)
@@ -206,7 +207,8 @@ def go():
     elif request.form.get("mode") != "pc" and k:
         bad = save_key(k)
     i, err = (0, bad) if bad else worker.add_script(text, request.form.get("layout", ""), request.form.get("theme", ""), request.form.get("hook", ""), request.form.get("draw", 0, int), clip or "",
-                                                     "pc" if request.form.get("mode") == "pc" else "omni" if request.form.get("mode") == "auto" and db.get("gemini_key") else "")
+                                                     "pc" if request.form.get("mode") == "pc" else "omni" if request.form.get("mode") == "auto" and db.get("gemini_key") else "",
+                                                     request.form.get("day", ""))
     if not i:
         session["mode"] = request.form.get("mode", "")
         if clip:
@@ -225,8 +227,9 @@ def choice():
     boxed, y = designs.wide(lay), designs.clip_top(lay)
     text, theme = f.get("script", "").strip()[:1500], f.get("theme", "")
     picks, now, pick = script.read(text)[0], datetime.now(worker.tz()), f.get("draw", 0, int)
+    on = worker.pick_day(f.get("day", ""))
     hook = script.rows(f.get("hook", "")) or script.headline(text) or "Guide / Hearing"
-    return lay, boxed, y, text, theme, picks, now, pick, hook
+    return lay, boxed, y, text, theme, picks, now, pick, hook, on
 
 
 def stand_in(boxed, size):
@@ -270,10 +273,10 @@ def write_line():
 @app.post("/preview")
 def preview():
     """The overlay exactly as it will be burned in."""
-    lay, boxed, y, text, theme, picks, now, pick, hook = choice()
+    lay, boxed, y, text, theme, picks, now, pick, hook, on = choice()
     p = engines.path(f"pv-{uuid.uuid4().hex}.png")
     try:
-        designs.render(lay, p, script.strip(text, picks, now, pick), picks, hook, theme, "" if picks else script.closing(text))
+        designs.render(lay, p, script.strip(text, picks, now, pick, on), picks, hook, theme, "" if picks else script.closing(text))
         top = Image.open(p).convert("RGBA").resize((432, 768))
     finally:
         if os.path.exists(p):
@@ -294,14 +297,14 @@ _playing = threading.Semaphore(1)
 @app.post("/motion")
 def moving():
     """A short clip of the same overlay, made by the same code as the real video."""
-    lay, boxed, y, text, theme, picks, now, pick, hook = choice()
+    lay, boxed, y, text, theme, picks, now, pick, hook, on = choice()
     if not _playing.acquire(timeout=20):
         return "busy", 429
     n = engines.path(f"pv-{uuid.uuid4().hex}")
     try:
         stand_in(boxed, (720, 406) if boxed else (720, 1280)).save(n + ".jpg")
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-i", n + ".jpg", "-t", "5", "-r", "24", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", n + ".mp4"], check=True, timeout=60)
-        lotto.burn(n + ".mp4", n + "o.mp4", script.strip(text, picks, now, pick), picks, hook, lay, None, theme, "" if picks else script.closing(text), small=True)
+        lotto.burn(n + ".mp4", n + "o.mp4", script.strip(text, picks, now, pick, on), picks, hook, lay, None, theme, "" if picks else script.closing(text), small=True)
         with open(n + "o.mp4", "rb") as f:
             return f.read(), 200, {"Content-Type": "video/mp4", "Cache-Control": "no-store"}
     finally:

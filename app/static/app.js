@@ -76,7 +76,7 @@ if (st) {
   const still = () => { mv.pause(); mv.hidden = true; play.hidden = false; play.disabled = false; play.firstChild.textContent = '▶ Play'; };
   const form = () => {
     const f = new FormData();
-    ['csrf', 'script', 'theme', 'hook', 'layout', 'draw'].forEach(k => f.set(k, $(k).value));
+    ['csrf', 'script', 'theme', 'hook', 'layout', 'draw', 'day'].forEach(k => f.set(k, $(k) ? $(k).value : ''));
     if (!f.get('script').trim()) f.set('script', sc.placeholder.replace('Example: ', ''));
     return f;
   };
@@ -122,6 +122,7 @@ if (st) {
   document.getElementById('newtext').onclick = () => { const was = $('hook').value; st.own = false; for (let k = 0; k < 9; k++) { line(); if ($('hook').value !== was) break; } st.own = true; soon(0); };
   st.querySelectorAll('[data-color]').forEach(b => b.onclick = () => { $('theme').value = b.dataset.color + '/' + $('theme').value.split('/')[1]; mark(); keepLook(); soon(0); });
   st.querySelectorAll('[data-draw]').forEach(b => b.onclick = () => { $('draw').value = b.dataset.draw; soon(0); });
+  if ($('day')) $('day').addEventListener('change', () => soon(0));
   document.getElementById('shuffle').onclick = () => { $('theme').value = any([...st.querySelectorAll('[data-color]')]).dataset.color + '/' + any(data('patterns')); mark(); pick(Math.floor(Math.random() * lays.length)); };
   st.querySelectorAll('[data-game]').forEach(b => b.onclick = () => {
     b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); clearTimeout(b.t); b.t = setTimeout(() => b.classList.remove('hit'), 900);

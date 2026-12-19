@@ -1,6 +1,6 @@
 """Full flow against local stand-ins for Google, Higgsfield CLI, Telegram and Buffer."""
 import base64, importlib, io, json, os, re, subprocess, sys, threading, time
-from datetime import datetime
+from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from zoneinfo import ZoneInfo
 import pytest
@@ -881,3 +881,36 @@ def test_pages_are_compressed_and_pictures_cached(m):
     h = c.get("/", headers={"Accept-Encoding": "gzip"}); page = gz.decompress(h.data).decode()
     assert f"/static/t/capcut.webp?v={m.TV}" in page and 'decoding="async"' in page
     r = c.get(f"/static/t/capcut.webp?v={m.TV}"); assert "immutable" in r.headers["Cache-Control"]; r.close()
+
+
+def test_script_made_ahead_for_a_chosen_day(m, monkeypatch):
+    """A picked date shows on the strip and the video waits for that day's draw instead of posting now."""
+    W = m.worker
+    W.db.put("lotto_slots", "10:00,15:00,18:30")
+    day = (datetime.now(W.tz()) + timedelta(days=3)).date()
+    picks = [{"game": "3D", "nums": [3, 9, 5]}, {"game": "2D", "nums": [23, 1]}]
+    bar = m.script.strip("Mga boss! 3D: 395. 2D: 23, 1.", picks, datetime.now(W.tz()), 14, day)
+    assert f"{day.strftime('%b').upper()} {day.day}, {day.year}" in bar and "2PM DRAW" in bar
+    assert W.pick_day(day.isoformat()) == day and W.pick_day("2001-01-01") is None and W.pick_day("nope") is None
+    draw = datetime(day.year, day.month, day.day, 14, tzinfo=W.tz()).timestamp()
+    assert W.local(W.post_before(draw)).strftime("%H:%M") == "10:00"
+    d21 = datetime(day.year, day.month, day.day, 21, tzinfo=W.tz()).timestamp()
+    assert W.local(W.post_before(d21)).strftime("%H:%M") == "18:30"
+    i = W.db.add(kind="script", status="review", draw_at=draw, title="t", file="a.mp4")
+    monkeypatch.setattr(W.db, "flag", lambda k: False if k == "test_mode" else W.db.get(k) == "1")
+    monkeypatch.setattr(W.db, "jget", lambda k: ["fb"] if k == "buffer_channels" else [])
+    msg = W.approve(i)
+    v = W.db.one("SELECT * FROM videos WHERE id=?", i)
+    assert "It will post on" in msg and v["post_now"] == 0 and abs(v["slot_at"] - W.post_before(draw)) < 1
+
+
+def test_preview_shows_the_chosen_day(m):
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    day = (datetime.now(m.worker.tz()) + timedelta(days=5)).date()
+    page = c.get("/").get_data(as_text=True)
+    assert 'type="date" id="day" name="day" form="studio"' in page
+    r = c.post("/preview", data={"csrf": t, "script": "Boss! 3D: 395. 2D: 23, 1.", "layout": "capcut", "draw": "17", "day": day.isoformat(), "hook": "Guide"})
+    assert r.status_code == 200 and r.headers["X-Draw"] == "17"
+    bar = m.script.strip("Boss! 3D: 395. 2D: 23, 1.", m.script.read("Boss! 3D: 395. 2D: 23, 1.")[0], datetime.now(m.worker.tz()), 17, m.worker.pick_day(day.isoformat()))
+    assert f"{day.day}, {day.year}" in bar
