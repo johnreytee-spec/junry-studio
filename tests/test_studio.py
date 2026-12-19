@@ -962,4 +962,9 @@ def test_flow_refusal_retries_with_a_plain_video_prompt(m):
     assert len(p) < 900 and "Boss!" in p and "Il Corso" not in p
     W.db.move(i, "queued", "waiting_pc", pc_step="video")
     W.pc_failed(i, "Flow said: This generation might violate our policies.")
-    assert W.db.video(i)["status"] == "waiting_pc"  # basic already: the usual retries, then it stops
+    v = W.db.video(i); lk = json.loads(v["look"])  # the basic words were refused too: it is the picture, so a plain new one is made
+    assert v["status"] == "queued" and v["still_ok"] == 0 and v["still"] == "" and lk["plain"] == 3
+    assert "No other people anywhere" in W.looks.still_prompt(lk, 1, wide=False)
+    W.db.move(i, "queued", "waiting_pc", pc_step="video", still="t.jpg", still_ok=1)
+    W.pc_failed(i, "Flow said: This generation might violate our policies.")
+    assert W.db.video(i)["status"] == "waiting_pc"  # everything tried: the usual retries, then it stops

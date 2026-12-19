@@ -551,6 +551,11 @@ def pc_failed(i, msg):
     if v["pc_step"] == "video" and re.search(r"violate|policy|policies", msg, re.I):
         look = json.loads(v["look"] or "{}")  # Flow refused the words: step down to a plainer prompt, then to a basic one
         level = int(look.get("plain", 0))
+        if level == 2:  # even the basic words were refused: it is the picture, so make a plain new one (pictures cost nothing)
+            look["plain"] = 3
+            db.move(i, "waiting_pc", "queued", look=json.dumps(look), tries=0, pc_step="", pc_claimed=0, still="", still_ok=0, raw="",
+                    error="Flow refused to animate this picture. Making a plain new picture, then the video.")
+            return
         if level < 2:
             for k in looks.EXTRAS + ("jewelry",):
                 look.pop(k, None)

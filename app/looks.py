@@ -209,7 +209,7 @@ def still_prompt(look, n_photos, notes="", wide=True):
         " Keep his face, age, complexion, hairline, build and any tattoos exactly as in the references. Do not beautify or blend with anyone else.",
         f"Place: {name}, Philippines. What is visible: {see or 'the real, recognizable setting'}. It must look like a real place in Cebu, not a generic stock background.",
         f"He is {act}." if act else "",
-        f"Outfit: {look['outfit']}. Jewelry: {' and '.join(look['jewelry']) or 'none'}. These clothes fit the place, never change them to something formal or out of place.",
+        f"Outfit: {look['outfit']}. Jewelry: {' and '.join(look.get('jewelry') or []) or 'none'}. These clothes fit the place, never change them to something formal or out of place.",
         film(look)["still"] + ".",
         f"Show-off detail: {look['phone']}." if look.get("phone") else "",
         f"Around him: {look['flex']}. His jewelry catches the sunlight." if look.get("flex") else "",
@@ -219,7 +219,7 @@ def still_prompt(look, n_photos, notes="", wide=True):
         ". Eyes to camera, mouth slightly open as if about to speak, friendly and excited.",
         "Candid, like a frame from a real phone video: natural light, natural texture, relaxed posture caught mid-movement, believable hands, correct fingers. The background has real depth and everyday activity, like a place in use, never a flat backdrop.",
         SHARP,
-        "No readable text, signs, numbers, captions, logos or watermark. Nothing covering the face. " + ("Other people stay behind him, never in front of his face." if look.get("flex") else "Other people only small, in the background."),
+        "No readable text, signs, numbers, captions, logos or watermark. Nothing covering the face. " + ("No other people anywhere in the picture, only him." if look.get("plain", 0) >= 3 else "Other people stay behind him, never in front of his face." if look.get("flex") else "Other people only small, in the background."),
         f"Correction from the owner: {notes}" if notes else ""] if x)
 
 
