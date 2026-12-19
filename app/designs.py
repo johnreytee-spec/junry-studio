@@ -64,7 +64,8 @@ def motion(it, n):
 def font(name, size):
     if name == "Montserrat":
         return lotto.black(size)
-    return ImageFont.truetype(os.path.join(_S, name + ".ttf"), size)
+    p = os.path.join(_S, name + ".ttf")
+    return ImageFont.truetype(p if os.path.exists(p) else os.path.join(_S, name + ".otf"), size)
 
 
 def shade(c, f):
@@ -1542,6 +1543,59 @@ def sms(j, y):
     return im
 
 
+def redtype(s, c, t):
+    """Heavy red number with a white edge, the editorial look."""
+    im = Image.new("RGBA", (s, s))
+    f = fitted(t, "Anton", int(s * .98), s * .96)
+    b = f.getbbox(t, anchor="ls")
+    text(im, s / 2 - (b[1] + b[3]) / 2, t, f, (228, 30, 38), x=s / 2 - (b[0] + b[2]) / 2 + f.getlength(t) / 2, line=max(4, s // 22), lc=WHITE, drop=max(5, s // 22), dc=(0, 0, 0), da=.35, blur=6)
+    return im
+
+
+def serifnum(s, c, t):
+    """Big serif number in the accent color, softly shadowed."""
+    im = Image.new("RGBA", (s, s))
+    f = fitted(t, "Playfair", int(s * .9), s * .96)
+    b = f.getbbox(t, anchor="ls")
+    text(im, s / 2 - (b[1] + b[3]) / 2, t, f, (206, 255, 70), x=s / 2 - (b[0] + b[2]) / 2 + f.getlength(t) / 2, drop=max(4, s // 26), dc=(0, 0, 0), da=.55, blur=8)
+    return im
+
+
+def editorial(j, y):
+    """CapCut-style typography: a small serif line, one giant word, then the numbers in the same red."""
+    im = Image.new("RGBA", (W, H))
+    shadow_bottom(im, 820, 120)
+    red = (228, 30, 38)
+    lines = [x for x in (j.a, j.b) if x]
+    small, big = (lines[0].lower(), lines[1]) if len(lines) > 1 else ("", lines[0])
+    def words(lay):
+        if small:
+            text(lay, 880, small, fitted(small, "Playfair", 66, 900), red, line=4, lc=WHITE, drop=5, dc=(0, 0, 0), da=.35, blur=6)
+        fb = fitted(big, "Anton", 200, 1000)
+        text(lay, 880 + (fb.size if small else 120) + 10, big, fb, red, line=7, lc=WHITE, drop=8, dc=(0, 0, 0), da=.4, blur=8)
+    lift(im, words)
+    j.body(im, 1120, 1390, redtype, "Anton", red, gap=16, room=960, shadow=0, biggest=150, apart=36, textkw=dict(line=6, lc=WHITE))
+    plate(im, j, 1405, red, WHITE, size=36, shadow=.25)
+    return im
+
+
+def podcast(j, y):
+    """Podcast caption: quiet white words, one line in a lime serif, numbers in the same lime."""
+    im = Image.new("RGBA", (W, H))
+    shadow_bottom(im, 760, 235)
+    lime = (206, 255, 70)
+    lines = [x for x in (j.a, j.b) if x]
+    first, key = (lines[0].title(), lines[1].title()) if len(lines) > 1 else ("", lines[0].title())
+    def words(lay):
+        if first:
+            text(lay, 935, first, fitted(first, "Inter-Bold", 58, 900), WHITE, drop=4, dc=(0, 0, 0), da=.6, blur=6)
+        text(lay, 1050, key, fitted(key, "Playfair", 104, 960), lime, drop=5, dc=(0, 0, 0), da=.6, blur=8)
+    lift(im, words)
+    j.body(im, 1090, 1385, serifnum, "Playfair", lime, gap=26, room=940, shadow=0, biggest=140, apart=50, textkw=dict(drop=4, dc=(0, 0, 0), da=.6, blur=6))
+    plate(im, j, 1405, (18, 18, 20), lime, size=34, shadow=.2)
+    return im
+
+
 # id: (name, wide clip?, top of the clip, painter). "sample" and "red" are the two original looks, drawn in lotto.py.
 ALL = {"sample": ("Classic", True, 500, None), "red": ("Classic full", False, 0, None),
        "ticket": ("Lucky ticket", True, 510, ticket), "news": ("Big news", True, 510, headline_news), "fiesta": ("Fiesta", True, 540, fiesta), "pasko": ("Pasko", True, 545, pasko),
@@ -1551,7 +1605,8 @@ ALL = {"sample": ("Classic", True, 500, None), "red": ("Classic full", False, 0,
        "viral": ("Viral caption", False, 0, viral), "firefull": ("Fire full", False, 0, lambda j, y: fire(j, y, True)), "moneyfull": ("Gold rain full", False, 0, lambda j, y: money(j, y, True)),
        "chatfull": ("Boss chat full", False, 0, lambda j, y: chat(j, y, True)),
        "bold": ("Bold caption", False, 0, bold), "breaking": ("Breaking news", False, 0, breaking), "notes": ("Phone notes", False, 0, notes), "giant": ("Giant numbers", False, 0, giant),
-       "whiteboard": ("Whiteboard", False, 0, whiteboard), "sticky": ("Sticky notes", False, 0, sticky), "calendar": ("Calendar", False, 0, calendar), "sms": ("Text message", False, 0, sms)}
+       "whiteboard": ("Whiteboard", False, 0, whiteboard), "sticky": ("Sticky notes", False, 0, sticky), "calendar": ("Calendar", False, 0, calendar), "sms": ("Text message", False, 0, sms),
+       "editorial": ("Editorial type", False, 0, editorial), "podcast": ("Podcast caption", False, 0, podcast)}
 # Taken out on Dec 19, 2026: hard to read in the newsfeed (thin or dim numbers, small text, busy). Old videos that used them get Classic.
 RETIRED = ("luxe", "neon", "galaxy", "scratch", "comic", "jackpot", "board", "retro", "royal", "glass", "neonfull", "ticketfull", "score", "jackpot")
 SEASONAL = {"pasko": 12}  # left out of the automatic rotation in other months

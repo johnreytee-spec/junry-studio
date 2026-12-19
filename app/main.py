@@ -428,6 +428,20 @@ def pc_file(name):
     return send_from_directory(db.MEDIA, name)
 
 
+@app.post("/api/pc/music")
+def pc_music():
+    f = request.files.get("file")
+    if not f or not f.filename:
+        abort(400)
+    name = (request.form.get("name") or "").strip()[:50]
+    if name:
+        f.filename = name + os.path.splitext(f.filename)[1]
+    try:
+        return {"ok": True, "name": music.add(f)}
+    except EngineError as e:
+        return {"error": str(e)}, 400
+
+
 @app.post("/api/pc/<int:i>/done")
 def pc_done(i):
     v, f = db.video(i), request.files.get("file")

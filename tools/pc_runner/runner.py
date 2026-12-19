@@ -13,6 +13,7 @@ CFG_PATH = os.path.join(HERE, "config.json")
 with open(CFG_PATH, encoding="utf-8") as _f:
     CFG = json.load(_f)
 WORK = os.path.join(HERE, "work")
+MUSIC = os.path.join(HERE, "music")  # songs put here are added to Junry Studio's music, then moved to music/sent
 SEND = os.path.join(HERE, "send")  # a finished file named like 13-video.mp4 is sent to Junry Studio as that job's result
 for _d in (WORK, SEND, os.path.join(SEND, "sent")):
     os.makedirs(_d, exist_ok=True)
@@ -71,6 +72,13 @@ class Server:
         with open(path, "rb") as f:
             r = self.s.post(f"{self.url}/api/pc/{job['id']}/done", data={"step": job["step"]}, files={"file": (os.path.basename(path), f)}, timeout=900)
         if r.status_code >= 500:  # restarting or down: the caller keeps the file and tries again
+            raise requests.RequestException(f"Junry Studio answered {r.status_code}")
+        return r.ok, r.text[:300]
+
+    def music(self, path):
+        with open(path, "rb") as f:
+            r = self.s.post(f"{self.url}/api/pc/music", data={"name": os.path.splitext(os.path.basename(path))[0]}, files={"file": (os.path.basename(path), f)}, timeout=300)
+        if r.status_code >= 500:
             raise requests.RequestException(f"Junry Studio answered {r.status_code}")
         return r.ok, r.text[:300]
 
@@ -477,6 +485,15 @@ def main():
         log("Ready. Waiting for jobs from Junry Studio. Leave this window and Chrome open.")
         quiet = 0
         while True:
+            os.makedirs(os.path.join(MUSIC, "sent"), exist_ok=True)
+            for name in sorted(os.listdir(MUSIC)):
+                if re.search(r"\.(mp3|m4a|wav|aac|ogg)$", name, re.I):
+                    try:
+                        ok, txt = srv.music(os.path.join(MUSIC, name))
+                        log(f"Added music {name}:" if ok else f"Music {name} not added:", txt)
+                        os.replace(os.path.join(MUSIC, name), os.path.join(MUSIC, "sent", name))
+                    except (requests.RequestException, OSError) as e:
+                        log(f"Could not send music {name}:", e)
             for name in sorted(os.listdir(SEND)):
                 m = re.match(r"(\d+)-(still|video|photo)\.\w+$", name)
                 if m:

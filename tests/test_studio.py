@@ -355,16 +355,16 @@ def test_draw_time_and_year(m):
 
 def test_every_template(m, tmp_path):
     D = m.worker.designs; s = m.worker.script; now = datetime(2026, 12, 16, 13, tzinfo=TZ); a = str(tmp_path / "a.mp4"); open(a, "wb").write(S["mp4"])
-    assert len(D.ALL) == 25 and {f[:-5] for f in os.listdir(os.path.join(m.app.static_folder, "t"))} == set(D.ALL)
+    assert len(D.ALL) == 27 and {f[:-5] for f in os.listdir(os.path.join(m.app.static_folder, "t"))} == set(D.ALL)
     for n, k in enumerate(D.ALL):
         for x in ("602 953 039 168 111 222 TR", "729", "6/49: 1 2 3 4 5 6", "2D: 3, 14", "Kumusta mga suki. Bukas na ang tindahan natin sa Greenhills", "Hi"):
             p = s.read(x)[0]; D.render(k, str(tmp_path / "o.png"), s.strip(x, p, now), p, "Andam na / Mga Suki?", list(m.lotto.THEMES)[n % 10] + "/dots", "" if p else s.closing(x))
         im = Image.open(tmp_path / "o.png"); assert im.size == (1080, 1920) and im.getpixel((540, D.clip_top(k) + 300 if D.wide(k) else 400))[3] < 40, k
-    for k in ("bold", "breaking", "notes", "giant", "whiteboard", "sticky", "calendar", "sms", "fire", "red"):
+    for k in ("bold", "breaking", "notes", "giant", "whiteboard", "sticky", "calendar", "sms", "editorial", "podcast", "red"):
         o = str(tmp_path / "v.mp4"); m.lotto.burn(a, o, datetime(2026, 12, 16, 14, tzinfo=TZ), [{"game": "3D", "nums": [1, 2, 3]}], "Hi / Boss", k, None, "gold/dots"); assert m.lotto.probe(o)[:2] == (1080, 1920)
     m.db.put("layout", "mix"); seen = []
-    for _ in range(25): seen.append(m.worker.style()); m.db.add(kind="lotto", status="expired", layout=seen[-1])
-    assert len(set(seen[:23])) >= 22 and all(x != y for x, y in zip(seen, seen[1:]))
+    for _ in range(27): seen.append(m.worker.style()); m.db.add(kind="lotto", status="expired", layout=seen[-1])
+    assert len(set(seen[:25])) >= 24 and all(x != y for x, y in zip(seen, seen[1:]))
 
 
 def test_own_flow_video(m):
@@ -817,3 +817,15 @@ def test_music_from_a_link(m, monkeypatch):
     assert "Added 1 track." in r and m.db.jget("music")[-1]["name"] == "Sale Or Sale"
     r = c.post("/settings/music", data={"csrf": t, "link": "https://evil.example.com/a.mp3"}, follow_redirects=True).data.decode()
     assert "Use a download link" in r and len(m.db.jget("music")) == 1
+
+
+def test_pc_runner_adds_music(m):
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    c.post("/settings/pc", data={"csrf": t}); key = m.db.get("pc_token")
+    import tempfile
+    p = tempfile.mktemp(suffix=".mp3"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=f=500:d=12", p], check=True)
+    api = m.app.test_client()
+    assert api.post("/api/pc/music", data={"name": "Sale Or Sale", "file": (open(p, "rb"), "x.mp3")}, content_type="multipart/form-data").status_code in (401, 403)
+    r = api.post("/api/pc/music", headers={"Authorization": "Bearer " + key}, data={"name": "Sale Or Sale", "file": (open(p, "rb"), "x.mp3")}, content_type="multipart/form-data")
+    assert r.json["ok"] and m.db.jget("music")[-1]["name"] == "Sale Or Sale"

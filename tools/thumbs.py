@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app import designs
 LOOK = dict(sample="red/rays", red="red/rays", luxe="red/rays", jackpot="red/rays", neon="purple/rays", ticket="green/rays", news="blue/rays", comic="red/rays", fiesta="sunset/rays", pasko="pasko/rays",
             royal="blue/rays", glass="purple/rays", ribbon="red/rays", score="green/rays", neonfull="sunset/rays", ticketfull="orange/rays", mega="blue/rays", alert="red/rays", fire="red/rays", money="green/rays", chat="blue/rays", slot="purple/rays", scratch="orange/rays", galaxy="sunset/rays", retro="purple/rays",
-            board="green/rays", viral="yellow/rays", firefull="red/rays", moneyfull="red/rays", chatfull="green/rays", bold="red/rays", breaking="blue/rays", notes="yellow/rays", giant="red/rays", whiteboard="blue/rays", sticky="yellow/rays", calendar="red/rays", sms="green/rays")
+            board="green/rays", viral="yellow/rays", firefull="red/rays", moneyfull="red/rays", chatfull="green/rays", bold="red/rays", breaking="blue/rays", notes="yellow/rays", giant="red/rays", whiteboard="blue/rays", sticky="yellow/rays", calendar="red/rays", sms="green/rays", editorial="red/rays", podcast="green/rays")
 S = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "static")
 os.makedirs(os.path.join(S, "t"), exist_ok=True)
 face = Image.open(os.path.join(S, "i", "face.webp")).convert("RGBA")
