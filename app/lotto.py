@@ -350,8 +350,8 @@ def frame(path, draw, picks, hook, theme="blue", say=""):
 def red(path, draw, picks, tag, theme="red", say=""):
     """Full-screen clip with a solid color fade at the bottom."""
     g = Image.new("L", (1, 1920), 0)
-    for y in range(740, 1920):
-        t = min(1, (y - 740) / 260)
+    for y in range(860, 1920):  # starts below his chin: the face is never covered
+        t = min(1, (y - 860) / 200)
         g.putpixel((0, y), int(250 * t * t * (3 - 2 * t)))
     pg = Page(theme, clear=True)
     pg.im = backdrop(1080, 1920, pg.t["low"], 1180, pg.pattern).convert("RGBA")

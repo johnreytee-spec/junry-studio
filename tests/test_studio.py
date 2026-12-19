@@ -828,3 +828,31 @@ def test_pc_runner_adds_music(m):
     assert api.post("/api/pc/music", data={"name": "Sale Or Sale", "file": (open(p, "rb"), "x.mp3")}, content_type="multipart/form-data").status_code in (401, 403)
     r = api.post("/api/pc/music", headers={"Authorization": "Bearer " + key}, data={"name": "Sale Or Sale", "file": (open(p, "rb"), "x.mp3")}, content_type="multipart/form-data")
     assert r.json["ok"] and m.db.jget("music")[-1]["name"] == "Sale Or Sale"
+
+
+def test_face_is_never_covered(m):
+    """His head is in the upper half of the 9:16 frame: no template draws over it, and nothing jumps up over it."""
+    import numpy as np, re as _re
+    D = m.worker.designs; dr = datetime(2026, 12, 19, 21, tzinfo=TZ)
+    picks = ([{"game": "3D", "nums": [7, 2, 9]}, {"game": "2D", "nums": [26, 10]}], [{"game": "6/42", "nums": [4, 11, 19, 23, 35, 41]}])
+    for k in D.ALL:
+        for p in picks:
+            for hook in ("Guide Hearing / Karong Gabii", "Basin Karon / Ni Mogawas Na Gyud Ni Boss"):
+                im, items = D.compose(k, dr, p, hook, "red/rays", "")
+                a = np.array(im.getchannel("A"))[100:D.CHIN, 240:840]
+                assert (a > 60).mean() < .005, (k, hook)
+                for n, it in enumerate(items):
+                    if it["kind"] == "fall":
+                        assert it["x"] + it["im"].width + 40 < 240 or it["x"] - 40 > 840, k
+                        continue
+                    if it.get("off") or not it["im"].getbbox():
+                        continue
+                    rows = np.where((np.array(it["im"].getchannel("A")) > 60).any(axis=1))[0]
+                    if not len(rows):
+                        continue
+                    x, y = it["x"], it["y"] + int(rows[0])
+                    if x + it["im"].width < 240 or x > 840:
+                        continue
+                    ex = D.motion(it, n)[1]
+                    up = sum(float(v) for v in _re.findall(r"-(?:if\(lt\([^,]+,[^,]+\),0,)?([\d.]+)\*(?:exp|sin)", ex))
+                    assert y - up >= D.CHIN - 2, (k, it["kind"], y, up)

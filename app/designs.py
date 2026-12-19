@@ -4,6 +4,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 from . import lotto
 
 W, H, CLIP = 1080, 1920, 608
+CHIN = 845  # nothing goes above this line in the middle of the frame: his face is up there
 _S = os.path.join(os.path.dirname(__file__), "static")
 GOLD = ((0, (255, 246, 196)), (.28, (247, 196, 64)), (.48, (255, 234, 150)), (.54, (196, 130, 18)), (.8, (250, 206, 84)), (1, (150, 92, 8)))
 STEEL = ((0, (255, 255, 255)), (.45, (214, 224, 240)), (.55, (150, 164, 190)), (1, (240, 244, 252)))
@@ -36,12 +37,13 @@ def lift(im, draw, kind="head", **k):
 def motion(it, n):
     """ffmpeg overlay expressions (x, y, enable) for the n-th piece of its kind."""
     x, y, kind = it["x"], it["y"], it["kind"]
+    room = max(0, y - CHIN)  # how far a piece may jump up before it would cover his face
     if kind == "num":
         t0 = .2 + .085 * n
         u = f"mod(max(t-{2.1 + .085 * n:.3f},0),3.1)"
-        return f"{x}", f"{y}-if(lt(t,{t0:.3f}),0,430*exp(-5.5*(t-{t0:.3f}))*abs(cos(8.5*(t-{t0:.3f}))))-if(lt({u},0.42),52*sin(PI*{u}/0.42),0)", f"gte(t,{t0:.3f})"
+        return f"{x}", f"{y}-if(lt(t,{t0:.3f}),0,{min(430, room)}*exp(-5.5*(t-{t0:.3f}))*abs(cos(8.5*(t-{t0:.3f}))))-if(lt({u},0.42),{min(52, room)}*sin(PI*{u}/0.42),0)", f"gte(t,{t0:.3f})"
     if kind == "head":
-        return f"{x}", f"{y}-38*exp(-6*t)*cos(13*t)+4*sin(2.6*t)", ""
+        return f"{x}", f"{y}-{min(38, room)}*exp(-6*t)*cos(13*t)+{min(4, room)}*sin(2.6*t)", ""
     if kind == "flicker":
         return f"{x}", f"{y}", "not(between(mod(t,2.9),0.08,0.14)+between(mod(t,2.9),0.22,0.27)+between(mod(t,4.7),3.1,3.16))"
     if kind == "blink":
@@ -973,7 +975,7 @@ def rain(im, make, n, size=(70, 130), seed=5, sides=True, speed=(260, 520)):
     q = random.Random(seed)
     for k in range(n):
         s = q.randint(*size)
-        x = q.choice((q.randint(-30, 90), q.randint(W - 190, W - 70))) if sides else q.randint(0, W - s)
+        x = q.choice((q.randint(-40, 40), q.randint(W - 150, W - 70))) if sides else q.randint(0, W - s)  # down the edges, clear of his face
         spr = make(s).rotate(q.randint(-25, 25), Image.BICUBIC)
         if s < sum(size) / 2:
             spr = spr.filter(ImageFilter.GaussianBlur(2))
@@ -1276,13 +1278,12 @@ def viral(j, y):
     """Caption style: huge words straight on the video."""
     im = Image.new("RGBA", (W, H))
     stamp(im, grad(W, 760, ((0, (0, 0, 0)), (1, (190, 190, 190)))).convert("L"), (0, H - 760), (0, 0, 0))
-    stamp(im, grad(W, 420, ((0, (130, 130, 130)), (1, (0, 0, 0)))).convert("L"), (0, 0), (0, 0, 0))
     hot = j.hot if lum(j.hot) > 110 else (255, 220, 0)
     lines = [x for x in (j.a, j.b) if x]
     def words(lay):
-        yy = 965 if len(lines) > 1 else 1080
+        yy = 1000 if len(lines) > 1 else 1080  # tops of the letters stay below his chin
         for k, t in enumerate(lines):
-            f = fitted(t, "Lucky", 170, 960)
+            f = fitted(t, "Lucky", 150, 960)
             if k == len(lines) - 1:
                 w = f.getlength(t) + 70
                 panel(lay, (540 - w / 2, yy - f.size * .86, 540 + w / 2, yy + f.size * .2), 18, hot, shadow=.4)
@@ -1340,13 +1341,13 @@ def bold(j, y):
     accent = (255, 222, 0)
     lines = [x for x in (j.a, j.b) if x]
     def words(lay):
-        yy = 905 if len(lines) > 1 else 990
+        yy = 965 if len(lines) > 1 else 1000  # tops of the letters stay below his chin
         for k, t in enumerate(lines):
-            f = fitted(t, "Anton", 140, 980)
-            text(lay, yy, t, f, accent if k == len(lines) - 1 else WHITE, line=13, lc=(0, 0, 0), drop=9, dc=(0, 0, 0))
+            f = fitted(t, "Anton", 120, 980)
+            text(lay, yy, t, f, accent if k == len(lines) - 1 else WHITE, line=12, lc=(0, 0, 0), drop=8, dc=(0, 0, 0))
             yy += int(f.size * 1.0) + 6
     lift(im, words)
-    j.body(im, 1090, 1395, outlined, "Anton", WHITE, gap=22, room=960, shadow=0, biggest=160, textkw=dict(line=10))
+    j.body(im, 1115, 1395, outlined, "Anton", WHITE, gap=22, room=960, shadow=0, biggest=160, textkw=dict(line=10))
     plate(im, j, 1405, (0, 0, 0), WHITE, size=40, shadow=0)
     return im
 
@@ -1360,22 +1361,22 @@ def breaking(j, y):
     ft = font("Anton", 58)
     tw = int(ft.getlength(tag)) + 110
     def tagbox(lay):
-        panel(lay, (40, 830, 40 + tw, 920), 6, red, shadow=.35, drop=6, blur=10)
-        text(lay, 898, tag, ft, WHITE, x=40 + tw / 2 + 20)
+        panel(lay, (40, 850, 40 + tw, 940), 6, red, shadow=.35, drop=6, blur=10)
+        text(lay, 918, tag, ft, WHITE, x=40 + tw / 2 + 20)
     lift(im, tagbox, "slide", frm=900)
     dot = Image.new("RGBA", (40, 40))
     stamp(dot, _disc(26), (7, 7), WHITE)
-    place(im, dot, 52, 855, "blink")
+    place(im, dot, 52, 875, "blink")
     lines = [x for x in (j.a, j.b) if x]
     f = min((fitted(t, "Anton", 84, 940) for t in lines), key=lambda f: f.size)
     h = int(len(lines) * f.size * 1.08) + 40
     def bar(lay):
-        panel(lay, (40, 920, W - 40, 920 + h), 4, WHITE, shadow=.4, drop=8, blur=14)
-        stamp(lay, Image.new("L", (14, h), 255), (40, 920), red)
+        panel(lay, (40, 940, W - 40, 940 + h), 4, WHITE, shadow=.4, drop=8, blur=14)
+        stamp(lay, Image.new("L", (14, h), 255), (40, 940), red)
         for k, t in enumerate(lines):
-            text(lay, int(920 + 20 + f.size * (.9 + 1.08 * k)), t, f, (16, 16, 20), x=80, anchor="l")
+            text(lay, int(940 + 20 + f.size * (.9 + 1.08 * k)), t, f, (16, 16, 20), x=80, anchor="l")
     lift(im, bar, "slide", frm=-900)
-    top = 920 + h + 34
+    top = 940 + h + 34
     j.body(im, top, 1392, newsbox, "Anton", WHITE, gap=12, room=980, shadow=.35, biggest=150, textkw=dict(line=8))
     plate(im, j, 1405, navy, WHITE, size=38, r=6, shadow=.3)
     return im
@@ -1503,22 +1504,22 @@ def calendar(j, y):
         if len(bits) == 3 and bits[1].rstrip(",").isdigit():
             day = (bits[0][:3], bits[1].rstrip(","))
     def page(lay):
-        panel(lay, (60, 840, 420, 1200), 26, WHITE, shadow=.5, drop=14, blur=22)
-        stamp(lay, rr(360, 112, 26), (60, 840), red)
-        stamp(lay, Image.new("L", (360, 40), 255), (60, 912), red)
+        panel(lay, (60, 852, 420, 1212), 26, WHITE, shadow=.5, drop=14, blur=22)
+        stamp(lay, rr(360, 112, 26), (60, 852), red)
+        stamp(lay, Image.new("L", (360, 40), 255), (60, 924), red)
         for k in range(4):
-            stamp(lay, _disc(20), (110 + k * 78, 852), (255, 255, 255))
+            stamp(lay, _disc(20), (110 + k * 78, 864), (255, 255, 255))
         if day:
-            text(lay, 932, day[0].upper(), font("Montserrat", 58), WHITE, x=240)
-            text(lay, 1125, day[1], font("Anton", 190), (20, 20, 26), x=240)
-        text(lay, 1178, when, fitted(when, "Montserrat", 34, 320), red, x=240)
+            text(lay, 944, day[0].upper(), font("Montserrat", 58), WHITE, x=240)
+            text(lay, 1137, day[1], font("Anton", 190), (20, 20, 26), x=240)
+        text(lay, 1190, when, fitted(when, "Montserrat", 34, 320), red, x=240)
         f = fitted(j.a or j.one, "Anton", 92, 580)
         text(lay, 990, j.a or j.one, f, WHITE, x=750, line=8, lc=(0, 0, 0))
         if j.b:
             f2 = fitted(j.b, "Anton", 92, 580)
             text(lay, 990 + f.size + 10, j.b, f2, (255, 222, 0), x=750, line=8, lc=(0, 0, 0))
     lift(im, page, "still")
-    j.body(im, 1215, 1460, outlined, "Anton", WHITE, gap=18, room=980, shadow=0, biggest=150, apart=40, textkw=dict(line=8))
+    j.body(im, 1225, 1460, outlined, "Anton", WHITE, gap=18, room=980, shadow=0, biggest=150, apart=40, textkw=dict(line=8))
     return im
 
 

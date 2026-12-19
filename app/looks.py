@@ -215,7 +215,7 @@ def still_prompt(look, n_photos, notes="", wide=True):
         f"Around him: {look['flex']}. His jewelry catches the sunlight." if look.get("flex") else "",
         f"On the table: {look['cash']}. The table, the money and the phone are seen beside him at mid-height of the frame (the bottom third gets covered by text), never covering his face." if look.get("cash") else "",
         LIFE,
-        "Framing: " + ("medium shot from the waist up, centered, some room around him" if wide else "waist up, centered, head in the upper half, lower third kept simple") +
+        "Framing: " + ("medium shot from the waist up, centered, some room around him" if wide else "waist up, centered, his whole head and chin in the top 40% of the frame, the bottom half kept simple because text goes there") +
         ". Eyes to camera, mouth slightly open as if about to speak, friendly and excited.",
         "Candid, like a frame from a real phone video: natural light, natural texture, relaxed posture caught mid-movement, believable hands, correct fingers. The background has real depth and everyday activity, like a place in use, never a flat backdrop.",
         SHARP,
@@ -296,7 +296,7 @@ def video_prompt(script, avatar, seconds, lang, notes="", look=None, point=True)
         f"Keep this in view where the shot allows: {look['phone']}." if (look or {}).get("phone") else "",
         f"Around him in every shot: {look['flex']}." if (look or {}).get("flex") else "",
         f"The {look['cash']} stays on the table in every shot where the table is seen." if (look or {}).get("cash") else "",
-        "He faces the camera in every shot, from the first frame to the last: he looks at the lens the whole time, even while he points. Only the distance, height and framing change between shots. His face stays clear in the upper half of the frame: nothing ever passes in front of it.",
+        "He faces the camera in every shot, from the first frame to the last: he looks at the lens the whole time, even while he points. Only the distance, height and framing change between shots. His whole face stays in the top 40% of the frame in every shot, even in the closer ones his chin stays above the middle, because text covers the bottom half: nothing ever passes in front of his face.",
         LIFE,
         f"Background: {name + ', ' if name else ''}{see or 'the same real place as in the image'}. It is alive in every shot: {SCENES[kind]['alive']}. Real depth, nothing frozen.",
         f"He speaks native {tongue}. Relaxed and friendly like a real conversation, with accurate lip sync" + (f". Voice: {avatar['voice']}" if avatar["voice"] else "") + ". It is one unbroken recording: his voice continues smoothly across the cuts, same tone and same room.",
