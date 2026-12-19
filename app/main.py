@@ -62,7 +62,7 @@ def headers(r):
     if r.status_code in (200, 206, 304) and p.startswith("/static/"):  # icons, fonts and thumbnails: kept on the phone, the ?v= in each link changes when they do
         r.headers["Cache-Control"] = "public, max-age=31536000, immutable" if request.args.get("v") else "public, max-age=86400"
     elif r.status_code in (200, 206, 304) and p.startswith("/media/"):  # every made file gets a new name
-        r.headers["Cache-Control"] = "private, max-age=604800"
+        r.headers["Cache-Control"] = "private, no-cache"
     elif (r.status_code == 200 and not r.direct_passthrough and "gzip" in request.headers.get("Accept-Encoding", "")
           and r.mimetype in ("text/html", "text/css", "application/json", "application/javascript", "text/javascript")
           and "Content-Encoding" not in r.headers):
