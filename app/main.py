@@ -1,4 +1,4 @@
-import hmac, io, json, logging, os, re, secrets, subprocess, threading, time, uuid
+import gzip, hmac, io, json, logging, os, re, secrets, subprocess, threading, time, uuid
 from datetime import datetime
 from flask import Flask, abort, flash, redirect, render_template, request, send_from_directory, session, url_for
 from PIL import Image, ImageOps
@@ -58,7 +58,32 @@ def headers(r):
     if request.headers.get("X-Up") and r.status_code == 302:  # an upload sent by script: it opens the page itself, message included
         r = app.response_class(json.dumps({"to": r.headers["Location"]}), mimetype="application/json")
     r.headers.update({"X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin"})
+    p = request.path
+    if r.status_code in (200, 206, 304) and p.startswith("/static/"):  # icons, fonts and thumbnails: kept on the phone, the ?v= in each link changes when they do
+        r.headers["Cache-Control"] = "public, max-age=31536000, immutable" if request.args.get("v") else "public, max-age=86400"
+    elif r.status_code in (200, 206, 304) and p.startswith("/media/"):  # every made file gets a new name
+        r.headers["Cache-Control"] = "private, max-age=604800"
+    elif (r.status_code == 200 and not r.direct_passthrough and "gzip" in request.headers.get("Accept-Encoding", "")
+          and r.mimetype in ("text/html", "text/css", "application/json", "application/javascript", "text/javascript")
+          and "Content-Encoding" not in r.headers):
+        body = r.get_data()
+        if len(body) > 1400:  # pages load faster on mobile data
+            r.set_data(gzip.compress(body, 5))
+            r.headers["Content-Encoding"] = "gzip"
+            r.headers["Vary"] = "Accept-Encoding"
     return r
+
+
+def thumbs_v():
+    """Changes whenever the template pictures are made again, so phones fetch the new ones."""
+    d = os.path.join(app.static_folder, "t")
+    try:
+        return str(int(max(os.path.getmtime(os.path.join(d, f)) for f in os.listdir(d))))
+    except (OSError, ValueError):
+        return "1"
+
+
+TV = thumbs_v()
 
 
 @app.context_processor
@@ -66,7 +91,7 @@ def common():
     n = {r["s"]: r["n"] for r in db.rows("SELECT CASE kind WHEN 'swap' THEN 1 WHEN 'photo' THEN 2 ELSE 0 END s, COUNT(*) n FROM videos WHERE status IN ('still_review','waiting_flow','review','choosing') GROUP BY s")}
     st = setup_steps()
     left = sum(not x["ok"] and not x.get("optional") for x in st)
-    return dict(wide=designs.wide, nav=dict(home=n.get(0, 0), swap=n.get(1, 0), faceswap=n.get(2, 0), settings=left), setup_done=sum(x["ok"] for x in st), setup_all=len(st), csrf=session.get("csrf"), LABEL=LABEL, when=worker.when, running=db.flag("running"), test_mode=db.flag("test_mode"), tg_bot=db.get("tg_bot"), loads=json.loads, stamp=stamp())
+    return dict(wide=designs.wide, nav=dict(home=n.get(0, 0), swap=n.get(1, 0), faceswap=n.get(2, 0), settings=left), setup_done=sum(x["ok"] for x in st), setup_all=len(st), csrf=session.get("csrf"), LABEL=LABEL, when=worker.when, running=db.flag("running"), test_mode=db.flag("test_mode"), tg_bot=db.get("tg_bot"), loads=json.loads, stamp=stamp(), tv=TV)
 
 
 def stamp():

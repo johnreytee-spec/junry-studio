@@ -1,7 +1,7 @@
 """ElevenLabs Voice Changer: the clip keeps its own words, timing and emotion, and gets a real person's voice.
 
 The timing does not move, so the lips still match. The sound of the place is kept under the new voice."""
-import glob, hashlib, json, logging, os, subprocess, tempfile
+import glob, hashlib, logging, os, subprocess, tempfile
 import requests
 from . import db, lotto
 from .common import EngineError

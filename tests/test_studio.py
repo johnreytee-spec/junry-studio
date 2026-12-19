@@ -856,3 +856,28 @@ def test_face_is_never_covered(m):
                     ex = D.motion(it, n)[1]
                     up = sum(float(v) for v in _re.findall(r"-(?:if\(lt\([^,]+,[^,]+\),0,)?([\d.]+)\*(?:exp|sin)", ex))
                     assert y - up >= D.CHIN - 2, (k, it["kind"], y, up)
+
+
+def test_saved_place_list_gets_new_places_once(tmp_path, monkeypatch):
+    """A place list he saved himself must survive the one-time update and gain the new places."""
+    from app import db as D
+    monkeypatch.setattr(D, "DATA", str(tmp_path)); monkeypatch.setattr(D, "MEDIA", str(tmp_path / "media"))
+    D.init(); D.put("places", "My own spot | a table | sitting")
+    with D.conn() as c:
+        c.execute("DELETE FROM settings WHERE k='luxe_outside'")
+    D.init()
+    got = D.get("places").splitlines()
+    assert got[0] == "My own spot | a table | sitting" and any("Il Corso" in x for x in got)
+    D.init(); assert D.get("places").splitlines() == got
+
+
+def test_pages_are_compressed_and_pictures_cached(m):
+    """Faster on mobile data: pages go gzipped, icons and template pictures stay on the phone."""
+    import gzip as gz
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    r = c.get("/", headers={"Accept-Encoding": "gzip"})
+    assert r.headers.get("Content-Encoding") == "gzip" and b"<html" in gz.decompress(r.data)
+    assert c.get("/").headers.get("Content-Encoding") is None
+    h = c.get("/", headers={"Accept-Encoding": "gzip"}); page = gz.decompress(h.data).decode()
+    assert f"/static/t/capcut.webp?v={m.TV}" in page and 'decoding="async"' in page
+    r = c.get(f"/static/t/capcut.webp?v={m.TV}"); assert "immutable" in r.headers["Cache-Control"]; r.close()
