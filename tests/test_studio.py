@@ -914,3 +914,32 @@ def test_preview_shows_the_chosen_day(m):
     assert r.status_code == 200 and r.headers["X-Draw"] == "17"
     bar = m.script.strip("Boss! 3D: 395. 2D: 23, 1.", m.script.read("Boss! 3D: 395. 2D: 23, 1.")[0], datetime.now(m.worker.tz()), 17, m.worker.pick_day(day.isoformat()))
     assert f"{day.day}, {day.year}" in bar
+
+
+def test_runner_reopens_its_own_chrome_and_never_swaps_browser(tmp_path, monkeypatch):
+    """After his runner Chrome closes, the runner waits for the old one to let go of its profile and opens Chrome again.
+    It only uses the built-in browser when Chrome is not installed at all (Chromium cannot open Chrome's profile)."""
+    import importlib.util, shutil as sh
+    d = tmp_path / "r"; d.mkdir(); sh.copy("tools/pc_runner/runner.py", d / "runner.py")
+    (d / "config.json").write_text('{"server": "http://x", "token": "t"}')
+    spec = importlib.util.spec_from_file_location("runner_t", d / "runner.py"); R = importlib.util.module_from_spec(spec); spec.loader.exec_module(R)
+    monkeypatch.setattr(R.time, "sleep", lambda s: None); freed = []; monkeypatch.setattr(R, "free_profile", lambda: freed.append(1))
+
+    class Ctx:
+        pages = ["page"]
+    class Pw:
+        def __init__(self, fails, missing=False): self.fails, self.missing, self.calls = fails, missing, []
+        @property
+        def chromium(self): return self
+        def launch_persistent_context(self, prof, channel=None, **o):
+            self.calls.append(channel)
+            if channel == "chrome" and self.missing:
+                raise Exception("Chromium distribution 'chrome' is not found at C:/x")
+            if channel == "chrome" and self.fails:
+                self.fails -= 1; raise Exception("TargetClosedError: Target page, context or browser has been closed")
+            return Ctx()
+    R.CTX.clear(); pw = Pw(2); assert R.open_page(pw) == "page" and pw.calls == ["chrome"] * 3 and len(freed) == 2
+    R.CTX.clear(); pw = Pw(9)
+    with pytest.raises(R.Problem): R.open_page(pw)
+    assert None not in pw.calls
+    R.CTX.clear(); pw = Pw(0, missing=True); assert R.open_page(pw) == "page" and pw.calls == ["chrome", None]

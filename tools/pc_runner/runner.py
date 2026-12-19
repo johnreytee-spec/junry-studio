@@ -446,6 +446,20 @@ def icons():
         log("Could not add the desktop icon:", e)
 
 
+def free_profile():
+    """Ends a Chrome that still holds the runner's own profile after its window closed. Never touches his other Chrome windows."""
+    if os.name != "nt":
+        return
+    import subprocess
+    prof = os.path.abspath(PROFILE).replace("'", "''")
+    cmd = ("Get-CimInstance Win32_Process -Filter \"name='chrome.exe'\" | "
+           f"Where-Object {{ $_.CommandLine -like '*{prof}*' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}")
+    try:
+        subprocess.run(["powershell", "-NoProfile", "-Command", cmd], timeout=30, capture_output=True, creationflags=0x08000000)
+    except Exception:
+        pass
+
+
 def open_page(pw):
     """The runner's own Chrome window. If it was closed, a new one opens with the same sign-in."""
     ctx = CTX[0] if CTX else None
@@ -463,9 +477,21 @@ def open_page(pw):
         log("The runner's Chrome window was closed. Opening it again.")
     opts = dict(headless=False, accept_downloads=True, no_viewport=True,
                 args=["--start-maximized", "--disable-blink-features=AutomationControlled"], ignore_default_args=["--enable-automation"])
-    try:
-        ctx = pw.chromium.launch_persistent_context(PROFILE, channel="chrome", **opts)
-    except Exception:
+    ctx, err = None, None
+    for k in range(5):  # a closed or crashed Chrome can hold its profile for a few seconds
+        try:
+            ctx = pw.chromium.launch_persistent_context(PROFILE, channel="chrome", **opts)
+            break
+        except Exception as e:
+            err = e
+            if "is not found" in str(e) or "not found at" in str(e):
+                break  # Chrome is not installed: use the built-in browser below
+            log("Chrome did not open yet, trying again." if k == 0 else "Still waiting for the old Chrome window to close.")
+            free_profile()
+            time.sleep(6 + 4 * k)
+    if ctx is None:
+        if not ("is not found" in str(err) or "not found at" in str(err)):
+            raise Problem("Chrome would not open again. Close every Chrome window the runner opened, then press Go again.")
         log("Google Chrome was not found, using the built-in browser instead.")
         ctx = pw.chromium.launch_persistent_context(PROFILE, **opts)
     CTX.append(ctx)
