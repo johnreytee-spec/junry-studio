@@ -973,3 +973,12 @@ def test_flow_refusal_retries_with_a_plain_video_prompt(m):
     W.db.move(i, "queued", "waiting_pc", pc_step="video")
     W.pc_failed(i, "Flow said: This generation might violate our policies.")
     assert W.db.video(i)["status"] == "waiting_pc"  # everything tried: the usual retries, then it stops
+
+
+def test_scripts_never_invite_to_join_or_bet(m):
+    """Flow refused "sa ganahan mosabay, sabay lang": no built-in line says it, written lines with it are dropped, and the video words skip it."""
+    import app.writer as w
+    assert not [x for x in w.LINES + w.PASKO + w.LINES_TL + w.PASKO_TL if re.search(r"sabay|itaya", x, re.I)]
+    assert not w.good("Mga boss, sa ganahan mosabay, sabay lang ta. Good luck!")
+    said = m.worker.looks.safe_say("Mga boss, naa na ang guide. Sa ganahan mosabay ani, sabay lang. Tan-awa sa ubos!")
+    assert "sabay" not in said and "guide" in said

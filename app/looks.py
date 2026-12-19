@@ -224,7 +224,7 @@ def still_prompt(look, n_photos, notes="", wide=True):
 
 
 # Google's video tools refuse lines that sound like a gambling promise ("it's free", "it will give big").
-RISKY = re.compile(r"\blibre\b|\bfree\b|wala\s*(ni|y|ng)?\s*bayad|walang bayad|mohatag|magbibigay|mogawas|lalabas|swerte|suwerte|panalo|manalo|\bdaog|modaog|jackpot|\btaya\b|premyo|\bprize|kwarta|yaman|dato na", re.I)
+RISKY = re.compile(r"\blibre\b|\bfree\b|wala\s*(ni|y|ng)?\s*bayad|walang bayad|mohatag|magbibigay|mogawas|lalabas|swerte|suwerte|panalo|manalo|\bdaog|modaog|jackpot|\btaya\b|premyo|\bprize|kwarta|yaman|dato na|sabay|itaya|pusta|sugal", re.I)
 
 
 def safe_say(text, lang="bisaya"):

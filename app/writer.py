@@ -4,20 +4,20 @@ from datetime import datetime
 from . import db, editor, looks, script
 
 log = logging.getLogger("writer")
-LINES = """Mga boss, nangaon na mo? Ako wala pa, pero naa na ang guide hearing karong adlawa. Sabay lang ta, good luck!
+LINES = """Mga boss, nangaon na mo? Ako wala pa, pero naa na ang guide hearing karong adlawa. Tan-awa sa ubos, good luck!
 Madam, ayaw sa pakit-a sa imong bana ha? Naa na ang guide karon. Basin mao na ni, no? Good luck, madam!
-Boss, kung molusot ni, ilibre ko og kape ha? Joke ra! Naa na ang guide karon. Sabay lang ta, good luck!
-Mga boss, kumusta mo? Ako napud ni, inyong amigo sa hearing. Naa na ang guide karon. Sabay lang ta, good luck!
+Boss, kung molusot ni, ilibre ko og kape ha? Joke ra! Naa na ang guide karon. Tan-awa sa ubos, good luck!
+Mga boss, kumusta mo? Ako napud ni, inyong amigo sa hearing. Naa na ang guide karon. Tan-awa sa ubos, good luck!
 Boss, ayaw sa i-scroll! Naa na ang guide hearing karong adlawa. Basin mao na ni, no? Good luck, mga boss!
-Boss, kalingawan ra ni ha? Ayaw itaya ang pangsud-an! Naa na ang guide karon. Sabay lang ta, good luck!
-Mga boss, basin mao na gyud ni, no? Sa ganahan mosabay ani, sabay lang. Kung dili ka ganahan, tan-awa lang.
-Boss ug madam, basin karon na ni! Kung ganahan ka, sabay lang. Kung dili, tan-awa lang. Good luck, boss!
+Boss, kalingawan ra ni ha? Pampalingaw lang ni! Naa na ang guide karon. Tan-awa sa ubos, good luck!
+Mga boss, basin mao na gyud ni, no? Naa na ang guide karon, ania ra sa ubos. Tan-awa lang, mga boss!
+Boss ug madam, basin karon na ni! Naa na ang guide karon. Tan-awa sa ubos. Good luck, boss!
 Boss, molusotay ni, ha? Basin karon na gyud ni. Tan-awa lang una, boss, ayaw sa i-scroll. Good luck nato!""".splitlines()
 PASKO = """Mga boss, pinaskuhan ni nako sa imoha! Ania ra sa ubos, tan-awa. Maayong Pasko ninyong tanan!
-Mga boss, wala koy regalo, pero naa koy guide karong Pasko! Sabay lang ta, ha? Good luck, mga boss!
-Mga boss, Pasko na baya! Sa ganahan mosabay ani, sabay lang ta. Good luck, mga boss!""".splitlines()
+Mga boss, wala koy regalo, pero naa koy guide karong Pasko! Tan-awa sa ubos, ha? Good luck, mga boss!
+Mga boss, Pasko na baya! Naa na ang guide karon, ania sa ubos. Good luck, mga boss!""".splitlines()
 # How it really sounds: what is said in the sample Reels he chose. He can add to these on the Autopilot page.
-TALK = """Mga boss, basin mao na ni, mga boss, no? Sa ganahan mosabay ani mga boss, sabay lang. Kung dili ka ganahan, tan-awa lang.
+TALK = """Mga boss, basin mao na ni, mga boss, no? Naa na ang guide karon, mga boss. Ania ra sa ubos, tan-awa lang.
 Libre ra ni mga boss, wala ni bayad mga boss. Ayaw mo og pailad anang nangayo og VIP kay dili na kami, no?
 Naa tay bag-o karon lang gyud nga gi-release, mga boss. Naa diha, ato nang gibutang diha.
 Basin kusog kaayo mohatag kay Pasko baya ron. Good luck, mga boss!
@@ -32,9 +32,9 @@ Boss, huwag mo nang tanungin kung saan galing 'to. Basta eto na ang hearing ngay
 Madam, sabi ng nanay ko mag-ipon daw ako. Kaya eto, nag-ipon ako ng guide para sa inyo. Good luck!
 Boss, may kape ka na ba? Upo ka muna, kwentuhan tayo. Eto na ang hearing natin ngayon. Good luck sa atin!
 Hoy boss, saglit lang! Huwag mo munang i-scroll. Eto na ang guide ngayon, ilista mo na bago ka makalimot!
-Boss, kapag lumusot 'to, libre mo ako ng kape ha? Joke lang! Eto na ang hearing natin ngayon. Good luck!
+Boss, kapag lumusot 'to, ikaw na sa kape ha? Joke lang! Eto na ang hearing natin ngayon. Good luck!
 Madam, pasensya na at late ako, ang traffic kanina. Pero eto na ang guide natin ngayon. Good luck sa atin!
-Boss, pampasaya lang 'to ha? Huwag itaya ang pang-ulam! Eto na ang hearing natin ngayon. Good luck sa lahat!
+Boss, pampasaya lang 'to ha? Pampasaya lang! Eto na ang hearing natin ngayon. Good luck sa lahat!
 Boss at madam, salamat sa pagbalik! Para kayong ex ko, laging bumabalik. Eto na ang hearing ngayon, good luck!""".splitlines()
 PASKO_TL = """Boss, habang hinihintay ang Noche Buena, eto muna ang guide natin. Sana lumusot para may hamon sa mesa!
 Madam, ninang ka ba? Ihanda na ang pamasko! Pero eto muna ang hearing natin ngayon. Good luck sa atin!
@@ -46,7 +46,7 @@ busy = threading.Lock()
 
 
 def good(x):
-    return isinstance(x, str) and not re.search(r"\d|https?:|#", x) and not PROMISE.search(x) and not re.search(r"\bsuki", x, re.I)
+    return isinstance(x, str) and not re.search(r"\d|https?:|#", x) and not PROMISE.search(x) and not looks.RISKY.search(x) and not re.search(r"\bsuki", x, re.I)
 
 
 def fills(x):
@@ -87,7 +87,7 @@ def refill():
         talk = looks.lines("talk")[-60:]
         who = ("You write what a Filipino lotto-hint vlogger shouts to his viewers in a 10 second Reel. This is everyday spoken Tagalog from Manila streets and Facebook Reels, with the English words Filipinos really mix in. Not textbook Filipino and not translated English." if tl else
                "You write what a Cebuano lotto-hint vlogger shouts to his viewers in a 10 second Reel. He was born in Cebu City. This is street Bisaya, not textbook Bisaya and not translated English.")
-        words = "eto na, tingnan mo, huwag mong palampasin, hearing, guide, ngayon, agad, saglit lang, good luck sa atin, sana lumusot" if tl else "mga boss, basin mao na ni, sa ganahan mosabay, sabay lang, kung dili ganahan tan-awa lang, molusot, guide hearing karong adlawa, naa tay bag-o, no?, ha?, good luck mga boss"
+        words = "eto na, tingnan mo, huwag mong palampasin, hearing, guide, ngayon, agad, saglit lang, good luck sa atin, sana lumusot" if tl else "mga boss, basin mao na ni, ania ra sa ubos, tan-awa lang, molusot, guide hearing karong adlawa, naa tay bag-o, no?, ha?, good luck mga boss"
         ask = f"""{who}
 
 This is exactly how it must sound. Study the rhythm, the slang and the word order:
@@ -104,7 +104,7 @@ Rules:
 - Call the viewers only Boss or Madam, or both as "{"boss at madam" if tl else "boss ug madam"}". Never suki.
 - Every script starts differently.{" About a third may mention Pasko, pamasko or Noche Buena." if datetime.now().month == 12 else ""}
 - No numbers, dates, draw times or hashtags. Never promise a sure win.
-- Never say it is free or costs nothing, and never say it will come out, hit or give big ("libre", "wala bayad", "mogawas", "mohatag", "swerte", "panalo"). Google's video tool refuses those lines.
+- Never say it is free or costs nothing, and never say it will come out, hit or give big ("libre", "wala bayad", "mogawas", "mohatag", "swerte", "panalo"). Never invite them to join in, bet or play ("sabay", "mosabay", "taya", "itaya", "pusta", "sugal"). Keep it family-safe: no flirting, no double meanings, nothing about bodies or drinking. Google's video tool refuses those lines.
 Do not repeat these: {json.dumps(db.jget("lines_used")[-25:], ensure_ascii=False)}"""
         out = os.path.join(d, "out.json")
         r = subprocess.run([editor.BIN, "exec", "-", "-m", db.get("gpt_model"), "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "-s", "read-only", "--disable", "shell_tool", "--color", "never",
