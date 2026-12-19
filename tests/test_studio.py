@@ -354,16 +354,16 @@ def test_draw_time_and_year(m):
 
 def test_every_template(m, tmp_path):
     D = m.worker.designs; s = m.worker.script; now = datetime(2026, 12, 16, 13, tzinfo=TZ); a = str(tmp_path / "a.mp4"); open(a, "wb").write(S["mp4"])
-    assert len(D.ALL) == 16 and {f[:-5] for f in os.listdir(os.path.join(m.app.static_folder, "t"))} == set(D.ALL)
+    assert len(D.ALL) == 18 and {f[:-5] for f in os.listdir(os.path.join(m.app.static_folder, "t"))} == set(D.ALL)
     for n, k in enumerate(D.ALL):
         for x in ("602 953 039 168 111 222 TR", "729", "6/49: 1 2 3 4 5 6", "2D: 3, 14", "Kumusta mga suki. Bukas na ang tindahan natin sa Greenhills", "Hi"):
             p = s.read(x)[0]; D.render(k, str(tmp_path / "o.png"), s.strip(x, p, now), p, "Andam na / Mga Suki?", list(m.lotto.THEMES)[n % 10] + "/dots", "" if p else s.closing(x))
         im = Image.open(tmp_path / "o.png"); assert im.size == (1080, 1920) and im.getpixel((540, D.clip_top(k) + 300 if D.wide(k) else 400))[3] < 40, k
-    for k in ("bold", "breaking", "notes", "giant", "whiteboard", "sticky", "calendar", "sms", "capcut", "lottoballs", "red"):
+    for k in ("bold", "breaking", "notes", "giant", "whiteboard", "sticky", "calendar", "sms", "capcut", "lottoballs", "darkbox", "colorbox", "red"):
         o = str(tmp_path / "v.mp4"); m.lotto.burn(a, o, datetime(2026, 12, 16, 14, tzinfo=TZ), [{"game": "3D", "nums": [1, 2, 3]}], "Hi / Boss", k, None, "gold/dots"); assert m.lotto.probe(o)[:2] == (1080, 1920)
     m.db.put("layout", "mix"); seen = []
-    for _ in range(16): seen.append(m.worker.style()); m.db.add(kind="lotto", status="expired", layout=seen[-1])
-    assert len(set(seen)) >= 15 and all(x != y for x, y in zip(seen, seen[1:]))
+    for _ in range(18): seen.append(m.worker.style()); m.db.add(kind="lotto", status="expired", layout=seen[-1])
+    assert len(set(seen)) >= 17 and all(x != y for x, y in zip(seen, seen[1:]))
 
 
 def test_own_flow_video(m):
@@ -410,9 +410,9 @@ def test_points_instead_of_saying(m):
 
 def test_place_decides_clothes_hands_and_camera(m):
     L = m.worker.looks; a = m.db.avatar(1); got = {p.split("|")[0].split(",")[0].strip(): L.scene(p) for p in L.PLACES.splitlines()}; print(got)
-    want = dict(beach=("Crimson Resort and Spa Mactan", "Dusit Thani Mactan Cebu Resort", "Shangri-La Mactan", "Private yacht off Mactan Island"), car=("Inside his parked luxury car",), booth=("Private podcast studio",),
+    want = dict(beach=("Crimson Resort and Spa Mactan", "Dusit Thani Mactan Cebu Resort", "Shangri-La Mactan", "Private yacht off Mactan Island", "Plantation Bay Resort and Spa", "Abaca Resort", "Mövenpick Hotel Mactan Island Cebu", "Mactan Newtown beachfront"), car=("Inside his parked luxury car",), booth=("Private podcast studio",),
                 inside=("Five-star hotel lobby", "Hotel suite", "Fine dining restaurant", "Hotel executive lounge", "Penthouse living room", "Private jet", "Tailor and menswear boutique"),
-                outside=("Cebu Yacht Club", "Hotel suite balcony", "Penthouse rooftop with a pool", "Modern hillside mansion", "Mansion driveway", "Cebu Country Club", "Temple of Leah"))
+                outside=("Cebu Yacht Club", "Hotel suite balcony", "Penthouse rooftop with a pool", "Modern hillside mansion", "Mansion driveway", "Cebu Country Club", "Temple of Leah", "Il Corso seaside promenade", "NUSTAR Resort grand entrance", "Marco Polo Plaza Cebu pool deck", "Cebu Business Park", "Cebu IT Park central plaza", "Maria Luisa Estate Park", "Amara waterfront village", "Tops Lookout"))
     for k, names in want.items():
         for n in names: assert got[n] == k, (n, got[n])
     assert sum(map(len, want.values())) == len(got) and L.scene("SM Seaside mall, Cebu City") == "inside" and L.scene("Colon Street | crowds") == "outside" and L.scene("X | y | z | | booth") == "booth"

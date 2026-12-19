@@ -60,6 +60,13 @@ def init():
         if not c.execute("SELECT 1 FROM settings WHERE k='auto_morning'").fetchone():  # once: the day's three are made on his PC each morning, no picture check in between
             for k, v in (("engine", "pc"), ("still_gate", "0"), ("auto_morning", "1")):
                 c.execute("INSERT OR REPLACE INTO settings(k,v) VALUES(?,?)", (k, v))
+        if not c.execute("SELECT 1 FROM settings WHERE k='luxe_outside'").fetchone():  # once: his saved place list gets the new luxury outdoor places
+            r = c.execute("SELECT v FROM settings WHERE k='places'").fetchone()
+            if r:
+                have = r[0].splitlines()
+                more = [x for x in looks.NEW_PLACES.splitlines() if x not in have]
+                c.execute("UPDATE settings SET v=? WHERE k='places'", ("\n".join(have + more),))
+            c.execute("INSERT OR REPLACE INTO settings(k,v) VALUES('luxe_outside','1')")
 
 
 def get(k):

@@ -1651,6 +1651,72 @@ def lottoballs(j, y):
 
 
 
+
+# ---------- Dec 19, 2026 round 3: more like CapCut boxes and Lotto balls ----------
+def redbox(s, c, t):
+    """Red rounded square, white number."""
+    im = Image.new("RGBA", (s, s))
+    stamp(im, rr(s, s, s * .18), (0, 0), (222, 20, 36))
+    _num(im, s, t, "Anton", .78, WHITE)
+    return im
+
+
+def darkbox(j, y):
+    """CapCut boxes, dark version: black boxes, white words, numbers in red boxes."""
+    im = Image.new("RGBA", (W, H))
+    shadow_bottom(im, 900, 150)
+    def boxes(lay):
+        yy = 905
+        for k, t in enumerate([x for x in (j.a, j.b) if x]):
+            f = fitted(t, "Montserrat", 70, 880)
+            w = f.getlength(t) + 60
+            panel(lay, (540 - w / 2, yy, 540 + w / 2, yy + 100), 22, (14, 14, 16), shadow=.35, drop=6, blur=10)
+            b = f.getbbox("H", anchor="ls")
+            text(lay, yy + 50 - b[1] / 2, t, f, WHITE if k == 0 else (255, 214, 0))
+            yy += 112
+    lift(im, boxes)
+    j.body(im, 1140, 1400, redbox, "Anton", WHITE, gap=18, room=960, shadow=.45, biggest=150, apart=40, textkw=dict(line=10))
+    plate(im, j, 1415, (14, 14, 16), WHITE, size=36, shadow=.3)
+    return im
+
+
+def pastel(s, c, t):
+    """Bright pill in the ball's color, white number with a dark edge."""
+    im = Image.new("RGBA", (s, s))
+    stamp(im, rr(s, s, s * .5), (0, 0), shade(c, .15))
+    _num(im, s, t, "Anton", .7, WHITE, max(2, s // 36), shade(c, -.55))
+    return im
+
+
+def colorbox(j, y):
+    """CapCut boxes in color: each number its own bright round box."""
+    im = Image.new("RGBA", (W, H))
+    shadow_bottom(im, 900, 150)
+    def boxes(lay):
+        yy = 905
+        cols = [(255, 255, 255), (255, 92, 160)]
+        for k, t in enumerate([x for x in (j.a, j.b) if x]):
+            f = fitted(t, "Montserrat", 70, 880)
+            w = f.getlength(t) + 60
+            panel(lay, (540 - w / 2, yy, 540 + w / 2, yy + 100), 50, cols[k], shadow=.35, drop=6, blur=10)
+            b = f.getbbox("H", anchor="ls")
+            text(lay, yy + 50 - b[1] / 2, t, f, (14, 14, 16) if k == 0 else WHITE)
+            yy += 112
+    lift(im, boxes)
+    j.body(im, 1140, 1400, pastel, "Anton", WHITE, gap=18, room=960, shadow=.45, biggest=150, apart=40, textkw=dict(line=10))
+    plate(im, j, 1415, WHITE, (14, 14, 16), size=36, shadow=.3)
+    return im
+
+
+
+
+
+
+
+
+
+
+
 # id: (name, wide clip?, top of the clip, painter). "sample" and "red" are the two original looks, drawn in lotto.py.
 ALL = {"sample": ("Classic", True, 500, None), "red": ("Classic full", False, 0, None),
        "ticket": ("Lucky ticket", True, 510, ticket), "news": ("Big news", True, 510, headline_news), "fiesta": ("Fiesta", True, 540, fiesta), "pasko": ("Pasko", True, 545, pasko),
@@ -1661,7 +1727,8 @@ ALL = {"sample": ("Classic", True, 500, None), "red": ("Classic full", False, 0,
        "chatfull": ("Boss chat full", False, 0, lambda j, y: chat(j, y, True)),
        "bold": ("Bold caption", False, 0, bold), "breaking": ("Breaking news", False, 0, breaking), "notes": ("Phone notes", False, 0, notes), "giant": ("Giant numbers", False, 0, giant),
        "whiteboard": ("Whiteboard", False, 0, whiteboard), "sticky": ("Sticky notes", False, 0, sticky), "calendar": ("Calendar", False, 0, calendar), "sms": ("Text message", False, 0, sms),
-       "capcut": ("CapCut boxes", False, 0, capcut), "lottoballs": ("Lotto balls", False, 0, lottoballs)}
+       "capcut": ("CapCut boxes", False, 0, capcut), "lottoballs": ("Lotto balls", False, 0, lottoballs),
+       "darkbox": ("CapCut dark", False, 0, darkbox), "colorbox": ("CapCut color", False, 0, colorbox)}
 # Taken out on Dec 19, 2026: hard to read in the newsfeed (thin or dim numbers, small text, busy). Old videos that used them get Classic.
 RETIRED = ("luxe", "neon", "galaxy", "scratch", "comic", "jackpot", "board", "retro", "royal", "glass", "neonfull", "ticketfull", "score", "jackpot", "editorial", "podcast")
 # Dec 19, 2026: every video is full-screen 9:16 now, so the boxed 16:9 looks are taken out too.

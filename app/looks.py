@@ -41,7 +41,32 @@ Mansion driveway, Banilad, Cebu City | shiny black luxury car, tall gate, clean 
 Cebu Country Club, Banilad, Cebu City | bright green fairway, tall trees, white golf cart | standing beside the golf cart | fine-knit white polo, beige tailored golf trousers | outside
 Private jet, Mactan, Lapu-Lapu City, Cebu | parked on the ground, cream leather seats, polished wood, round windows | sitting in a wide leather seat | | inside
 Tailor and menswear boutique, Cebu City | suits on wooden racks, tall mirror, warm light | standing beside the suit racks | | inside
-Temple of Leah, Busay, Cebu City | grand Roman-style temple, tall columns, stone stairs | standing on the steps"""
+Temple of Leah, Busay, Cebu City | grand Roman-style temple, tall columns, stone stairs | standing on the steps
+Il Corso seaside promenade, South Road Properties, Cebu City | wide palm-lined walkway by the sea, upscale shops, the Cebu skyline across the water | walking along the promenade | | outside
+NUSTAR Resort grand entrance, South Road Properties, Cebu City | glowing modern tower, big fountain, valet driveway with luxury cars | standing by the fountain | | outside
+Plantation Bay Resort and Spa, Mactan, Lapu-Lapu City, Cebu | huge saltwater lagoon, white sand, palms, colonial-style villas | standing at the lagoon edge | | beach
+Abaca Resort, Punta Engano, Mactan, Cebu | small boutique resort, infinity pool right over the sea, white cabanas | standing on the pool deck | | beach
+Mövenpick Hotel Mactan Island Cebu | private beach club, cabanas, turquoise water, palms | standing by a cabana | | beach
+Marco Polo Plaza Cebu pool deck, Nivel Hills, Cebu City | hilltop pool, the whole city and sea far below, palms | standing at the pool edge | | outside
+Cebu Business Park, Cebu City | tall glass office towers, clean wide sidewalks, landscaped trees, shiny cars at the curb | standing on the sidewalk | | outside
+Cebu IT Park central plaza, Lahug, Cebu City | modern towers, open plaza, lit restaurants, people after work | standing in the plaza | | outside
+Maria Luisa Estate Park, Banilad, Cebu City | gated hillside village, big modern mansions, clean empty road, tall trees | standing on the road in front of a mansion | | outside
+Amara waterfront village, Liloan, Cebu | seaside promenade, modern villas, palms, calm sea | walking along the waterfront | | outside
+Mactan Newtown beachfront, Lapu-Lapu City, Cebu | white-sand beach below modern condo towers, palms | standing on the sand | | beach
+Tops Lookout, Busay, Cebu City | mountain-top viewpoint over the whole city and Mactan, late afternoon | standing at the stone rail | | outside"""
+# Added on Dec 19, 2026: more real luxury outdoor places in Cebu. Copied into saved settings once (db.py).
+NEW_PLACES = """Il Corso seaside promenade, South Road Properties, Cebu City | wide palm-lined walkway by the sea, upscale shops, the Cebu skyline across the water | walking along the promenade | | outside
+NUSTAR Resort grand entrance, South Road Properties, Cebu City | glowing modern tower, big fountain, valet driveway with luxury cars | standing by the fountain | | outside
+Plantation Bay Resort and Spa, Mactan, Lapu-Lapu City, Cebu | huge saltwater lagoon, white sand, palms, colonial-style villas | standing at the lagoon edge | | beach
+Abaca Resort, Punta Engano, Mactan, Cebu | small boutique resort, infinity pool right over the sea, white cabanas | standing on the pool deck | | beach
+Mövenpick Hotel Mactan Island Cebu | private beach club, cabanas, turquoise water, palms | standing by a cabana | | beach
+Marco Polo Plaza Cebu pool deck, Nivel Hills, Cebu City | hilltop pool, the whole city and sea far below, palms | standing at the pool edge | | outside
+Cebu Business Park, Cebu City | tall glass office towers, clean wide sidewalks, landscaped trees, shiny cars at the curb | standing on the sidewalk | | outside
+Cebu IT Park central plaza, Lahug, Cebu City | modern towers, open plaza, lit restaurants, people after work | standing in the plaza | | outside
+Maria Luisa Estate Park, Banilad, Cebu City | gated hillside village, big modern mansions, clean empty road, tall trees | standing on the road in front of a mansion | | outside
+Amara waterfront village, Liloan, Cebu | seaside promenade, modern villas, palms, calm sea | walking along the waterfront | | outside
+Mactan Newtown beachfront, Lapu-Lapu City, Cebu | white-sand beach below modern condo towers, palms | standing on the sand | | beach
+Tops Lookout, Busay, Cebu City | mountain-top viewpoint over the whole city and Mactan, late afternoon | standing at the stone rail | | outside"""
 TAGS = """Pinaskuhan
 Guide ni boss
 Hearing karon
@@ -153,7 +178,27 @@ def pick():
     place = random.choice(fresh)
     own = ([x.strip() for x in place.split("|")] + [""] * 3)[3]  # some places come with their own clothes
     wear = lines(SCENES[scene(place)]["wear"]) or lines("outfits") or ["plain t-shirt"]
-    return {"place": place, "outfit": own or random.choice(wear), "jewelry": [] if own else random.sample(j, min(len(j), random.choice((1, 1, 2))))}
+    kind = SCENES[scene(place)]["film"]
+    out = SCENES[scene(place)]["film"] == "selfie"
+    gems = random.sample(j, min(len(j), random.choice((1, 2, 2)))) if j and (out or random.random() < .85) else []  # he shows off: jewelry in most videos, always outside
+    return {"place": place, "outfit": own or random.choice(wear), "jewelry": gems, "cash": CASH if kind == "inside" else "",
+            "phone": PHONE.get(kind, "") if random.random() < .8 else "",  # and his new iPhone in most videos
+            "flex": (OUT_BEACH if scene(place) == "beach" else OUT_STREET) if out else ""}
+
+
+# Outside he shows off too, but it must look like a normal day.
+OUT_STREET = ("a shiny luxury car is parked close behind him; real people walk past close by, and one or two look over at him or his car, "
+              "everyday and believable, nobody posing, nobody crowding him")
+OUT_BEACH = "real beachgoers and resort guests around him at natural distances, one or two look over, everyday and believable, nobody posing"
+
+# Seated at a table, he always has cash in front of him.
+CASH = "thick neat stacks of Philippine 1000-peso bills piled on the table in front of him, clearly real money"
+
+# Where his iPhone 18 Pro Max shows, by how the video is filmed. In a selfie video the phone is the camera, so it cannot be seen.
+IPHONE = "his new iPhone 18 Pro Max (large, flat titanium frame, big triple-camera bump on the back)"
+PHONE = {"inside": f"{IPHONE} lies face down on the table in front of him, its camera bump clearly visible",
+         "car": f"{IPHONE} rests on the center console beside him, back up, camera bump visible",
+         "booth": f"{IPHONE} lies face down on the desk beside the microphone, camera bump visible"}
 
 
 def still_prompt(look, n_photos, notes="", wide=True):
@@ -166,12 +211,15 @@ def still_prompt(look, n_photos, notes="", wide=True):
         f"He is {act}." if act else "",
         f"Outfit: {look['outfit']}. Jewelry: {' and '.join(look['jewelry']) or 'none'}. These clothes fit the place, never change them to something formal or out of place.",
         film(look)["still"] + ".",
+        f"Show-off detail: {look['phone']}." if look.get("phone") else "",
+        f"Around him: {look['flex']}. His jewelry catches the sunlight." if look.get("flex") else "",
+        f"On the table: {look['cash']}. The table, the money and the phone are seen beside him at mid-height of the frame (the bottom third gets covered by text), never covering his face." if look.get("cash") else "",
         LIFE,
         "Framing: " + ("medium shot from the waist up, centered, some room around him" if wide else "waist up, centered, head in the upper half, lower third kept simple") +
         ". Eyes to camera, mouth slightly open as if about to speak, friendly and excited.",
         "Candid, like a frame from a real phone video: natural light, natural texture, relaxed posture caught mid-movement, believable hands, correct fingers. The background has real depth and everyday activity, like a place in use, never a flat backdrop.",
         SHARP,
-        "No readable text, signs, numbers, captions, logos or watermark. Nothing covering the face. Other people only small, in the background.",
+        "No readable text, signs, numbers, captions, logos or watermark. Nothing covering the face. " + ("Other people stay behind him, never in front of his face." if look.get("flex") else "Other people only small, in the background."),
         f"Correction from the owner: {notes}" if notes else ""] if x)
 
 
@@ -244,6 +292,10 @@ def video_prompt(script, avatar, seconds, lang, notes="", look=None, point=True)
         f"How it is filmed: {film(look)['how']}",
         *cut,
         f"He wears {look['outfit']} in every shot." if (look or {}).get("outfit") else "",
+        f"His jewelry stays on and catches the light: {' and '.join(look['jewelry'])}." if (look or {}).get("jewelry") else "",
+        f"Keep this in view where the shot allows: {look['phone']}." if (look or {}).get("phone") else "",
+        f"Around him in every shot: {look['flex']}." if (look or {}).get("flex") else "",
+        f"The {look['cash']} stays on the table in every shot where the table is seen." if (look or {}).get("cash") else "",
         "He faces the camera in every shot, from the first frame to the last: he looks at the lens the whole time, even while he points. Only the distance, height and framing change between shots. His face stays clear in the upper half of the frame: nothing ever passes in front of it.",
         LIFE,
         f"Background: {name + ', ' if name else ''}{see or 'the same real place as in the image'}. It is alive in every shot: {SCENES[kind]['alive']}. Real depth, nothing frozen.",
