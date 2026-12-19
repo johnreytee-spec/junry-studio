@@ -282,7 +282,21 @@ def shots(seconds, point=True, look=None):
     return [f"Shot {k + 1} ({marks[k]:g}s to {marks[k + 1]:g}s): {c}." for k, c in enumerate(cut)]
 
 
+def plain_prompt(script, seconds, lang, point=True):
+    """The last try after Flow refused a video twice: short and ordinary, like the prompts it always accepted."""
+    tongue = "Cebuano (Bisaya)" if lang == "bisaya" else "Tagalog"
+    return "\n".join([
+        f"A realistic {seconds}-second phone video. The attached image is the first frame. Same man, clothes and place throughout.",
+        "He holds his phone at arm's length and talks to the camera like a casual vlog, friendly and relaxed, looking at the lens.",
+        "Midway he points down with one finger toward the bottom of the frame." if point else "",
+        f"He speaks natural everyday {tongue} with accurate lip sync and says exactly this: \"{safe_say(script, lang)}\"",
+        "He does not say any numbers. Natural movement, natural light, the background keeps moving a little. Sharp background, no blur.",
+        "No text, subtitles, numbers, logos or watermark on screen."])
+
+
 def video_prompt(script, avatar, seconds, lang, notes="", look=None, point=True):
+    if (look or {}).get("plain", 0) >= 2:
+        return plain_prompt(script, seconds, lang, point)
     script = safe_say(script, lang)
     tongue = "Cebuano (Bisaya) exactly as a man born in Cebu City speaks it: fast street rhythm, short clean vowels, crisp consonants, rising energy at the end of each sentence. Never Tagalog intonation, never a foreign or English accent" if lang == "bisaya" else "Tagalog, everyday conversational"
     name, see = ([x.strip() for x in (look or {}).get("place", "").split("|")] + ["", ""])[:2]

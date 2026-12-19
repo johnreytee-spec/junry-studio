@@ -946,15 +946,20 @@ def test_runner_reopens_its_own_chrome_and_never_swaps_browser(tmp_path, monkeyp
 
 
 def test_flow_refusal_retries_with_a_plain_video_prompt(m):
-    """When Flow says a video prompt may break its rules, the next try drops the show-off extras and keeps the same picture."""
+    """When Flow says a video prompt may break its rules, the next try is plainer, the one after that basic, and the picture is kept."""
     W = m.worker
     look = {"place": "Il Corso | promenade | walking", "outfit": "blazer", "jewelry": ["gold watch"], "phone": "x", "flex": W.looks.OUT_STREET, "cash": ""}
     i = W.db.add(kind="script", status="waiting_pc", pc_step="video", look=json.dumps(look), still="s.jpg", still_ok=1, script="Boss!", lang="bisaya", tries=0)
     W.pc_failed(i, "Flow said: This generation might violate our policies.")
     v = W.db.video(i); lk = json.loads(v["look"])
-    assert v["status"] == "queued" and v["still_ok"] == 1 and "flex" not in lk and "phone" not in lk and lk["jewelry"] == ["gold watch"]
+    assert v["status"] == "queued" and v["still_ok"] == 1 and lk["plain"] == 1 and not any(k in lk for k in ("flex", "phone", "jewelry"))
     p = W.looks.video_prompt("Boss!", {"name": "x", "voice": ""}, 8, "bisaya", "", lk)
-    assert "car parked" not in p and "Around him" not in p
+    assert "car parked" not in p and "jewelry" not in p and "Il Corso" in p
     W.db.move(i, "queued", "waiting_pc", pc_step="video")
     W.pc_failed(i, "Flow said: This generation might violate our policies.")
-    assert W.db.video(i)["status"] == "waiting_pc"  # plain already: ordinary retry, no second rewrite
+    lk = json.loads(W.db.video(i)["look"]); assert lk["plain"] == 2
+    p = W.looks.video_prompt("Boss!", {"name": "x", "voice": ""}, 8, "bisaya", "", lk)
+    assert len(p) < 900 and "Boss!" in p and "Il Corso" not in p
+    W.db.move(i, "queued", "waiting_pc", pc_step="video")
+    W.pc_failed(i, "Flow said: This generation might violate our policies.")
+    assert W.db.video(i)["status"] == "waiting_pc"  # basic already: the usual retries, then it stops
