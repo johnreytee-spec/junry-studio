@@ -1,0 +1,19 @@
+# Friend copy 5 of Junry Studio: its own address, password, face, settings and videos.
+# Hostinger Docker Manager, behind the existing Traefik project.
+services:
+  app:
+    build: https://github.com/johnreytee-spec/junry-studio.git#main
+    pull_policy: build
+    restart: unless-stopped
+    environment:
+      COOKIE_SECURE: "1"
+    volumes:
+      - data:/data
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.studio5.rule=Host(`studio5.srv2162967.hstgr.cloud`)
+      - traefik.http.routers.studio5.entrypoints=websecure
+      - traefik.http.routers.studio5.tls.certresolver=letsencrypt
+      - traefik.http.services.studio5.loadbalancer.server.port=8091
+volumes:
+  data:
