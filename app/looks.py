@@ -262,11 +262,15 @@ CLEAN = {"bisaya": ["Maayong adlaw, mga boss! Naa tay bag-ong guide karon. Ania 
                      "Mga boss, eto na ang guide natin ngayon. Basahin lang sa ibaba. Huwag kalimutang i-share sa barkada!"]}
 
 
-def clean_say(script, lang, n):
-    """Rewritten words after a refusal: a clean line, plus any numbers he has to say."""
+def clean_say(script, lang, n, point=True):
+    """Rewritten words after a refusal: a clean line, plus the numbers when he has to say them."""
     tongue = "bisaya" if lang == "bisaya" else "tagalog"
-    nums = [x.strip(" ,") + "." for x in re.findall(r"\b\d\s*D\s*:?\s*\d[\d ,\-]*", script or "", re.I)]
-    return " ".join([CLEAN[tongue][(n - 1) % len(CLEAN[tongue])]] + nums)
+    line = CLEAN[tongue][(n - 1) % len(CLEAN[tongue])]
+    if point:
+        return line
+    parts = re.split(r"(?<=[.!?])\s+", (script or "").strip())  # opening line, the numbers, closing line: keep only the numbers
+    nums = [p for p in parts[1:-1] if not RISKY.search(p)] or parts[1:-1]
+    return " ".join([line.split("!")[0] + "!"] + nums + [line.rsplit(".", 1)[-1].strip() or "Good luck, mga boss!"])
 
 
 SHARP = "Deep focus like a phone camera: the background is sharp and detailed, no blur, no bokeh, no portrait mode."
@@ -312,7 +316,7 @@ def plain_prompt(script, seconds, lang, point=True):
 
 def video_prompt(script, avatar, seconds, lang, notes="", look=None, point=True):
     if (look or {}).get("clean"):  # Flow refused the words before: say a rewritten, plain line instead
-        script = clean_say(script, lang, look["clean"])
+        script = clean_say(script, lang, look["clean"], point)
     if (look or {}).get("plain", 0) >= 2:
         return plain_prompt(script, seconds, lang, point)
     script = safe_say(script, lang)

@@ -982,3 +982,13 @@ def test_scripts_never_invite_to_join_or_bet(m):
     assert not w.good("Mga boss, sa ganahan mosabay, sabay lang ta. Good luck!")
     said = m.worker.looks.safe_say("Mga boss, naa na ang guide. Sa ganahan mosabay ani, sabay lang. Tan-awa sa ubos!")
     assert "sabay" not in said and "guide" in said
+
+
+def test_clean_rewrite_keeps_spoken_numbers_and_autopilot_closes_clean(m):
+    """After a refusal with numbers spoken, the numbers stay; autopilot lines never talk about luck or playing."""
+    L = m.worker.looks
+    said = L.clean_say("Oy boss, naa na ang guide! Para sa alas nuwebe, tres: uno, dos, tres. Unta suwertehon ta!", "bisaya", 1, point=False)
+    assert "uno, dos, tres" in said and "suwerte" not in said and said.startswith("Maayong adlaw")
+    assert L.clean_say("x", "bisaya", 1) == L.CLEAN["bisaya"][0]
+    import app.lotto as lo
+    assert not [c for t in lo.TALK.values() for c in t["close"] + t["open"] if L.RISKY.search(c) or re.search(r"laro|banat", c, re.I)]

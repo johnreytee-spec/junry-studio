@@ -72,11 +72,11 @@ TALK = {
     "bisaya": dict(
         hours={14: "alas dos sa hapon", 17: "alas singko sa hapon", 21: "alas nuwebe sa gabii"}, also="Ug",
         open=("Oy boss, naa na ang guide!", "Maayong adlaw, mga boss!", "Andam na mo, mga boss?", "Guide hearing ta karon, boss!"),
-        close=("Banati, boss!", "Good luck, mga boss!", "Unta suwertehon ta!")),
+        close=("Kita-kits sunod, boss!", "Good luck, mga boss!", "Tan-awa sa ubos, boss!")),
     "tagalog": dict(
         hours=HOURS, also="At",
         open=("Boss, eto na ang guide!", "Magandang araw, mga boss!", "Handa na ba kayo, mga boss?", "Hint of the day, boss!"),
-        close=("Good luck, mga boss!", "Sana suwertehin tayo!", "Laro lang, boss!"))}
+        close=("Good luck, mga boss!", "Tingnan sa ibaba, boss!", "Kita-kits ulit, boss!"))}
 
 
 def script(draw, picks, style, lang="bisaya"):
