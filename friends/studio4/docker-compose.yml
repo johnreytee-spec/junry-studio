@@ -1,9 +1,9 @@
-# Friend copy 4 of Junry Studio: its own address, password, face, settings and videos.
-# Hostinger Docker Manager, behind the existing Traefik project.
+# Friend copy 4 of Junry Studio, as deployed with hPanel "Compose manually" (project name studio4).
+# It runs the image the main junry-studio project builds, so after each main deploy press Update on studio4 too.
 services:
   app:
-    build: https://github.com/johnreytee-spec/junry-studio.git#main
-    pull_policy: build
+    image: junry-studio-app:latest
+    pull_policy: never
     restart: unless-stopped
     environment:
       COOKIE_SECURE: "1"
