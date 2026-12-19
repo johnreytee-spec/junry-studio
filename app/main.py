@@ -759,6 +759,15 @@ def save_settings(part):
         if f.get("delete"):
             music.remove(f["delete"])
             return back("Track deleted.", to="/videos#music")
+        links = [x for x in f.getlist("link") if x.strip()][:20]
+        if links:
+            names, good, bad = f.getlist("link_name"), [], []
+            for k, x in enumerate(links):
+                try:
+                    good.append(music.add_link(x, names[k] if k < len(names) else ""))
+                except EngineError as e:
+                    bad.append(str(e))
+            return back(" ".join(([f"Added {len(good)} {'track' if len(good) == 1 else 'tracks'}."] if good else []) + bad[:3]), "bad" if bad else "ok", to="/videos#music")
         up = [x for x in request.files.getlist("songs") if x.filename][:20]
         if up:
             good, bad = [], []

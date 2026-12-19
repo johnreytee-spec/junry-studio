@@ -802,3 +802,18 @@ def test_a_bad_take_is_made_again_once_by_itself(m):
     open(os.path.join(m.db.MEDIA, "t2.mp4"), "wb").write(S["mp4"])
     m.worker.pc_done(i, "video", "t2.mp4"); v = m.db.video(i)
     assert v["status"] == "review" and "Made again once by itself" in v["edit_note"] and len(calls) == 2  # never more than one new take
+
+
+def test_music_from_a_link(m, monkeypatch):
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    import requests, tempfile
+    p = tempfile.mktemp(suffix=".mp3"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=f=500:d=12", p], check=True)
+    class R:
+        def raise_for_status(self): pass
+        def iter_content(self, n): yield open(p, "rb").read()
+    monkeypatch.setattr(requests, "get", lambda *a, **k: R())
+    r = c.post("/settings/music", data={"csrf": t, "link": "https://lookaside.facebook.com/sound/download/?audio_resource_id=1", "link_name": "Sale Or Sale"}, follow_redirects=True).data.decode()
+    assert "Added 1 track." in r and m.db.jget("music")[-1]["name"] == "Sale Or Sale"
+    r = c.post("/settings/music", data={"csrf": t, "link": "https://evil.example.com/a.mp3"}, follow_redirects=True).data.decode()
+    assert "Use a download link" in r and len(m.db.jget("music")) == 1

@@ -77,3 +77,36 @@ def remove(i):
         if t["id"] == i and os.path.exists(os.path.join(db.MEDIA, t["file"])):
             os.remove(os.path.join(db.MEDIA, t["file"]))
     db.put("music", json.dumps([t for t in got if t["id"] != i]))
+
+
+class _Got:
+    """A downloaded file that looks like an upload to add()."""
+    def __init__(self, data, filename):
+        self.data, self.filename = data, filename
+
+    def save(self, p):
+        with open(p, "wb") as f:
+            f.write(self.data)
+
+
+ALLOWED = ("lookaside.facebook.com", "www.facebook.com", "cdn.pixabay.com")
+
+
+def add_link(url, name=""):
+    """Saves a free track from Meta Sound Collection or Pixabay by its download link. Returns its name."""
+    import requests
+    from urllib.parse import urlparse
+    u = urlparse(url.strip())
+    if u.scheme != "https" or u.hostname not in ALLOWED:
+        raise EngineError("Use a download link from Meta Sound Collection or Pixabay.")
+    try:
+        r = requests.get(url.strip(), timeout=60, stream=True, headers={"User-Agent": "Mozilla/5.0"})
+        r.raise_for_status()
+        data = b""
+        for chunk in r.iter_content(1 << 16):
+            data += chunk
+            if len(data) > 40 << 20:
+                raise EngineError("That file is too big.")
+    except requests.RequestException:
+        raise EngineError("That link could not be downloaded.")
+    return add(_Got(data, (name.strip() or "Track")[:50] + ".mp3"))
