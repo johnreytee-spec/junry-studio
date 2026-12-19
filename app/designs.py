@@ -1295,16 +1295,137 @@ def viral(j, y):
     return im
 
 
+# ---------- feed-safe templates: big face on top, everything that matters between y 300 and 1480 ----------
+# Facebook covers the bottom of a Reel (likes, caption, buttons) and the newsfeed crops a Reel to 4:5, so the
+# headline, numbers and date all sit in the band both of them leave visible.
+
+def shadow_bottom(im, h=980, strength=215):
+    stamp(im, grad(W, h, ((0, (0, 0, 0)), (1, (strength, strength, strength)))).convert("L"), (0, H - h), (0, 0, 0))
+
+
+def outlined(s, c, t):
+    """Bare number: white, thick black outline, colored drop. Reads on any background."""
+    im = Image.new("RGBA", (s, s))
+    f = fitted(t, "Anton", int(s * .98), s * .96)
+    b = f.getbbox(t, anchor="ls")
+    y = s / 2 - (b[1] + b[3]) / 2
+    x = s / 2 - (b[0] + b[2]) / 2 + f.getlength(t) / 2
+    text(im, y, t, f, WHITE, x=x, line=max(5, s // 16), lc=(0, 0, 0), drop=max(6, s // 18), dc=shade(c, -.1))
+    return im
+
+
+def newsbox(s, c, t):
+    """TV graphics box: white, a colored strip, a black number."""
+    im = Image.new("RGBA", (s, s))
+    stamp(im, rr(s, s, s * .08), (0, 0), (18, 18, 22))
+    e = max(4, s // 28)
+    stamp(im, rr(s - 2 * e, s - 2 * e, s * .06), (e, e), WHITE)
+    stamp(im, Image.new("L", (s - 2 * e, max(6, s // 11)), 255), (e, s - e - max(6, s // 11)), c)
+    _num(im, s, t, "Anton", .66, (18, 18, 22), dy=-s * .03)
+    return im
+
+
+def handwritten(s, c, t):
+    """Marker ink, like numbers written on a note."""
+    im = Image.new("RGBA", (s, s))
+    _num(im, s, t, "Marker", .8, shade(c, -.45) if lum(c) > 90 else c)
+    return im
+
+
+def bold(j, y):
+    """The caption look that leads Reels now: huge white words with a black outline, one accent row."""
+    im = Image.new("RGBA", (W, H))
+    shadow_bottom(im)
+    accent = (255, 222, 0)
+    lines = [x for x in (j.a, j.b) if x]
+    def words(lay):
+        yy = 905 if len(lines) > 1 else 990
+        for k, t in enumerate(lines):
+            f = fitted(t, "Anton", 140, 980)
+            text(lay, yy, t, f, accent if k == len(lines) - 1 else WHITE, line=13, lc=(0, 0, 0), drop=9, dc=(0, 0, 0))
+            yy += int(f.size * 1.0) + 6
+    lift(im, words)
+    j.body(im, 1090, 1395, outlined, "Anton", WHITE, gap=22, room=960, shadow=0, biggest=160, textkw=dict(line=10))
+    plate(im, j, 1405, (0, 0, 0), WHITE, size=40, shadow=0)
+    return im
+
+
+def breaking(j, y):
+    """TV news lower third: a red tag that blinks, a white headline bar and a ticker."""
+    im = Image.new("RGBA", (W, H))
+    shadow_bottom(im, 900, 200)
+    red, navy = (214, 18, 32), (14, 28, 74)
+    tag = "BAGONG HINT"
+    ft = font("Anton", 58)
+    tw = int(ft.getlength(tag)) + 110
+    def tagbox(lay):
+        panel(lay, (40, 830, 40 + tw, 920), 6, red, shadow=.35, drop=6, blur=10)
+        text(lay, 898, tag, ft, WHITE, x=40 + tw / 2 + 20)
+    lift(im, tagbox, "slide", frm=900)
+    dot = Image.new("RGBA", (40, 40))
+    stamp(dot, _disc(26), (7, 7), WHITE)
+    place(im, dot, 52, 855, "blink")
+    lines = [x for x in (j.a, j.b) if x]
+    f = min((fitted(t, "Anton", 84, 940) for t in lines), key=lambda f: f.size)
+    h = int(len(lines) * f.size * 1.08) + 40
+    def bar(lay):
+        panel(lay, (40, 920, W - 40, 920 + h), 4, WHITE, shadow=.4, drop=8, blur=14)
+        stamp(lay, Image.new("L", (14, h), 255), (40, 920), red)
+        for k, t in enumerate(lines):
+            text(lay, int(920 + 20 + f.size * (.9 + 1.08 * k)), t, f, (16, 16, 20), x=80, anchor="l")
+    lift(im, bar, "slide", frm=-900)
+    top = 920 + h + 34
+    j.body(im, top, 1392, newsbox, "Anton", WHITE, gap=12, room=980, shadow=.35, biggest=150, textkw=dict(line=8))
+    plate(im, j, 1405, navy, WHITE, size=38, r=6, shadow=.3)
+    return im
+
+
+def notes(j, y):
+    """A phone note, the way people share tips: headline in bold, numbers in marker."""
+    im = Image.new("RGBA", (W, H))
+    shadow_bottom(im, 820, 150)
+    def card(lay):
+        panel(lay, (70, 900, W - 70, 1475), 44, (255, 253, 245), shadow=.45, drop=16, blur=24)
+        stamp(lay, rr(W - 140, 96, 44), (70, 900), (255, 204, 0))
+        stamp(lay, Image.new("L", (W - 140, 48), 255), (70, 948), (255, 204, 0))
+        fh = font("Montserrat", 40)
+        text(lay, 965, "‹ Notes", fh, (120, 84, 0), x=118, anchor="l")
+        lines = [x for x in (j.a, j.b) if x]
+        f = min((fitted(t, "Montserrat", 70, 860) for t in lines), key=lambda f: f.size)
+        for k, t in enumerate(lines):
+            text(lay, int(1062 + f.size * 1.12 * k), t, f, (20, 20, 24), x=118, anchor="l")
+        for k in range(4):
+            yy = 1190 + k * 70
+            stamp(lay, Image.new("L", (W - 236, 3), 255), (118, yy), (226, 222, 205))
+    lift(im, card, "rise", amp=6)
+    j.body(im, 1160, 1400, handwritten, "Marker", (20, 20, 24), gap=6, room=880, shadow=0, biggest=150, colors=[(28, 60, 160), (200, 30, 40)])
+    plate(im, j, 1412, (20, 20, 24), WHITE, size=36, shadow=.2)
+    return im
+
+
+def giant(j, y):
+    """Only the numbers, as big as they can be: the numbers are the hook."""
+    im = Image.new("RGBA", (W, H))
+    shadow_bottom(im, 1000, 225)
+    f = fitted(j.one, "Montserrat", 56, 900)
+    w = int(f.getlength(j.one)) + 80
+    lift(im, lambda lay: (panel(lay, (540 - w / 2, 880, 540 + w / 2, 980), 50, (255, 222, 0), shadow=.4, drop=8, blur=12), text(lay, 950, j.one, f, (16, 16, 20))))
+    j.body(im, 1005, 1385, outlined, "Anton", WHITE, gap=20, room=1000, shadow=0, biggest=230, apart=44, textkw=dict(line=12))
+    plate(im, j, 1400, WHITE, (16, 16, 20), size=40, shadow=.3)
+    return im
+
+
 # id: (name, wide clip?, top of the clip, painter). "sample" and "red" are the two original looks, drawn in lotto.py.
 ALL = {"sample": ("Classic", True, 500, None), "red": ("Classic full", False, 0, None),
-       "luxe": ("Gold luxe", True, 520, luxe), "jackpot": ("Jackpot", True, 560, jackpot), "neon": ("Neon night", True, 520, neon), "ticket": ("Lucky ticket", True, 510, ticket),
-       "news": ("Big news", True, 510, headline_news), "comic": ("Comic pop", True, 560, comic), "fiesta": ("Fiesta", True, 540, fiesta), "pasko": ("Pasko", True, 545, pasko),
-       "royal": ("Royal frame", False, 0, royal), "glass": ("Clean glass", False, 0, glass), "ribbon": ("Ribbon", False, 0, ribbon), "score": ("Scoreboard", False, 0, scoreboard),
-       "neonfull": ("Neon frame", False, 0, lambda j, y: neon(j, y, True)), "ticketfull": ("Ticket stub", False, 0, lambda j, y: ticket(j, y, True)),
+       "ticket": ("Lucky ticket", True, 510, ticket), "news": ("Big news", True, 510, headline_news), "fiesta": ("Fiesta", True, 540, fiesta), "pasko": ("Pasko", True, 545, pasko),
+       "ribbon": ("Ribbon", False, 0, ribbon),
        "mega": ("Mega numbers", True, 430, mega), "alert": ("Red alert", True, 545, alert), "fire": ("On fire", True, 500, fire), "money": ("Gold rain", True, 520, money), "chat": ("Boss chat", True, 520, chat),
-       "slot": ("Slot machine", True, 530, slot), "scratch": ("Scratch card", True, 510, scratch), "galaxy": ("Galaxy", True, 520, galaxy), "retro": ("Retro sunset", True, 530, retro), "board": ("Chalkboard", True, 510, board),
+       "slot": ("Slot machine", True, 530, slot),
        "viral": ("Viral caption", False, 0, viral), "firefull": ("Fire full", False, 0, lambda j, y: fire(j, y, True)), "moneyfull": ("Gold rain full", False, 0, lambda j, y: money(j, y, True)),
-       "chatfull": ("Boss chat full", False, 0, lambda j, y: chat(j, y, True))}
+       "chatfull": ("Boss chat full", False, 0, lambda j, y: chat(j, y, True)),
+       "bold": ("Bold caption", False, 0, bold), "breaking": ("Breaking news", False, 0, breaking), "notes": ("Phone notes", False, 0, notes), "giant": ("Giant numbers", False, 0, giant)}
+# Taken out on Dec 19, 2026: hard to read in the newsfeed (thin or dim numbers, small text, busy). Old videos that used them get Classic.
+RETIRED = ("luxe", "neon", "galaxy", "scratch", "comic", "jackpot", "board", "retro", "royal", "glass", "neonfull", "ticketfull", "score", "jackpot")
 SEASONAL = {"pasko": 12}  # left out of the automatic rotation in other months
 
 
@@ -1353,5 +1474,5 @@ def render(i, path, bar, picks, hook, theme="blue/rays", say=""):
     im.save(path, compress_level=1)
 
 
-_first = ("mega", "fire", "money", "slot", "chat", "viral", "alert", "jackpot", "comic", "scratch", "neon", "galaxy")  # the loudest ones lead the gallery
+_first = ("bold", "breaking", "giant", "notes", "viral", "firefull", "moneyfull", "chatfull", "ribbon", "mega", "fire", "money", "chat")  # the newsfeed-safe ones lead the gallery
 ALL = {k: ALL[k] for k in (*_first, *(k for k in ALL if k not in _first))}
