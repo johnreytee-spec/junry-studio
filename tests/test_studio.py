@@ -992,3 +992,13 @@ def test_clean_rewrite_keeps_spoken_numbers_and_autopilot_closes_clean(m):
     assert L.clean_say("x", "bisaya", 1) == L.CLEAN["bisaya"][0]
     import app.lotto as lo
     assert not [c for t in lo.TALK.values() for c in t["close"] + t["open"] if L.RISKY.search(c) or re.search(r"laro|banat", c, re.I)]
+
+
+def test_videos_play_on_phones(tmp_path):
+    """Phones refuse H.264 above level 5.2: a finished video made that way is re-encoded to 4.2 once, and left alone after."""
+    import app.lotto as lo
+    p = str(tmp_path / "v.mp4")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=360x640:d=1", "-c:v", "libx264", "-level:v", "6.2", "-pix_fmt", "yuv420p", p], check=True)
+    assert lo.playable(p) is True and lo.playable(p) is False
+    lv = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=level", "-of", "csv=p=0", p], capture_output=True, text=True).stdout.strip()
+    assert int(lv) <= 42 and "4.2" in lo.PLAYABLE

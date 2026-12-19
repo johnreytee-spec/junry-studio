@@ -739,6 +739,14 @@ def drop_files(v):
     db.run("UPDATE videos SET file='',raw='',src='',still='' WHERE id=?", v["id"])
 
 
+def fix_playback():
+    """Once at start: finished videos made before the fix get re-encoded so phones can play them."""
+    for v in db.rows("SELECT id,file FROM videos WHERE file!='' AND status IN ('review','approved','scheduled','posted') ORDER BY id DESC LIMIT 60"):
+        p = engines.path(v["file"])
+        if os.path.exists(p) and lotto.playable(p):
+            log.info("re-encoded #%s so phones can play it", v["id"])
+
+
 def loop(step, every):
     while True:
         try:

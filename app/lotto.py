@@ -486,6 +486,26 @@ def tighten(src, keep=(), least=5.0):
     return parts or [(0, dur)]
 
 
+# Phones (iPhone, Android, the Facebook app) refuse H.264 above level 5.2; x264 picked 6.2 for these, so the videos would not play.
+PLAYABLE = ["-pix_fmt", "yuv420p", "-profile:v", "high", "-level:v", "4.2", "-maxrate", "14M", "-bufsize", "28M", "-tag:v", "avc1"]
+
+
+def playable(path):
+    """Re-encodes a finished video that phones cannot play (H.264 level above 5.2). True when it changed it."""
+    try:
+        lv = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=level", "-of", "csv=p=0", path],
+                            capture_output=True, text=True, timeout=30).stdout.strip()
+        if not lv.isdigit() or int(lv) <= 52:
+            return False
+        tmp = path + ".fix.mp4"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-map", "0", "-c:v", "libx264", "-preset", "medium", "-crf", "18", *PLAYABLE,
+                        "-c:a", "copy", "-movflags", "+faststart", tmp], check=True, timeout=600)
+        os.replace(tmp, path)
+        return True
+    except (subprocess.SubprocessError, OSError):
+        return False
+
+
 def run(cmd, total, on=None):
     """ffmpeg, reporting how much of the video is written."""
     import tempfile, threading
@@ -562,7 +582,7 @@ def burn(src, out, draw, picks, hook="", layout="red", edit=None, theme="red", s
         maps += ["-map", "[a]", "-c:a", "aac", "-b:a", "160k"]
     try:
         run(["ffmpeg", "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats", "-i", src, *[x for f in files_in for x in ("-i", f)], "-filter_complex", fc, *maps, "-c:v", "libx264", "-preset", "ultrafast" if small else "slow", "-crf", "24" if small else "17",
-                        "-movflags", "+faststart", out], total, on)
+                        *PLAYABLE, "-movflags", "+faststart", out], total, on)
     finally:
         for f in files:
             os.remove(f)

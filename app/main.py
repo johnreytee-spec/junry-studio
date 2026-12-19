@@ -887,7 +887,7 @@ def start():
     if needs_setup():
         logging.info("SETUP CODE: %s", db.get("setup_code"))
     worker.recover()
-    for t in (lambda: worker.loop(worker.step_make, 2), lambda: worker.loop(worker.step_publish, 5), telegram.loop):
+    for t in (lambda: worker.loop(worker.step_make, 2), lambda: worker.loop(worker.step_publish, 5), telegram.loop, worker.fix_playback):
         threading.Thread(target=t, daemon=True).start()
     from waitress import serve
     serve(app, host="0.0.0.0", port=int(os.environ.get("PORT", "8091")), threads=8)
