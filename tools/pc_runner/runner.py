@@ -266,6 +266,8 @@ class Flow:
     def generate(self, video):
         p = self.p
         p.evaluate("""() => document.querySelectorAll('button[aria-label="Trash batch"]').forEach(b => b.dataset.jrOld = '1')""")
+        # Flow's library view (Dec 2026): every picture or video has its own id. A new id after Generate is this job's result.
+        before = p.evaluate("""() => [...document.querySelectorAll('[data-media-id]')].map(e => e.dataset.mediaId)""")
         fails = lambda: p.evaluate(r"""() => (document.querySelector('main')?.innerText.match(/(^|\n)Failed\n[^\n]*/g) || [])""")
         failed_before = len(fails())
         p.locator(GO).click()
@@ -273,7 +275,20 @@ class Flow:
         t, limit = time.time(), 900 if video else 300
         while time.time() - t < limit:
             time.sleep(5)
-            st = p.evaluate("""(video) => {
+            st = p.evaluate("""([video, before]) => {
+                const old = new Set(before);
+                const tiles = [...document.querySelectorAll('[data-media-id]')].filter(e => !old.has(e.dataset.mediaId))
+                    .map(e => ({e, box: e.closest('flow-grid-tile-container') || e.closest('[role=group]') || e.parentElement}))
+                    .filter(t => !/^jr\\d+/.test(t.box.getAttribute('aria-label') || '') && !/Uploaded/i.test(t.box.innerText || ''));
+                if (tiles.length) {
+                    const t = tiles.sort((a, b) => a.e.getBoundingClientRect().y - b.e.getBoundingClientRect().y)[0];
+                    document.querySelectorAll('[data-jr-row]').forEach(e => delete e.dataset.jrRow);
+                    t.box.dataset.jrRow = '1';
+                    const m = t.e;
+                    const done = m.tagName === 'IMG' ? (m.naturalWidth > 0 && /\\/asb\\//.test(m.currentSrc || m.src)) : m.tagName === 'VIDEO' ? !!(m.currentSrc || m.src || m.querySelector('source')) : !!m.querySelector('img,video');
+                    const text = t.box.innerText || '';
+                    return {state: /(^|\\s)\\d{1,2}%(\\s|$)/.test(text) ? 'busy' : done ? 'ready' : 'wait', text: text.slice(0, 300)};
+                }
                 const h = [...document.querySelectorAll('button[aria-label="Trash batch"]')].filter(b => !b.dataset.jrOld)
                     .sort((a, b) => a.getBoundingClientRect().y - b.getBoundingClientRect().y)[0];
                 if (!h) return {state: 'none', text: [...document.querySelectorAll('[role=alert],[role=status]')].map(e => e.innerText).join(' ').slice(0, 300)};
@@ -293,7 +308,7 @@ class Flow:
                 const pic = [...row.querySelectorAll('img')].some(i => /\\/asb\\//.test(i.currentSrc || i.src) && i.naturalWidth > 0 && i.getBoundingClientRect().width > 120);
                 const ready = pic || [...row.querySelectorAll('video')].some(v => v.currentSrc || v.src || v.querySelector('source'));
                 return {state: /(^|\\s)\\d{1,2}%(\\s|$)/.test(text) ? 'busy' : ready ? 'ready' : 'wait', text: text.slice(0, 300)};
-            }""", video)
+            }""", [video, before])
             if st["state"] == "ready":
                 return
             f = fails()
@@ -301,7 +316,25 @@ class Flow:
                 raise Problem("Flow said: " + " ".join(f[0].split()[1:])[:250])
             if st["state"] in ("wait", "none") and BAD_WORDS.search(st["text"] or "") and time.time() - t > 15:
                 raise Problem("Flow said: " + " ".join(st["text"].split())[:250])
+        self.dump("timeout")
         raise Problem(f"Flow did not finish within {limit // 60} minutes.")
+
+    def dump(self, why):
+        """Keeps a copy of the Flow page when something unexpected happens, so the cause can be found."""
+        try:
+            stem = os.path.join(WORK, f"flow-{why}-{time.strftime('%Y%m%d-%H%M%S')}")
+            with open(stem + ".html", "w", encoding="utf-8") as f:
+                f.write(self.p.content())
+            self.p.screenshot(path=stem + ".png", full_page=False)
+            info = self.p.evaluate("""() => ({
+                buttons: [...new Set([...document.querySelectorAll('button[aria-label]')].map(b => b.getAttribute('aria-label')))].slice(0, 80),
+                imgs: [...document.querySelectorAll('img')].map(i => ({src: (i.currentSrc || i.src).slice(0, 120), w: Math.round(i.getBoundingClientRect().width)})).filter(i => i.w > 60).slice(0, 20),
+                videos: document.querySelectorAll('video').length})""")
+            with open(stem + ".json", "w", encoding="utf-8") as f:
+                json.dump(info, f, indent=1)
+            log("Saved a copy of the Flow page:", os.path.basename(stem))
+        except Exception as e:
+            log("Could not save the Flow page:", e)
 
     def save(self, dest_stem, video):
         p = self.p
