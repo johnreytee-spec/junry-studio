@@ -1,5 +1,5 @@
 # Friend copy 1 of Junry Studio, as deployed with hPanel "Compose manually" (project name studio1).
-# It runs the image the main junry-studio project builds, so after each main deploy press Update on studio1 too.
+# It runs the image the main junry-studio project builds, so after each main deploy open it with Manage and press Deploy.
 services:
   app:
     image: junry-studio-app:latest
