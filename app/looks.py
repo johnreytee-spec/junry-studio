@@ -253,6 +253,22 @@ FILL = {"bisaya": ["Ania ra sa ubos, tan-awa ninyo.", "Ayaw kalimti i-share sa b
         "tagalog": ["Nandito sa ibaba, tingnan niyo.", "Huwag kalimutang i-share sa barkada, boss!"]}
 
 
+# Plain, family-safe words used when Flow refused a video: no betting, joining-in, money, luck or double meanings.
+CLEAN = {"bisaya": ["Maayong adlaw, mga boss! Naa tay bag-ong guide karon. Ania ra sa ubos, tan-awa ninyo. Kita-kits sunod!",
+                    "Kumusta, mga boss! Bag-o na pud atong guide karong adlawa. Tan-awa sa ubos, ha. Salamat sa pag-tan-aw!",
+                    "Mga boss, ania na atong guide karon. Basaha lang sa ubos. Ayaw kalimti i-share sa barkada!"],
+         "tagalog": ["Magandang araw, mga boss! May bago tayong guide ngayon. Nandito sa ibaba, tingnan niyo. Kita-kits ulit!",
+                     "Kumusta, mga boss! Bago na naman ang guide natin ngayon. Tingnan sa ibaba, ha. Salamat sa panonood!",
+                     "Mga boss, eto na ang guide natin ngayon. Basahin lang sa ibaba. Huwag kalimutang i-share sa barkada!"]}
+
+
+def clean_say(script, lang, n):
+    """Rewritten words after a refusal: a clean line, plus any numbers he has to say."""
+    tongue = "bisaya" if lang == "bisaya" else "tagalog"
+    nums = [x.strip(" ,") + "." for x in re.findall(r"\b\d\s*D\s*:?\s*\d[\d ,\-]*", script or "", re.I)]
+    return " ".join([CLEAN[tongue][(n - 1) % len(CLEAN[tongue])]] + nums)
+
+
 SHARP = "Deep focus like a phone camera: the background is sharp and detailed, no blur, no bokeh, no portrait mode."
 
 
@@ -295,6 +311,8 @@ def plain_prompt(script, seconds, lang, point=True):
 
 
 def video_prompt(script, avatar, seconds, lang, notes="", look=None, point=True):
+    if (look or {}).get("clean"):  # Flow refused the words before: say a rewritten, plain line instead
+        script = clean_say(script, lang, look["clean"])
     if (look or {}).get("plain", 0) >= 2:
         return plain_prompt(script, seconds, lang, point)
     script = safe_say(script, lang)

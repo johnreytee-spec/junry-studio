@@ -957,14 +957,19 @@ def test_flow_refusal_retries_with_a_plain_video_prompt(m):
     assert "car parked" not in p and "jewelry" not in p and "Il Corso" in p
     W.db.move(i, "queued", "waiting_pc", pc_step="video")
     W.pc_failed(i, "Flow said: This generation might violate our policies.")
-    lk = json.loads(W.db.video(i)["look"]); assert lk["plain"] == 2
+    lk = json.loads(W.db.video(i)["look"]); assert lk["plain"] == 2 and lk["clean"] == 2
     p = W.looks.video_prompt("Boss!", {"name": "x", "voice": ""}, 8, "bisaya", "", lk)
-    assert len(p) < 900 and "Boss!" in p and "Il Corso" not in p
+    assert len(p) < 900 and "Boss!" not in p and "Il Corso" not in p  # his words were rewritten to a clean line
+    assert "sabay" not in W.looks.video_prompt("Sa ganahan mosabay, sabay lang! 3D: 1-2-3", {"name": "x", "voice": ""}, 8, "bisaya", "", lk)
     W.db.move(i, "queued", "waiting_pc", pc_step="video")
     W.pc_failed(i, "Flow said: This generation might violate our policies.")
     v = W.db.video(i); lk = json.loads(v["look"])  # the basic words were refused too: it is the picture, so a plain new one is made
     assert v["status"] == "queued" and v["still_ok"] == 0 and v["still"] == "" and lk["plain"] == 3
     assert "No other people anywhere" in W.looks.still_prompt(lk, 1, wide=False)
-    W.db.move(i, "queued", "waiting_pc", pc_step="video", still="t.jpg", still_ok=1)
+    for n in range(4, 6):  # more clean lines on the new picture, each a fresh prompt
+        W.db.move(i, "queued", "waiting_pc", pc_step="video", still="t.jpg", still_ok=1)
+        W.pc_failed(i, "Flow said: This generation might violate our policies.")
+        assert W.db.video(i)["status"] == "queued" and json.loads(W.db.video(i)["look"])["clean"] == n
+    W.db.move(i, "queued", "waiting_pc", pc_step="video")
     W.pc_failed(i, "Flow said: This generation might violate our policies.")
     assert W.db.video(i)["status"] == "waiting_pc"  # everything tried: the usual retries, then it stops

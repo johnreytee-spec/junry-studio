@@ -551,17 +551,22 @@ def pc_failed(i, msg):
     if v["pc_step"] == "video" and re.search(r"violate|policy|policies", msg, re.I):
         look = json.loads(v["look"] or "{}")  # Flow refused the words: step down to a plainer prompt, then to a basic one
         level = int(look.get("plain", 0))
+        look["clean"] = int(look.get("clean", 0)) + 1  # every refusal: rewrite what he says with plain, clean words
         if level == 2:  # even the basic words were refused: it is the picture, so make a plain new one (pictures cost nothing)
             look["plain"] = 3
             db.move(i, "waiting_pc", "queued", look=json.dumps(look), tries=0, pc_step="", pc_claimed=0, still="", still_ok=0, raw="",
-                    error="Flow refused to animate this picture. Making a plain new picture, then the video.")
+                    error="Flow refused it again. Rewrote his words and making a plain new picture, then the video.")
             return
         if level < 2:
             for k in looks.EXTRAS + ("jewelry",):
                 look.pop(k, None)
             look["plain"] = level + 1
             db.move(i, "waiting_pc", "queued", look=json.dumps(look), tries=0, pc_step="", pc_claimed=0,
-                    error="Flow refused the video prompt. Trying again with a " + ("plainer" if level == 0 else "basic") + " one.")
+                    error="Flow refused the video. Rewrote his words to plain, clean lines and trying again with a " + ("plainer" if level == 0 else "basic") + " prompt.")
+            return
+        if look["clean"] <= 5:  # a different clean line on the new picture (each refusal costs no credits)
+            db.move(i, "waiting_pc", "queued", look=json.dumps(look), tries=0, pc_step="", pc_claimed=0,
+                    error="Flow refused the video. Trying another plain, clean line.")
             return
     if v["tries"] < 2:  # Flow's filter often lets the same job through on another try
         db.upd(i, tries=v["tries"] + 1, pc_claimed=time.time() - PC_STALE + 120, error=msg)  # one more try in two minutes
