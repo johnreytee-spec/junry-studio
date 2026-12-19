@@ -501,28 +501,29 @@ def test_music(m, tmp_path, monkeypatch):
     W, D, L, M = m.worker, m.db, m.lotto, m.music; D.put("gemini_key", ""); D.put("running", 0); c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
     with c.session_transaction() as s: t = s["csrf"]
     up = lambda: (c.post("/script", data={"csrf": t, "mode": "flow", "script": "Guide boss! 729, 260", "clip": (io.BytesIO(S["mp4"]), "a.mp4")}, content_type="multipart/form-data"), W.step_make(), last(m))[2]
-    got = [up() for _ in range(4)]; assert all(v["status"] == "review" and "Music: " in v["edit_note"] for v in got), got[-1]["error"]; assert len({v["music"] for v in got}) == 4  # never the same track twice in a row
-    # his own song: saved once, intro skipped, used, can be switched off and deleted
-    song = str(tmp_path / "s.mp3"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=f=300:d=40", "-af", "volume='if(lt(t,15),0.02,1)':eval=frame", song], check=True)
     send = lambda b, n: (c.post("/settings/music", data={"csrf": t, "songs": (io.BytesIO(b), n)}, content_type="multipart/form-data"), c.get("/videos").data.decode())[1]
-    assert "could not be read" in send(b"nope", "x.mp3") and not D.jget("music"); assert "Added 1 track." in send(open(song, "rb").read(), "Trendy_song.mp3")
-    k = D.jget("music")[0]; assert k["name"] == "Trendy song" and 13 <= k["start"] <= 17
+    assert not M.tracks() and not up()["music"]  # no starter beats any more: no tracks, no music
+    tone = lambda f, d=20, q="": (subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"sine=f={f}:d={d}", *(["-af", q] if q else []), str(tmp_path / f"{f}.mp3")], check=True), open(tmp_path / f"{f}.mp3", "rb").read())[1]
+    for f, n in ((440, "Phonk_House.mp3"), (550, "Night_Phonk.mp3"), (660, "Amapiano.mp3"), (770, "Bouncy_Trap.mp3"), (880, "Funky.mp3"), (990, "Reggaeton.mp3")):
+        assert "Added 1 track." in send(tone(f), n)
+    got = [up() for _ in range(4)]; assert all(v["status"] == "review" and "Music: " in v["edit_note"] for v in got), got[-1]["error"]; assert len({v["music"] for v in got}) == 4  # never the same track twice in a row
+    # a song: saved once, intro skipped, used, can be switched off and deleted
+    assert "could not be read" in send(b"nope", "x.mp3")
+    assert "Added 1 track." in send(tone(300, 40, "volume='if(lt(t,15),0.02,1)':eval=frame"), "Trendy_song.mp3")
+    k = D.jget("music")[-1]; assert k["name"] == "Trendy song" and 13 <= k["start"] <= 17
     c.post("/settings/music", data={"csrf": t, "music_on": "on", "music_level": "loud", "use": [k["id"]]}); assert [x["id"] for x in M.tracks()] == [k["id"]] and up()["music"] == k["id"]
     # Astra chooses
-    c.post("/settings/music", data={"csrf": t, "music_on": "on", "music_level": "medium", "use": ["gold-lofi", "night-phonk", k["id"]]})
-    D.put("gpt_ok", 1); W.editor.BIN = fake_codex(tmp_path, monkeypatch, "ask=json.load(open(os.environ['FAKE_LOG']+'.cx'))[1]; import re\nn=int(re.search(r'(\\d+): Night phonk',ask)[1])\njson.dump(dict(trim_start=0,trim_end=0,zoom=0,brightness=0,contrast=1,saturation=1,keep_pauses=[],music=n,music_db=2,problems=[],summary='ok'),open(a[a.index('-o')+1],'w'))")
-    v = up(); assert v["music"] == "night-phonk" and "Music: Night phonk. Astra: ok" in v["edit_note"], v["edit_note"]
-    c.post("/settings/music", data={"csrf": t, "delete": k["id"]}); assert not D.jget("music") and not os.path.exists(os.path.join(D.MEDIA, k["file"]))
+    night = next(x["id"] for x in D.jget("music") if x["name"] == "Night Phonk")
+    c.post("/settings/music", data={"csrf": t, "music_on": "on", "music_level": "medium", "use": [night, k["id"]]})
+    D.put("gpt_ok", 1); W.editor.BIN = fake_codex(tmp_path, monkeypatch, "ask=json.load(open(os.environ['FAKE_LOG']+'.cx'))[1]; import re\nn=int(re.search(r'(\\d+): Night Phonk',ask)[1])\njson.dump(dict(trim_start=0,trim_end=0,zoom=0,brightness=0,contrast=1,saturation=1,keep_pauses=[],music=n,music_db=2,problems=[],summary='ok'),open(a[a.index('-o')+1],'w'))")
+    v = up(); assert v["music"] == night and "Music: Night Phonk. Astra: ok" in v["edit_note"], v["edit_note"]
+    c.post("/settings/music", data={"csrf": t, "delete": k["id"]}); assert k["id"] not in [x["id"] for x in D.jget("music")] and not os.path.exists(os.path.join(D.MEDIA, k["file"]))
     c.post("/settings/music", data={"csrf": t}); v = up(); assert not v["music"] and "Music" not in v["edit_note"]
     # the voice stays on top, and the music comes back up when he stops
-    a, o = str(tmp_path / "t.mp4"), str(tmp_path / "o.mp4"); talk(a, [(3, 1), (3, 0)], noise=.0001); D.put("music_on", 1); b = M.bed(M.tracks(True)[3])
+    a, o = str(tmp_path / "t.mp4"), str(tmp_path / "o.mp4"); talk(a, [(3, 1), (3, 0)], noise=.0001); D.put("music_on", 1); b = M.bed(M.tracks(True)[0])
     for mus, out in ((None, "0"), (b, "1")): L.burn(a, o + out + ".mp4", "x", [{"game": "3D", "nums": [1, 2, 3]}], "Hi / Boss", "fire", None, "red/rays", small=True, music=mus)
     d = {(x, y): loud(L, o + x + ".mp4", *y) for x in "01" for y in ((.5, 2.5), (3.8, 5))}; print(d)
     assert abs(d["1", (.5, 2.5)] - d["0", (.5, 2.5)]) < 2 and -26 < d["1", (3.8, 5)] < -16 and d["1", (3.8, 5)] < d["1", (.5, 2.5)] - 2
-    # a phone speaker plays little under 300 Hz, so the tune itself has to be there: once the music was all bass and nobody heard it
-    for x in M.BUILT:
-        full, mid = (float(re.search(r"mean_volume: (-?[\d.]+)", subprocess.run(["ffmpeg", "-hide_banner", "-i", os.path.join(M.HERE, x["file"]), "-af", f + "volumedetect", "-f", "null", "-"], capture_output=True, text=True).stderr)[1]) for f in ("", "highpass=f=300:poles=2,highpass=f=300:poles=2,"))
-        assert full - mid < 6, (x["id"], full, mid)
 
 
 def test_delete(m):

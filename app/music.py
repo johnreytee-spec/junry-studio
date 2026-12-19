@@ -1,16 +1,10 @@
-"""Background music for every lotto video: starter beats made for this app, plus tracks the owner adds."""
+"""Background music for every lotto video: the tracks the owner adds (free-to-use music only)."""
 import array, json, math, os, random, subprocess, uuid
 from . import db
 from .common import EngineError
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "m")
-BUILT = [dict(id=k, name=n, mood=m, file=k + ".m4a", start=0) for k, n, m in (
-    ("budots-party", "Budots party", "Filipino budots dance beat, 140 bpm, loud and fun"),
-    ("night-phonk", "Night phonk", "dark cowbell phonk, 130 bpm, cars and night city"),
-    ("sunset-afro", "Sunset afro", "warm afro house, 112 bpm, beach, pool, yacht"),
-    ("gold-lofi", "Gold lo-fi", "soft lo-fi chords, 84 bpm, calm, hotel, cafe, morning"),
-    ("luxury-trap", "Luxury trap", "bell melody and deep 808, 140 bpm, rich and confident"),
-    ("good-vibes-house", "Good vibes house", "bright piano house, 124 bpm, happy and positive"))]
+BUILT = []  # the generated starter beats were removed on Dec 19, 2026: only tracks he adds are used
 LEVEL = {"soft": -24, "medium": -20, "loud": -16}  # loudness of the music; his voice sits at -14
 SECONDS = 150
 
