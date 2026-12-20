@@ -199,5 +199,6 @@ button:not(:disabled):active,.btn:active{transform:translateY(4px)}.swapform{gri
 .seg.modes span b{font-size:.86rem;line-height:1.15;font-weight:800}
 .seg.modes :checked+span{background:#fff;box-shadow:0 4px 10px -4px #4a1fd055}.seg.modes :checked+span img{filter:none;opacity:1}
 .seg.modes :focus-visible+span{outline:3px solid #ff8a00;outline-offset:2px}
-@media(max-width:560px){.seg.modes{grid-template-columns:1fr 1fr}.seg.modes span{min-height:68px;grid-auto-flow:column;justify-content:center;gap:8px}.seg.modes span img{width:30px;height:30px}}
-@media(max-width:340px){.seg.modes span{grid-auto-flow:row}}
+.modewrap{container-type:inline-size;max-width:640px;margin-top:16px}.modewrap .seg.modes{margin-top:0}
+@container (max-width:440px){.seg.modes{grid-template-columns:1fr 1fr}.seg.modes span{min-height:60px;grid-auto-flow:column;justify-content:center;gap:8px}.seg.modes span img{width:30px;height:30px}}
+@container (max-width:280px){.seg.modes span{grid-auto-flow:row;gap:3px}.seg.modes span b{font-size:.8rem}}
