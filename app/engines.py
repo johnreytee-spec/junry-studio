@@ -111,9 +111,9 @@ def talk(v, engine, seconds, on_paid):
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-i", path(v["still"]), "-f", "lavfi", "-i", "sine=f=330", "-t", str(seconds),
                         "-vf", "scale=1280:720,format=yuv420p" if wide(v) else "scale=720:1280,format=yuv420p", "-r", "24", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", p], check=True, timeout=180)
         return n
-    if engine == "hf":
-        hf.run("video", ["--prompt", v["prompt"], "--mode", "image-to-video", "--duration", str(seconds), "--resolution", "720p", "--aspect_ratio", ratio(v),
-                         "--start-image", path(v["still"])], v, p, lambda c: on_paid(0, c), v["request_id"])
+    if engine == "hf":  # MAGI-2: real-looking 1080p from the picture, with its own voice and sound
+        hf.run("video", ["--prompt", v["prompt"], "--duration", str(max(4, min(30, int(seconds)))), "--resolution", "1080p", "--aspect_ratio", ratio(v),
+                         "--generate_audio", "true", "--start-image", path(v["still"])], v, p, lambda c: on_paid(0, c), v["request_id"])
         return n
     on_paid(round(USD_SECOND * seconds, 3), 0)
     if v["interaction_id"] and v["notes"]:

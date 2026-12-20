@@ -1092,3 +1092,15 @@ def test_voice_lab_measures_feeling(tmp_path):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=f=140:d=2", "-f", "lavfi", "-i", "sine=f=180:d=2", "-filter_complex", "[0][1]concat=n=2:v=0:a=1", p], check=True)
     f = V.feel(p); assert 1.5 < f["pitch"] < 3 and f["seconds"] == 4.0
     assert V.match("Boss kumusta ang adlaw", "[excited] Boss, kumusta ang adlaw?") == 1.0
+
+
+def test_higgsfield_is_a_video_choice(m):
+    """Home offers Higgsfield next to the PC; a script made that way runs on Higgsfield MAGI-2 and keeps MAGI-2's own voice."""
+    D, W = m.db, m.worker
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    h = c.get("/").data.decode(); assert 'value="hf"' in h and "Higgsfield MAGI-2" in h
+    D.put("hf_ok", "1"); D.put("hf_models", json.dumps({"video": "gemini_omni_flash_1_2"}))
+    assert m.hf.model("video") == "magi_2"
+    c.post("/script", data={"csrf": t, "mode": "hf", "script": "Boss, naa na ang guide! 3D: 1 2 3. 2D: 04, 15."})
+    v = D.one("SELECT * FROM videos ORDER BY id DESC LIMIT 1"); assert v["engine"] == "hf"

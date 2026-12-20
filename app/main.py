@@ -172,12 +172,12 @@ def home():
     d = lists("kind NOT IN ('swap','photo')")
     engine, sec = worker.script_engine(), int(db.get("duration"))
     cost = "Uses your Higgsfield credits" if engine == "hf" else f"About ${engines.USD_STILL + engines.USD_SECOND * sec:.2f} per video, charged by Google"
-    mode = session.pop("mode", "") or ("pc" if engine in ("pc", "") else "auto")
+    mode = session.pop("mode", "") or ("hf" if engine == "hf" else "pc" if engine in ("pc", "") else "auto")
     day0 = datetime.now(worker.tz()).date()
     return render_template("home.html", page="home", mode=mode, today=day0.isoformat(), today_max=(day0 + timedelta(days=60)).isoformat(), cost=cost, draft=session.pop("draft", ""), point=db.flag("point"), max_words=script.words_limit(sec),
                            layout=worker.style(), designs=designs.ALL, theme=worker.theme(), hooks=worker.looks.lines("hooks"), tags=worker.looks.lines("tags"), lang=db.get("lang"), patterns=lotto.PATTERNS,
                            swatches=[(k, l, *("#%02x%02x%02x" % lotto.THEMES[k][x] for x in ("top", "low", "line"))) for k, l in COLORS if k in lotto.THEMES],
-                           need="me" if not worker.lotto_avatar() else "" if engine and engine != "pc" or db.get("gemini_key") else "key", pc_on=worker.pc_online(), pc_ready=bool(db.get("pc_token")), pc_paused=db.get("pc_paused"), **d)
+                           need="me" if not worker.lotto_avatar() else "" if engine and engine != "pc" or db.get("gemini_key") else "key", pc_on=worker.pc_online(), pc_ready=bool(db.get("pc_token")), hf_ok=bool(db.get("hf_ok")), pc_paused=db.get("pc_paused"), **d)
 
 
 def save_key(k):
@@ -207,7 +207,7 @@ def go():
     elif request.form.get("mode") != "pc" and k:
         bad = save_key(k)
     i, err = (0, bad) if bad else worker.add_script(text, request.form.get("layout", ""), request.form.get("theme", ""), request.form.get("hook", ""), request.form.get("draw", 0, int), clip or "",
-                                                     "pc" if request.form.get("mode") == "pc" else "omni" if request.form.get("mode") == "auto" and db.get("gemini_key") else "",
+                                                     "pc" if request.form.get("mode") == "pc" else "hf" if request.form.get("mode") == "hf" else "omni" if request.form.get("mode") == "auto" and db.get("gemini_key") else "",
                                                      request.form.get("day", ""))
     if not i:
         session["mode"] = request.form.get("mode", "")

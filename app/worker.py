@@ -299,7 +299,7 @@ def plan():
         look = style()
         picks = lotto.pick(draw, look)
         try:
-            db.add(kind="lotto", status="queued", slot_at=t, engine="pc" if db.get("engine") == "pc" else "", draw_at=draw.timestamp(), picks=json.dumps(picks), avatars=json.dumps([int(db.get("lotto_avatar"))]),
+            db.add(kind="lotto", status="queued", slot_at=t, engine=db.get("engine") if db.get("engine") in ("pc", "hf") else "", draw_at=draw.timestamp(), picks=json.dumps(picks), avatars=json.dumps([int(db.get("lotto_avatar"))]),
                    title=" and ".join(dict.fromkeys(p["game"] for p in picks)) + " hint", hook=hook(look), layout=look, theme=theme(), lang=db.get("lang"),
                    script=auto_script(draw, picks), caption=lotto.caption(draw, picks))
         except sqlite3.IntegrityError:
@@ -436,7 +436,7 @@ def payer(v, what, test):
 def finish_lotto(v):
     i, lo = v["id"], 0 if v["src"] else 75
     said = ""
-    if not v["is_test"] and voice.ready():
+    if not v["is_test"] and voice.ready() and v["engine"] != "hf":  # Higgsfield MAGI-2 keeps its own voice, he liked it
         stage(i, "Changing the voice with ElevenLabs", lo + 1, lo + (100 - lo) * .15, 15)
         raw, said = voice.change(v["raw"], lambda usd: payer({**v, "tries": 0}, "voice", False)(usd, 0))
         v, lo = {**v, "raw": raw}, lo + (100 - lo) * .15
@@ -617,7 +617,7 @@ def make(v):
     if v["kind"] == "photo":
         return make_photo(v)
     i, test, seconds = v["id"], db.flag("test_mode"), int(db.get("duration"))
-    if v["kind"] == "script" or v["engine"] == "pc":
+    if v["kind"] == "script" or v["engine"] in ("pc", "hf"):
         test = False  # the real thing is made; test mode only keeps it from being posted
     if v["kind"] != "swap" and not v["src"]:  # the clip is timed to the words that are really said
         safe = looks.safe_say(v["script"], v["lang"])
@@ -629,7 +629,7 @@ def make(v):
     need_still = v["kind"] != "swap" and not v["still_ok"]
     if not db.move(i, "queued", "making_still" if need_still else "generating"):
         return
-    engine = "pc" if v["engine"] == "pc" and v["kind"] != "swap" else "flow" if v["src"] and v["kind"] == "script" else script_engine() or "omni" if v["kind"] == "script" else "demo" if test else ("hf" if v["kind"] == "swap" else db.get("engine"))
+    engine = "pc" if v["engine"] == "pc" and v["kind"] != "swap" else "hf" if v["engine"] == "hf" and v["kind"] != "swap" else "flow" if v["src"] and v["kind"] == "script" else script_engine() or "omni" if v["kind"] == "script" else "demo" if test else ("hf" if v["kind"] == "swap" else db.get("engine"))
     if v["engine"] and v["engine"] != engine:
         v["interaction_id"] = v["request_id"] = ""
         db.upd(i, interaction_id="", request_id="")

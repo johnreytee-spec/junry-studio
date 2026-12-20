@@ -8,7 +8,7 @@ from .common import EngineError
 BIN = os.environ.get("HF_BIN", "higgsfield")
 PORT = 8765
 # Display name -> fallback id. The real ids are read from the account's own model list on connect.
-WANT = {"image": ("Nano Banana Pro", "nano_banana_pro"), "video": ("Gemini Omni Flash 1.2", "gemini_omni_flash_1_2"), "swap": ("Higgsfield Isekai", "cameo")}
+WANT = {"image": ("Nano Banana Pro", "nano_banana_pro"), "video": ("MAGI-2", "magi_2"), "swap": ("Higgsfield Isekai", "cameo")}
 GENJUTSU = {"motion": "hf_mult_motion_control", "object": "hf_mult_replace_object"}  # Motion transfer and Objects swap
 _login = {}
 
@@ -122,7 +122,10 @@ def balance():
 def model(kind):
     if kind in GENJUTSU:
         return GENJUTSU[kind]
-    return db.jget("hf_models").get(kind) if db.get("hf_models") != "{}" else WANT[kind][1]
+    got = db.jget("hf_models").get(kind) if db.get("hf_models") not in ("", "{}") else ""
+    if kind == "video" and got in ("", "gemini_omni_flash_1_2"):  # saved before MAGI-2 became the video model
+        return WANT["video"][1]
+    return got or WANT[kind][1]
 
 
 def price(args):
