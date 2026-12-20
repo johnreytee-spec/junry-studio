@@ -3,7 +3,7 @@
 Takes jobs from Junry Studio, makes them in Google Flow in a real Chrome window on this PC,
 and sends the result back. One job at a time, at a human pace.
 """
-import shutil, base64, json, os, random, re, sys, time, traceback
+import hashlib, shutil, base64, json, os, random, re, sys, time, traceback
 
 import requests
 from playwright.sync_api import sync_playwright, TimeoutError as PWTimeout
@@ -274,7 +274,7 @@ class Flow:
         failed_before = len(fails())
         p.locator(GO).click()
         log("Generating in Flow...")
-        t, limit = time.time(), 900 if video else 300
+        t, limit = time.time(), 600 if video else 300
         while time.time() - t < limit:
             time.sleep(5)
             st = p.evaluate("""([video, before]) => {
@@ -448,6 +448,30 @@ LOCK = []
 
 
 BORN = os.path.getmtime(__file__)
+TRIED = [0.0]
+
+
+def own_sha():
+    with open(__file__, "rb") as f:
+        return hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def update_self(srv):
+    """Puts the newest runner from Junry Studio in place. A broken download is never used."""
+    try:
+        r = srv.s.get(srv.url + "/api/pc/runner.py", timeout=60)
+        r.raise_for_status()
+        code = r.content.replace(b"\r\n", b"\n")
+        compile(code, "runner.py", "exec")
+        if hashlib.sha256(code).hexdigest() == own_sha():
+            return
+        tmp = __file__ + ".new"
+        with open(tmp, "wb") as f:
+            f.write(code)
+        os.replace(tmp, __file__)
+        log("Updated the runner from Junry Studio.")
+    except Exception as e:  # keep working with this one
+        log("Could not update the runner:", e)
 
 
 def one_runner():
@@ -590,6 +614,9 @@ def main():
                 time.sleep(60)
                 continue
             job = r.get("job")
+            if not job and r.get("runner") and r["runner"] != own_sha() and time.time() - TRIED[0] > 600:
+                TRIED[0] = time.time()
+                update_self(srv)  # Junry Studio has a newer runner (for example after Google changed Flow): take it and restart
             if not job and os.path.getmtime(__file__) != BORN:  # a newer runner was put in place: restart into it (the start file reopens it)
                 log("A newer runner is in place. Restarting into it.")
                 sys.exit(5)

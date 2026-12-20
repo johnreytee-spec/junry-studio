@@ -177,7 +177,7 @@ def home():
     return render_template("home.html", page="home", mode=mode, today=day0.isoformat(), today_max=(day0 + timedelta(days=60)).isoformat(), cost=cost, draft=session.pop("draft", ""), point=db.flag("point"), max_words=script.words_limit(sec),
                            layout=worker.style(), designs=designs.ALL, theme=worker.theme(), hooks=worker.looks.lines("hooks"), tags=worker.looks.lines("tags"), lang=db.get("lang"), patterns=lotto.PATTERNS,
                            swatches=[(k, l, *("#%02x%02x%02x" % lotto.THEMES[k][x] for x in ("top", "low", "line"))) for k, l in COLORS if k in lotto.THEMES],
-                           need="me" if not worker.lotto_avatar() else "" if engine and engine != "pc" or db.get("gemini_key") else "key", pc_on=worker.pc_online(), pc_ready=bool(db.get("pc_token")), **d)
+                           need="me" if not worker.lotto_avatar() else "" if engine and engine != "pc" or db.get("gemini_key") else "key", pc_on=worker.pc_online(), pc_ready=bool(db.get("pc_token")), pc_paused=db.get("pc_paused"), **d)
 
 
 def save_key(k):
@@ -443,10 +443,28 @@ def faceswap():
 
 # ---------- the runner on his PC ----------
 
+def runner_sha():
+    import hashlib
+    with open(os.path.join(RUNNER, "runner.py"), "rb") as f:
+        return hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
+
+
 @app.get("/api/pc/next")
 def pc_next():
     v = worker.pc_next()
-    return {"job": worker.pc_job(v) if v else None, "wait": 20}
+    return {"job": worker.pc_job(v) if v else None, "wait": 20, "runner": runner_sha()}
+
+
+@app.get("/api/pc/runner.py")
+def pc_runner_py():
+    """The newest runner: the PC updates itself when Flow changes and the fix is here."""
+    return send_from_directory(RUNNER, "runner.py", mimetype="text/plain", max_age=0)
+
+
+@app.post("/pc/resume")
+def pc_resume():
+    worker.pc_resume()
+    return back("Video making is on again.", to="/")
 
 
 @app.get("/api/pc/file/<name>")

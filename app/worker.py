@@ -490,6 +490,8 @@ def pc_next():
     """The oldest job for the PC, marked as taken. None when there is nothing to do."""
     db.put("pc_seen", time.time())
     expire()
+    if db.get("pc_paused"):  # Flow kept making videos the runner could not find: no more credits spent until he resumes
+        return None
     for v in db.rows("SELECT * FROM videos WHERE status='waiting_pc' AND pc_claimed<? ORDER BY (kind='script') DESC, id", time.time() - PC_STALE):
         if db.run("UPDATE videos SET pc_claimed=? WHERE id=? AND status='waiting_pc' AND pc_claimed=?", time.time(), v["id"], v["pc_claimed"])[1]:
             return db.video(v["id"])
@@ -540,7 +542,12 @@ def pc_done(i, step, name):
         if db.move(i, "waiting_pc", "review", tries=0, pc_step=""):
             telegram.send_review(i)
     db.put("fail_streak", 0)
+    db.put("pc_timeouts", 0)
     return ""
+
+
+def pc_resume():
+    db.put("pc_paused", ""), db.put("pc_timeouts", 0)
 
 
 def pc_failed(i, msg):
@@ -548,6 +555,21 @@ def pc_failed(i, msg):
     if not v or v["status"] != "waiting_pc":
         return
     msg = ("Google Flow on your PC: " + (msg or "it did not finish.").strip())[:400]
+    if v["pc_step"] == "video" and re.search(r"did not finish", msg):
+        # Flow may well have made (and charged for) the video; the runner just did not see it. Never keep paying for that:
+        # one more try for this video, and after two such misses in a row every PC job waits until he presses Resume.
+        n = int(db.get("pc_timeouts") or 0) + 1
+        db.put("pc_timeouts", n)
+        if n >= 2:
+            db.put("pc_paused", "Flow made videos but the runner could not pick them up twice in a row, so video making is paused to save your Flow credits. "
+                   "Google probably changed Flow. Check your Flow library; the fix comes with a runner update. Press Resume to try again.")
+            telegram.say("⏸️ Video making is paused: Google Flow finished videos the runner could not pick up, twice in a row. No more Flow credits are used until you press Resume in Junry Studio.")
+            db.upd(i, pc_claimed=0, error=msg + " Paused to save your Flow credits.")
+            return
+        if v["tries"] >= 1:
+            db.move(i, "waiting_pc", "failed", error=msg, pc_step="")
+            telegram.notify_failed(i)
+            return
     if v["pc_step"] == "video" and re.search(r"violate|policy|policies", msg, re.I):
         look = json.loads(v["look"] or "{}")  # Flow refused the words: step down to a plainer prompt, then to a basic one
         level = int(look.get("plain", 0))

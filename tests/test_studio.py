@@ -1012,3 +1012,25 @@ def test_video_being_made_can_be_stopped_and_deleted(m):
         assert W.delete(i) and W.db.video(i)["status"] == "deleted"
     html = open(os.path.join(os.path.dirname(W.__file__), "templates", "_jobs.html")).read()
     assert "/delete" in html and "Stop and delete" in html
+
+
+def test_flow_misses_pause_video_making_and_runner_updates_itself(m):
+    """Two videos in a row that Flow made but the runner could not find: PC jobs stop (no more credits) until Resume.
+    The runner is told which version is newest and can fetch it."""
+    W, D = m.worker, m.db
+    D.put("pc_paused", ""); D.put("pc_timeouts", 0)
+    a = W.db.add(kind="script", status="waiting_pc", pc_step="video", script="x", lang="bisaya", tries=0)
+    b = W.db.add(kind="script", status="waiting_pc", pc_step="video", script="x", lang="bisaya", tries=0)
+    W.pc_failed(a, "Flow did not finish within 15 minutes.")
+    assert not D.get("pc_paused") and W.db.video(a)["status"] == "waiting_pc"
+    W.pc_failed(b, "Flow did not finish within 15 minutes.")
+    assert D.get("pc_paused") and W.pc_next() is None
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    assert b"Video making is paused" in c.get("/").data
+    c.post("/pc/resume", data={"csrf": t}); assert not D.get("pc_paused") and W.pc_next() is not None
+    D.put("pc_token", "tok123")
+    r = c.get("/api/pc/next", headers={"Authorization": "Bearer tok123"}).get_json()
+    assert len(r["runner"]) == 64
+    code = c.get("/api/pc/runner.py", headers={"Authorization": "Bearer tok123"}).data
+    import hashlib; assert hashlib.sha256(code.replace(b"\r\n", b"\n")).hexdigest() == r["runner"] and b"def update_self" in code
