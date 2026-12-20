@@ -192,3 +192,12 @@ button:not(:disabled):active,.btn:active{transform:translateY(4px)}.swapform{gri
 
 .job .stop{margin-top:.5rem}.job .stop .del{min-height:40px;padding:.4rem .9rem;font-size:.85rem}
 .card.paused{display:grid;gap:10px;background:#fff4e5;color:#7a3e00;border:2px solid #ffb15c;padding:18px 22px}.card.paused form{margin:0}
+
+.seg.modes{grid-template-columns:repeat(4,1fr);gap:6px;max-width:640px;padding:6px;border-radius:20px}
+.seg.modes span{display:grid;justify-items:center;align-content:center;gap:4px;min-height:76px;padding:8px 4px;border-radius:15px;transition:background .15s,box-shadow .15s}
+.seg.modes span img{width:34px;height:34px;object-fit:contain;filter:saturate(.85);opacity:.85}
+.seg.modes span b{font-size:.86rem;line-height:1.15;font-weight:800}
+.seg.modes :checked+span{background:#fff;box-shadow:0 4px 10px -4px #4a1fd055}.seg.modes :checked+span img{filter:none;opacity:1}
+.seg.modes :focus-visible+span{outline:3px solid #ff8a00;outline-offset:2px}
+@media(max-width:560px){.seg.modes{grid-template-columns:1fr 1fr}.seg.modes span{min-height:68px;grid-auto-flow:column;justify-content:center;gap:8px}.seg.modes span img{width:30px;height:30px}}
+@media(max-width:340px){.seg.modes span{grid-auto-flow:row}}
