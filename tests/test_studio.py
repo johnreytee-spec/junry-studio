@@ -1126,7 +1126,7 @@ def test_voice_is_made_crisp(m):
     """The voice track gets the clarity chain (rumble out, presence up, even level) before loudness, and music ducks under it."""
     import app.lotto as lo, inspect
     src = inspect.getsource(lo)
-    assert "highpass=f=85" in lo.CRISP and "deesser" in lo.CRISP and "{CRISP},loudnorm=I=-14" in src and "ratio=3:attack=15" in src
+    assert "highpass=f=90" in lo.CRISP and "deesser" in lo.CRISP and "{CRISP},loudnorm=I=-14" in src and "ratio=3:attack=15" in src
 
 
 def test_higgsfield_upload_hiccup_retries_by_itself(m, monkeypatch):

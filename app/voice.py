@@ -10,7 +10,7 @@ log = logging.getLogger("voice")
 BASE = os.environ.get("ELEVEN_BASE", "https://api.elevenlabs.io")
 MODEL = "eleven_voice_changer_v2"
 # Low stability and some style keep the ups and downs of how he said it, so the new voice never goes flat.
-FEEL = '{"stability": 0.3, "similarity_boost": 0.8, "style": 0.45, "use_speaker_boost": true}'
+FEEL = '{"stability": 0.32, "similarity_boost": 0.92, "style": 0.4, "use_speaker_boost": true}'  # closer to his clone = clearer
 USD_MINUTE = 0.12  # listed price, December 2026; for the spending record only
 
 
@@ -87,7 +87,7 @@ def change(raw, paid=lambda usd: None):
                 f.write(r.content)
             # om=n hands back only what is not speech: waves, traffic, the room
             ff("-i", src, "-i", b, "-filter_complex",
-               "[0:a]aresample=48000,afftdn=nr=24:nf=-30:tn=1:om=n,volume=7dB[place];[1:a]aresample=48000,apad[voice];[voice][place]amix=inputs=2:duration=shortest:normalize=0,alimiter=limit=0.95[a]",
+               "[0:a]aresample=48000,afftdn=nr=24:nf=-30:tn=1:om=n,lowpass=f=6000,volume=-6dB[place];[1:a]aresample=48000,apad[voice];[voice][place]amix=inputs=2:duration=shortest:normalize=0,alimiter=limit=0.95[a]",
                "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{dur:.3f}", tmp)
             os.replace(tmp, dst)
         return out, f"Voice: {name}."

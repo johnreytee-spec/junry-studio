@@ -479,8 +479,9 @@ def tighten(src, keep=(), least=5.0):
 
 
 # The voice made clear and present like a good phone mic: rumble and boxiness out, presence and air up, even level, soft s-sounds.
-CRISP = ("aresample=48000,highpass=f=85,lowpass=f=16000,equalizer=f=220:t=q:w=1.2:g=-3,equalizer=f=3200:t=q:w=1.1:g=3,"
-         "equalizer=f=9500:t=h:w=3000:g=2,acompressor=threshold=-22dB:ratio=2.5:attack=8:release=90:makeup=2,deesser=i=0.3")
+CRISP = ("aresample=48000,highpass=f=90,lowpass=f=17000,equalizer=f=250:t=q:w=1.3:g=-3.5,equalizer=f=500:t=q:w=1.5:g=-1.5,"
+         "equalizer=f=3500:t=q:w=1.2:g=4,equalizer=f=10000:t=h:w=4000:g=3.5,"
+         "acompressor=threshold=-20dB:ratio=3:attack=6:release=80:makeup=3,deesser=i=0.35,alimiter=limit=0.95")
 
 
 # Phones (iPhone, Android, the Facebook app) refuse H.264 above level 5.2; x264 picked 6.2 for these, so the videos would not play.
