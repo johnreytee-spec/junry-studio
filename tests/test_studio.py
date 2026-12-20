@@ -1120,3 +1120,10 @@ def test_videos_that_post_also_go_to_the_telegram_channel(m, monkeypatch):
     assert b"My Telegram channel" in c.get("/videos").data
     c.post("/settings/channel", data={"csrf": t, "tg_channel": "https://t.me/bossjameshearing", "channel_on": "on", "channel_msg": "{caption}"})
     assert D.get("tg_channel") == "@bossjameshearing" and D.flag("channel_on")
+
+
+def test_voice_is_made_crisp(m):
+    """The voice track gets the clarity chain (rumble out, presence up, even level) before loudness, and music ducks under it."""
+    import app.lotto as lo, inspect
+    src = inspect.getsource(lo)
+    assert "highpass=f=85" in lo.CRISP and "deesser" in lo.CRISP and "{CRISP},loudnorm=I=-14" in src and "ratio=3:attack=15" in src

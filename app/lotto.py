@@ -478,6 +478,11 @@ def tighten(src, keep=(), least=5.0):
     return parts or [(0, dur)]
 
 
+# The voice made clear and present like a good phone mic: rumble and boxiness out, presence and air up, even level, soft s-sounds.
+CRISP = ("aresample=48000,highpass=f=85,lowpass=f=16000,equalizer=f=220:t=q:w=1.2:g=-3,equalizer=f=3200:t=q:w=1.1:g=3,"
+         "equalizer=f=9500:t=h:w=3000:g=2,acompressor=threshold=-22dB:ratio=2.5:attack=8:release=90:makeup=2,deesser=i=0.3")
+
+
 # Phones (iPhone, Android, the Facebook app) refuse H.264 above level 5.2; x264 picked 6.2 for these, so the videos would not play.
 PLAYABLE = ["-pix_fmt", "yuv420p", "-profile:v", "high", "-level:v", "4.2", "-maxrate", "14M", "-bufsize", "28M", "-tag:v", "avc1"]
 
@@ -563,10 +568,10 @@ def burn(src, out, draw, picks, hook="", layout="red", edit=None, theme="red", s
     maps = ["-map", "[v]"]
     out_fade = lambda d: f"afade=t=out:st={max(0, total - d):.3f}:d={d}"
     if sound:
-        fc += f";[snd]loudnorm=I=-14:TP=-1.5:LRA=11,{out_fade(.2)},aresample=48000,aformat=channel_layouts=stereo" + ("[say]" if music else "[a]")
+        fc += f";[snd]{CRISP},loudnorm=I=-14:TP=-1.5:LRA=11,{out_fade(.2)},aresample=48000,aformat=channel_layouts=stereo" + ("[say]" if music else "[a]")
     if music:  # under the voice: it dips a little while he talks and comes back up between words
         fc += (f";[{len(parts) + 2}:a]atrim=start={music['start']},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,aloop=loop=-1:size=20000000,atrim=0:{total:.3f},highpass=f=110,"
-               f"loudnorm=I={music['level']}:TP=-3:LRA=11,aresample=48000,afade=t=in:d=0.15,{out_fade(.6)}" + ("[bed];[say]asplit[say1][key];[bed][key]sidechaincompress=threshold=0.1:ratio=1.6:attack=20:release=250[low];[say1][low]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89:level=0[a]" if sound else "[a]"))
+               f"loudnorm=I={music['level']}:TP=-3:LRA=11,aresample=48000,afade=t=in:d=0.15,{out_fade(.6)}" + ("[bed];[say]asplit[say1][key];[bed][key]sidechaincompress=threshold=0.08:ratio=3:attack=15:release=250[low];[say1][low]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89:level=0[a]" if sound else "[a]"))
         files_in = [*files, music["path"]]
     else:
         files_in = files
