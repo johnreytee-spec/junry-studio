@@ -436,7 +436,7 @@ def payer(v, what, test):
 def finish_lotto(v):
     i, lo = v["id"], 0 if v["src"] else 75
     said = ""
-    if not v["is_test"] and voice.ready() and v["engine"] != "hf":  # Higgsfield MAGI-2 keeps its own voice, he liked it
+    if not v["is_test"] and voice.ready():  # Higgsfield too: he asked for the ElevenLabs voice on MAGI-2 videos (Dec 20)
         stage(i, "Changing the voice with ElevenLabs", lo + 1, lo + (100 - lo) * .15, 15)
         raw, said = voice.change(v["raw"], lambda usd: payer({**v, "tries": 0}, "voice", False)(usd, 0))
         v, lo = {**v, "raw": raw}, lo + (100 - lo) * .15
