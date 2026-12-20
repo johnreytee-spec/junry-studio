@@ -750,6 +750,8 @@ def publish(v):
     else:
         db.move(i, "approved", "scheduled")
         telegram.say(f"📤 #{i} is in Buffer. " + ("Posting now." if due is None else f"It will post on {when(v['slot_at'])}."))
+        if db.flag("channel_on"):  # the same video goes to his Telegram channel when it goes up on the page
+            db.put("channel_queue", json.dumps(db.jget("channel_queue") + [{"id": i, "at": time.time() if due is None else v["slot_at"], "tries": 0}]))
 
 
 def recover():
@@ -813,8 +815,28 @@ def safe_words():
             db.upd(v["id"], script=safe, caption=v["caption"].replace(v["script"], safe))
 
 
+def channel_due():
+    """Posts to his Telegram channel at the same time the page post goes up."""
+    q, keep = db.jget("channel_queue"), []
+    for x in q:
+        if x["at"] > time.time():
+            keep.append(x)
+            continue
+        v = db.video(x["id"])
+        if not v or not v["file"] or v["status"] in ("deleted", "rejected"):
+            continue
+        err = telegram.to_channel(v)
+        if err and x["tries"] < 2:
+            keep.append({**x, "tries": x["tries"] + 1, "at": time.time() + 300})
+        elif err:
+            telegram.say(f"⚠️ #{x['id']} did not reach your Telegram channel: {err}. Make the bot an admin of the channel.")
+    if q != keep:
+        db.put("channel_queue", json.dumps(keep))
+
+
 def step_publish():
     safe_words()
+    channel_due()
     for v in db.rows("SELECT * FROM videos WHERE status='approved' ORDER BY slot_at"):
         publish(v)
     clean()

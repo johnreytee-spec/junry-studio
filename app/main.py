@@ -700,7 +700,7 @@ def settings():
 @app.get("/videos")
 def video_settings():
     slots = [dict(t=t, v=db.one("SELECT * FROM videos WHERE kind='lotto' AND slot_at=?", t), draw=lotto.short(lotto.next_draw(t, worker.tz()))) for t in worker.upcoming("lotto_slots", len(worker.times("lotto_slots")), worker.day_start() - 1)]
-    return render_template("videos.html", page="videos", snaps=worker.looks.place_photos(), s=setting_values()[0], colors=COLORS, designs=designs.ALL, slots=slots, tracks=music.tracks(True), lotto_on=db.flag("lotto_on"), missing=worker.missing(),
+    return render_template("videos.html", page="videos", snaps=worker.looks.place_photos(), tg_ready=bool(db.get("tg_token")), tg_bot=db.get("tg_bot"), s=setting_values()[0], colors=COLORS, designs=designs.ALL, slots=slots, tracks=music.tracks(True), lotto_on=db.flag("lotto_on"), missing=worker.missing(),
                            n=len(worker.times("lotto_slots")), day=len(worker.times("lotto_slots")) * (engines.USD_STILL + engines.USD_SECOND * int(db.get("duration"))))
 
 
@@ -760,7 +760,7 @@ def lab_voices_get():
 def save_settings(part):
     f = request.form
     def ok(m="Saved.", c="ok"):
-        if part in ("schedule", "design", "looks", "engine", "reel", "rules"):
+        if part in ("schedule", "design", "looks", "engine", "reel", "rules", "channel"):
             return back(m, c, "/videos#" + part)
         here = {"channels": "buffer"}.get(part, part)
         # After a finished step, open the next one; after an error or a half-done step, stay.
@@ -912,6 +912,17 @@ def save_settings(part):
         except EngineError as e:
             return ok(str(e), "bad")
         return ok("Open the link and enter the code.")
+    elif part == "channel":
+        name = re.sub(r"^(https?://)?t\.me/", "@", f.get("tg_channel", "").strip())
+        if name and not name.startswith(("@", "-100")):
+            name = "@" + name
+        db.put("tg_channel", name)
+        db.put("channel_on", "1" if f.get("channel_on") else "0")
+        db.put("channel_msg", f.get("channel_msg", "").strip()[:900] or "{caption}")
+        if f.get("say", "").strip():
+            err = telegram.channel_say(f["say"].strip())
+            return ok("Posted to your channel." if not err else f"Not posted: {err}. Make your bot an admin of the channel.", "bad" if err else "ok")
+        return ok("Saved. " + ("Every video that posts on your page also goes to your channel." if f.get("channel_on") else "Channel posting is off."))
     elif part == "telegram":
         if f.get("tg_token", "").strip():
             db.put("tg_token", f["tg_token"].strip())

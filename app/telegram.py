@@ -204,3 +204,38 @@ def loop():
             except Exception:
                 log.exception("update failed")
         time.sleep(0.3)
+
+
+# ---------- his public channel (t.me/bossjameshearing): every video that posts on his page goes here too ----------
+
+def channel_text(v):
+    """His own message for the channel. {caption}, {title}, {numbers} and {date} are filled in."""
+    nums = "\n".join(f"{p['game']}: " + "-".join(str(n) for n in p["nums"]) for p in json.loads(v["picks"] or "[]"))
+    from datetime import datetime
+    day = datetime.fromtimestamp(v["draw_at"] or time.time(), worker.tz()).strftime("%b %d, %Y") if v["draw_at"] else ""
+    t = db.get("channel_msg") or "{caption}"
+    for k, x in (("{caption}", v["caption"] or ""), ("{title}", v["title"] or ""), ("{numbers}", nums), ("{date}", day)):
+        t = t.replace(k, x)
+    return t.strip()[:1024]
+
+
+def to_channel(v):
+    """Sends the finished video with his message to the channel. Returns an error text, or empty."""
+    ch = db.get("tg_channel").strip()
+    if not db.get("tg_token") or not ch:
+        return "Telegram is not connected, or no channel is set."
+    with open(engines.path(v["file"]), "rb") as f:
+        m = call("sendVideo", files={"video": (v["file"], f)}, http_timeout=300, chat_id=ch, caption=channel_text(v), supports_streaming="true")
+    if not m:
+        return "No answer from Telegram."
+    if "_error" in m:
+        return m["_error"]
+    return ""
+
+
+def channel_say(text):
+    ch = db.get("tg_channel").strip()
+    if not db.get("tg_token") or not ch:
+        return "Connect Telegram in Setup first."
+    m = call("sendMessage", chat_id=ch, text=text[:4000])
+    return "" if m and "_error" not in m else (m or {}).get("_error", "No answer from Telegram.")

@@ -1104,3 +1104,19 @@ def test_higgsfield_is_a_video_choice(m):
     assert m.hf.model("video") == "magi_2"
     c.post("/script", data={"csrf": t, "mode": "hf", "script": "Boss, naa na ang guide! 3D: 1 2 3. 2D: 04, 15."})
     v = D.one("SELECT * FROM videos ORDER BY id DESC LIMIT 1"); assert v["engine"] == "hf"
+
+
+def test_videos_that_post_also_go_to_the_telegram_channel(m, monkeypatch):
+    """A video that goes up on the page is queued for his channel at the same time, sent with his own message."""
+    W, D, T = m.worker, m.db, m.telegram
+    D.put("channel_on", "1"); D.put("channel_msg", "{caption}\n{numbers}\nFollow us!"); D.put("channel_queue", "[]")
+    i = D.add(kind="lotto", status="scheduled", file="v.mp4", caption="Hint para sa 2PM", picks=json.dumps([{"game": "3D", "nums": [1, 2, 3]}]), draw_at=time.time() + 9000, title="3D hint")
+    assert T.channel_text(D.video(i)) == "Hint para sa 2PM\n3D: 1-2-3\nFollow us!"
+    D.put("channel_queue", json.dumps([{"id": i, "at": time.time() - 1, "tries": 0}]))
+    sent = []; monkeypatch.setattr(T, "to_channel", lambda v: sent.append(v["id"]) or "")
+    W.channel_due(); assert sent == [i] and D.jget("channel_queue") == []
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    assert b"My Telegram channel" in c.get("/videos").data
+    c.post("/settings/channel", data={"csrf": t, "tg_channel": "https://t.me/bossjameshearing", "channel_on": "on", "channel_msg": "{caption}"})
+    assert D.get("tg_channel") == "@bossjameshearing" and D.flag("channel_on")
