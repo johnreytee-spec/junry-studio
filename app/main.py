@@ -739,6 +739,23 @@ def place_photos_delete():
     return back("Removed.", to="/videos#looks")
 
 
+@app.post("/lab/voices")
+def lab_voices():
+    """Voice lab: the same Bisaya line in each Filipino voice, measured for feeling and clarity."""
+    from . import voice
+    if voice.LAB["running"]:
+        return {"running": True}
+    ids = [x for x in request.form.getlist("ids") if x] or [v["id"] for v in db.jget("el_voices") if v.get("mine")]
+    voice.lab_run(ids[:12], request.form.get("line") or voice.LAB_LINE)
+    return {"started": len(ids[:12])}
+
+
+@app.get("/lab/voices")
+def lab_voices_get():
+    from . import voice
+    return {"running": voice.LAB["running"], "rows": voice.LAB["rows"]}
+
+
 @app.post("/settings/<part>")
 def save_settings(part):
     f = request.form

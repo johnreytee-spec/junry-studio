@@ -1084,3 +1084,11 @@ def test_pictures_and_videos_ask_for_real_unedited_phone_look(m):
     s, v = L.still_prompt(k, 1, wide=False), L.video_prompt("x", a, 10, "bisaya", "", k)
     assert "not an AI image" in s and "no bokeh" in s and "not oversaturated" in s and "not AI" in v and "no bokeh" in v
     assert "no bokeh" in L.plain_prompt("x", 10, "bisaya")
+
+
+def test_voice_lab_measures_feeling(tmp_path):
+    import app.voice as V
+    p = str(tmp_path / "t.mp3")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=f=140:d=2", "-f", "lavfi", "-i", "sine=f=180:d=2", "-filter_complex", "[0][1]concat=n=2:v=0:a=1", p], check=True)
+    f = V.feel(p); assert 1.5 < f["pitch"] < 3 and f["seconds"] == 4.0
+    assert V.match("Boss kumusta ang adlaw", "[excited] Boss, kumusta ang adlaw?") == 1.0

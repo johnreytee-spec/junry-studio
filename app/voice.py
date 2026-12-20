@@ -96,3 +96,76 @@ def change(raw, paid=lambda usd: None):
     except (subprocess.SubprocessError, OSError) as e:
         log.warning("voice: %s %s", type(e).__name__, getattr(e, "stderr", b"")[-300:] if getattr(e, "stderr", None) else e)
         return raw, "⚠️ The voice was not changed: the new sound could not be added."
+
+
+# ---------- voice lab: the same line in several voices, measured, so the best one can be picked ----------
+LAB_LINE = "[excited] Boss, kumusta ang adlaw? [laughs] Basin karon na gyud ni! [warmly] Naa na ang guide karon. Ania ra sa ubos, tan-awa. [cheerful] Good luck!"
+LAB = {"running": False, "rows": [], "error": ""}
+
+
+def tts(text, voice_id, model="eleven_v3"):
+    """Speech for one line. Eleven v3 follows the [excited] [laughs] tags, so the delivery has feeling."""
+    return call("POST", f"/v1/text-to-speech/{voice_id}?output_format=mp3_44100_128", json={"text": text, "model_id": model}).content
+
+
+def _pcm(path, rate=8000):
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", path, "-ac", "1", "-ar", str(rate), "-f", "s16le", "-"], capture_output=True, timeout=60, check=True).stdout
+    import array
+    a = array.array("h"); a.frombytes(raw[: len(raw) // 2 * 2])
+    return a
+
+
+def feel(path):
+    """How alive the voice is: pitch movement (semitones), loudness movement (dB) and length (seconds)."""
+    import math, statistics
+    a, rate, hop = _pcm(path), 8000, 80
+    pitches, levels = [], []
+    for s in range(0, len(a) - 320, hop):
+        fr = a[s:s + 320]
+        e = sum(x * x for x in fr) / len(fr)
+        if e < 4e4:
+            continue
+        levels.append(10 * math.log10(e))
+        best, lag_best = 0, 0
+        for lag in range(27, 115):  # about 70 to 300 Hz, a man's speaking voice
+            c = sum(fr[i] * fr[i + lag] for i in range(0, 320 - lag, 2))
+            if c > best:
+                best, lag_best = c, lag
+        if lag_best and best > 0.3 * sum(x * x for x in fr[::2]):
+            pitches.append(12 * math.log2(rate / lag_best / 100))
+    return {"pitch": round(statistics.pstdev(pitches), 2) if len(pitches) > 10 else 0, "level": round(statistics.pstdev(levels), 2) if len(levels) > 10 else 0,
+            "seconds": round(len(a) / rate, 1)}
+
+
+def match(said, want):
+    """Share of the script's words that the speech-to-text heard back (Bisaya spelling varies, so near is fine)."""
+    import difflib, re
+    w = lambda t: re.findall(r"[a-zñ]+", re.sub(r"\[[^\]]*\]", " ", t.lower()))
+    a, b = w(want), w(said)
+    return round(difflib.SequenceMatcher(None, a, b).ratio(), 2)
+
+
+def lab_run(voice_ids, line=LAB_LINE):
+    import threading
+    def go():
+        LAB.update(running=True, rows=[], error="")
+        try:
+            names = {v["id"]: v["name"] for v in db.jget("el_voices")}
+            for vid in voice_ids:
+                row = {"id": vid, "name": names.get(vid, vid)}
+                try:
+                    out = os.path.join(db.MEDIA, f"lab-{vid[:12]}.mp3")
+                    with open(out, "wb") as f:
+                        f.write(tts(line, vid))
+                    row.update(file=os.path.basename(out), **feel(out))
+                    with open(out, "rb") as f:
+                        t = call("POST", "/v1/speech-to-text", files={"file": ("a.mp3", f, "audio/mpeg")}, data={"model_id": "scribe_v2", "language_code": "ceb"}).json()
+                    row.update(heard=str(t.get("text", ""))[:300], match=match(str(t.get("text", "")), line))
+                except EngineError as e:
+                    row["error"] = str(e)
+                except Exception as e:  # one voice failing never stops the others
+                    row["error"] = type(e).__name__
+                LAB["rows"].append(row)
+        finally:
+            LAB["running"] = False
+    threading.Thread(target=go, daemon=True).start()
