@@ -254,6 +254,7 @@ ADDRESS = re.compile(r"\b(?:mga\s+)?(?:boss|madam)(?:\s+(?:ug|at|and|&)\s+(?:mga
 
 def once(text):
     """He calls the viewers Boss or Madam once per script: every later 'boss' or 'madam' is left out, the sentence kept whole."""
+    text = re.sub(r"[\u00ad\u200b-\u200d\u2060\ufeff]", "", text or "")  # invisible marks a writer sometimes leaves inside words
     text = re.sub(r"\b((?:mga\s+)?(?:boss|madam))\s+(?:ug|at|and|&)\s+(?:mga\s+)?(?:boss|madam)\b", r"\1", text or "", flags=re.I)  # one word, not "boss ug madam"
     hits = list(ADDRESS.finditer(text))
     if len(hits) < 2:
