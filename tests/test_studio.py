@@ -1047,3 +1047,15 @@ def test_autopilot_words_vary_and_sound_alive(m):
     c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"}); h = c.get("/").data.decode()
     assert 'data-game="3D"' in h and 'data-game="2D"' in h and "6/4" not in h.split("Add random numbers")[1][:600]
     import json as J; assert J.loads(m.worker.voice.FEEL)["stability"] < 0.5
+
+
+def test_boss_or_madam_said_once(m):
+    """Every script calls the viewers Boss or Madam once: never twice, never 'boss ug madam'."""
+    L, X = m.worker.looks, m.writer
+    assert L.once("Ganina pa mo diri, mga boss? Mao ni atong hearing karon! Good luck, mga boss!") == "Ganina pa mo diri, mga boss? Mao ni atong hearing karon! Good luck!"
+    assert L.once("Boss ug madam, kumusta? Boss, naa na ang guide. Kita-kits, madam!") == "Boss, kumusta? Naa na ang guide. Kita-kits!"
+    for l in ("bisaya", "tagalog"):
+        m.db.put("lang", l)
+        for _ in range(12):
+            assert len(L.ADDRESS.findall(X.line())) == 1
+    assert len(L.ADDRESS.findall(L.safe_say("Oy boss, naa na! 3D: 1 2 3. Kita-kits sunod, boss!"))) == 1

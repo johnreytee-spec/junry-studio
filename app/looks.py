@@ -246,7 +246,30 @@ def safe_say(text, lang="bisaya"):
             continue
         at = next((k for k, p in enumerate(keep) if re.fullmatch(r"[\d\sD:,.\-]+", p, re.I)), len(keep))
         keep.insert(at, f)
-    return " ".join(keep)
+    return once(" ".join(keep))
+
+
+ADDRESS = re.compile(r"\b(?:mga\s+)?(?:boss|madam)(?:\s+(?:ug|at|and|&)\s+(?:mga\s+)?(?:boss|madam))?\b", re.I)
+
+
+def once(text):
+    """He calls the viewers Boss or Madam once per script: every later 'boss' or 'madam' is left out, the sentence kept whole."""
+    text = re.sub(r"\b((?:mga\s+)?(?:boss|madam))\s+(?:ug|at|and|&)\s+(?:mga\s+)?(?:boss|madam)\b", r"\1", text or "", flags=re.I)  # one word, not "boss ug madam"
+    hits = list(ADDRESS.finditer(text))
+    if len(hits) < 2:
+        return text
+    out = text
+    for h in reversed(hits[1:]):
+        a, b = h.start(), h.end()
+        before, after = out[:a], out[b:]
+        if re.search(r",\s*$", before):  # "Good luck, mga boss!" -> "Good luck!"
+            before = re.sub(r",\s*$", "", before)
+        elif re.match(r"\s*,", after):  # "Boss, ayaw..." -> "Ayaw..."
+            after = re.sub(r"^\s*,\s*", " ", after)
+        out = before + after
+    out = re.sub(r"\s+([!?.,])", r"\1", re.sub(r"\s{2,}", " ", out)).strip()
+    out = re.sub(r"([!?.]\s+|^)([a-z])", lambda m: m.group(1) + m.group(2).upper(), out)  # a sentence that now starts with a small letter
+    return re.sub(r"\b(Oy|Hoy|Uy)\s*([!?.,])", r"\1\2", out)
 
 
 FILL = {"bisaya": ["Ania ra sa ubos, tan-awa ninyo.", "Ayaw kalimti i-share sa barkada, boss!"],
