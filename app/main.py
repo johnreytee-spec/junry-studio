@@ -469,7 +469,8 @@ def pc_resume():
 
 @app.get("/api/pc/file/<name>")
 def pc_file(name):
-    if name != os.path.basename(name) or not db.one("SELECT id FROM videos WHERE status='waiting_pc' AND (still=? OR src=?)", name, name) and not any(name in a["images"] for a in avatars()):
+    if name != os.path.basename(name) or not db.one("SELECT id FROM videos WHERE status='waiting_pc' AND (still=? OR src=?)", name, name) and not any(name in a["images"] for a in avatars()) \
+            and not any(x["file"] == name for x in worker.looks.place_photos()):
         abort(404)
     return send_from_directory(db.MEDIA, name)
 
@@ -699,7 +700,7 @@ def settings():
 @app.get("/videos")
 def video_settings():
     slots = [dict(t=t, v=db.one("SELECT * FROM videos WHERE kind='lotto' AND slot_at=?", t), draw=lotto.short(lotto.next_draw(t, worker.tz()))) for t in worker.upcoming("lotto_slots", len(worker.times("lotto_slots")), worker.day_start() - 1)]
-    return render_template("videos.html", page="videos", s=setting_values()[0], colors=COLORS, designs=designs.ALL, slots=slots, tracks=music.tracks(True), lotto_on=db.flag("lotto_on"), missing=worker.missing(),
+    return render_template("videos.html", page="videos", snaps=worker.looks.place_photos(), s=setting_values()[0], colors=COLORS, designs=designs.ALL, slots=slots, tracks=music.tracks(True), lotto_on=db.flag("lotto_on"), missing=worker.missing(),
                            n=len(worker.times("lotto_slots")), day=len(worker.times("lotto_slots")) * (engines.USD_STILL + engines.USD_SECOND * int(db.get("duration"))))
 
 
@@ -712,6 +713,30 @@ def parse_times(xs):
                 raise ValueError
             out.append(f"{h:02d}:{m:02d}")
     return ",".join(sorted(set(out)))
+
+
+@app.post("/places/photos")
+def place_photos_add():
+    """His own photos of real places in Cebu. Each new picture is made in front of one of them."""
+    name = re.sub(r"\s+", " ", request.form.get("name", "")).strip(" |")[:80]
+    if not name:
+        return back("Write the name of the place first, for example Temple of Leah, Busay.", "bad", to="/videos#looks")
+    got = [n for n in (save_photo(f) for f in request.files.getlist("photos")[:10]) if n]
+    if not got:
+        return back("Choose one or more photos of the place.", "bad", to="/videos#looks")
+    scene = request.form.get("scene", "outside") if request.form.get("scene") in ("outside", "beach", "inside") else "outside"
+    db.put("place_photos", json.dumps(db.jget("place_photos") + [{"file": n, "name": name, "scene": scene} for n in got]))
+    return back(f"Added {len(got)} photo{'s' if len(got) > 1 else ''} of {name}.", to="/videos#looks")
+
+
+@app.post("/places/photos/delete")
+def place_photos_delete():
+    f = request.form.get("file", "")
+    keep = [x for x in db.jget("place_photos") if x["file"] != f]
+    if len(keep) != len(db.jget("place_photos")) and f == os.path.basename(f) and os.path.exists(engines.path(f)):
+        os.remove(engines.path(f))
+    db.put("place_photos", json.dumps(keep))
+    return back("Removed.", to="/videos#looks")
 
 
 @app.post("/settings/<part>")

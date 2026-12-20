@@ -524,7 +524,8 @@ def pc_job(v):
             r = im.width / im.height
         ratio = min(engines.RATIOS, key=lambda k: abs(engines.RATIOS[k] - r))
         return dict(id=v["id"], step=step, prompt=v["prompt"], ratio=ratio, images=[v["src"]] + pics)
-    return dict(id=v["id"], step=step, prompt=v["prompt"], ratio=engines.ratio(v), images=pics)
+    snap = json.loads(v["look"] or "{}").get("place_photo") if v["look"] else ""
+    return dict(id=v["id"], step=step, prompt=v["prompt"], ratio=engines.ratio(v), images=pics + ([snap] if snap and os.path.exists(engines.path(snap)) else []))
 
 
 def pc_done(i, step, name):

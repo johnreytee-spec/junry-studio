@@ -22,7 +22,7 @@ JEWELRY = """one elegant gold watch
 one gold chain
 one gold ring
 one gold bracelet"""
-PLACES = """Private podcast studio, Cebu City | dark wood panels, leather armchair, broadcast microphone, warm designer lamps | relaxed in the armchair, leaning in to the microphone
+OLD_PLACES = """Private podcast studio, Cebu City | dark wood panels, leather armchair, broadcast microphone, warm designer lamps | relaxed in the armchair, leaning in to the microphone
 Inside his parked luxury car, Cebu IT Park, Lahug, Cebu City | cream leather seats, glowing dashboard, office towers and evening lights through the window | one hand on the steering wheel
 Crimson Resort and Spa Mactan, Lapu-Lapu City, Cebu | tiered infinity pool stepping down toward the sea, palms | relaxed on a poolside lounger
 Dusit Thani Mactan Cebu Resort, Punta Engano, Cebu | very long infinity pool overlooking the ocean at sunset | standing by the pool edge
@@ -169,13 +169,47 @@ def film(look):
     return FILM[SCENES[scene((look or {}).get("place", ""))]["film"]]
 
 
+
+# Only real, well-known Cebu places, each with what makes it recognisable, so the picture looks like the actual spot and never a random resort.
+REAL_PLACES = """Temple of Leah, Busay, Cebu City | the real Temple of Leah: white Roman-style columns, wide stone staircase, bronze statue of Leah under the dome, Cebu City and the sea far below | standing on the grand stairs | | outside
+Tops Lookout, Busay, Cebu City | the stone viewing deck on the mountain top, the whole of Cebu City, the port and Mactan Island spread out below, late afternoon | standing at the stone rail | | outside
+Sirao Flower Garden, Busay, Cebu City | long rows of red and yellow celosia flowers, small Dutch-style windmill and huts, green mountains behind | standing on the path between the flower rows | | outside
+Il Corso promenade, South Road Properties, Cebu City | wide seaside walkway lined with tall palms, the sea on one side, the Cebu City skyline across the water | walking along the promenade | | outside
+Cebu-Cordova Link Expressway view, Cordova, Cebu | the long white cable-stayed CCLEX bridge with its two tall towers over the sea, Cebu City skyline behind it, golden hour | standing at the seaside rail with the bridge behind him | | outside
+Cebu IT Park, Lahug, Cebu City | modern glass office towers, the open plaza with trees and lit restaurants, young office workers after work | standing in the plaza | | outside
+Ayala Center Cebu, The Terraces, Cebu Business Park | open-air terraces with a big lawn, water features, restaurants with outdoor seating, tall towers around | standing on the terrace lawn | | outside
+Cebu Business Park, Cebu City | Ayala business district: tall glass towers, wide clean avenues, landscaped center islands, shiny cars at the curb | standing on the wide sidewalk | | outside
+Mactan Shrine, Lapu-Lapu City, Cebu | the big bronze Lapu-Lapu statue on its pedestal, the plaza around it, the sea and palm trees | standing in the plaza with the statue behind him | | outside
+Mactan Newtown beachfront, Lapu-Lapu City, Cebu | white-sand beach with modern condo towers right behind it, palms, calm blue water | standing on the sand | | beach
+Shangri-La Mactan, Lapu-Lapu City, Cebu | the resort's own white-sand cove, rows of white cabanas, tall palms, clear turquoise water | standing on the sand near the cabanas | | beach
+Plantation Bay Resort and Spa, Mactan, Cebu | the huge saltwater lagoon with white sand edges, colonial-style villas with sloped roofs, palms | standing at the edge of the lagoon | | beach
+Marco Polo Plaza Cebu, Nivel Hills, Cebu City | the hilltop pool deck, the whole of Cebu City and the sea far below, palms | standing at the pool edge | | outside
+Moalboal, Panagsama Beach, Cebu | the rocky shoreline with turquoise water, small boats, Pescador Island far out at sea | standing at the water's edge | | beach
+Kawasan Falls, Badian, Cebu | the bright turquoise pool under the tall white waterfall, green jungle all around, bamboo rafts | standing on the rocks by the pool | | beach
+Osmeña Peak, Dalaguete, Cebu | the jagged green hills of the highest peak in Cebu, rolling ridges to the horizon, blue sky | standing on the summit | | outside"""
+
+
+PLACES = REAL_PLACES
+
+
+def place_photos():
+    """His own photos of real Cebu places. The picture is made in front of the real place."""
+    return [x for x in db.jget("place_photos") if x.get("file")]
+
+
 def pick():
     """Avoids the most recent places so the feed does not repeat."""
     places = lines("places")
     used = [json.loads(r["look"]).get("place") for r in db.rows("SELECT look FROM videos WHERE look!='' ORDER BY id DESC LIMIT ?", max(0, len(places) // 2))]
     fresh = [p for p in places if p not in used] or places
     j = lines("jewelry")
-    place = random.choice(fresh)
+    place, photo = random.choice(fresh), ""
+    snaps = place_photos()
+    if snaps and random.random() < .75:  # mostly in front of a real place from his own photos
+        seen = [json.loads(r["look"]).get("place_photo") for r in db.rows("SELECT look FROM videos WHERE look!='' ORDER BY id DESC LIMIT ?", len(snaps) // 2)]
+        snap = random.choice([x for x in snaps if x["file"] not in seen] or snaps)
+        photo = snap["file"]
+        place = f"{snap['name']} | exactly the real place in his place photo | standing there talking to his phone camera | | {snap.get('scene') or 'outside'}"
     own = ([x.strip() for x in place.split("|")] + [""] * 3)[3]  # some places come with their own clothes
     wear = lines(SCENES[scene(place)]["wear"]) or lines("outfits") or ["plain t-shirt"]
     kind = SCENES[scene(place)]["film"]
@@ -183,7 +217,7 @@ def pick():
     gems = random.sample(j, min(len(j), random.choice((1, 2, 2)))) if j and (out or random.random() < .85) else []  # he shows off: jewelry in most videos, always outside
     return {"place": place, "outfit": own or random.choice(wear), "jewelry": gems, "cash": CASH if kind == "inside" else "",
             "phone": PHONE.get(kind, "") if random.random() < .8 else "",  # and his new iPhone in most videos
-            "flex": (OUT_BEACH if scene(place) == "beach" else OUT_STREET) if out else ""}
+            "flex": (OUT_BEACH if scene(place) == "beach" else OUT_STREET) if out else "", "place_photo": photo}
 
 
 # Outside he shows off too, but it must look like a normal day.
@@ -204,10 +238,13 @@ PHONE = {"inside": f"{IPHONE} lies face down on the table in front of him, its c
 def still_prompt(look, n_photos, notes="", wide=True):
     name, see, act = ([x.strip() for x in look["place"].split("|")] + ["", ""])[:3]
     return "\n".join(x for x in [
-        f"Photorealistic {'horizontal 16:9' if wide else 'vertical 9:16'} photo of the same man shown in the {n_photos} attached reference photo(s)."
+        f"Photorealistic {'horizontal 16:9' if wide else 'vertical 9:16'} photo of the same man shown in the first {n_photos} attached reference photo(s)."
         " A reference may be a character sheet with several panels and labels: use it only to learn how he looks, and output one single photo of him once, never a grid, collage or sheet."
         " Keep his face, age, complexion, hairline, build and any tattoos exactly as in the references. Do not beautify or blend with anyone else.",
-        f"Place: {name}, Philippines. What is visible: {see or 'the real, recognizable setting'}. It must look like a real place in Cebu, not a generic stock background.",
+        (f"The LAST attached photo is a real photo of {name}, Cebu, Philippines, taken there. That photo is the background: keep the real place exactly as it is, the same buildings, landmarks, trees, ground and light. "
+         "Put him into that real place at the right size and perspective, standing on its ground, so it looks like he really was there. Do not invent or replace anything in the place."
+         if look.get("place_photo") else
+         f"Place: {name}, Cebu, Philippines, the real place as it actually looks, recognisable to anyone from Cebu. What is visible: {see or 'its real, well-known features'}. Never a generic resort, a random city or a stock background."),
         f"He is {act}." if act else "",
         f"Outfit: {look['outfit']}. Jewelry: {' and '.join(look.get('jewelry') or []) or 'none'}. These clothes fit the place, never change them to something formal or out of place.",
         film(look)["still"] + ".",

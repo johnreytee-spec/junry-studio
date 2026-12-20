@@ -68,6 +68,14 @@ def init():
                 more = [x for x in looks.NEW_PLACES.splitlines() if x not in have]
                 c.execute("UPDATE settings SET v=? WHERE k='places'", ("\n".join(have + more),))
             c.execute("INSERT OR REPLACE INTO settings(k,v) VALUES('luxe_outside','1')")
+        if not c.execute("SELECT 1 FROM settings WHERE k='real_cebu'").fetchone():  # once: only real, well-known Cebu places; lines he wrote himself stay
+            r = c.execute("SELECT v FROM settings WHERE k='places'").fetchone()
+            if r:
+                from . import looks
+                old = set(looks.OLD_PLACES.splitlines() + looks.NEW_PLACES.splitlines())
+                mine = [x for x in r[0].splitlines() if x.strip() and x not in old and x not in looks.REAL_PLACES.splitlines()]
+                c.execute("UPDATE settings SET v=? WHERE k='places'", ("\n".join(looks.REAL_PLACES.splitlines() + mine),))
+            c.execute("INSERT OR REPLACE INTO settings(k,v) VALUES('real_cebu','1')")
 
 
 def get(k):

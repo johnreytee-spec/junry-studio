@@ -410,9 +410,8 @@ def test_points_instead_of_saying(m):
 
 def test_place_decides_clothes_hands_and_camera(m):
     L = m.worker.looks; a = m.db.avatar(1); got = {p.split("|")[0].split(",")[0].strip(): L.scene(p) for p in L.PLACES.splitlines()}; print(got)
-    want = dict(beach=("Crimson Resort and Spa Mactan", "Dusit Thani Mactan Cebu Resort", "Shangri-La Mactan", "Private yacht off Mactan Island", "Plantation Bay Resort and Spa", "Abaca Resort", "Mövenpick Hotel Mactan Island Cebu", "Mactan Newtown beachfront"), car=("Inside his parked luxury car",), booth=("Private podcast studio",),
-                inside=("Five-star hotel lobby", "Hotel suite", "Fine dining restaurant", "Hotel executive lounge", "Penthouse living room", "Private jet", "Tailor and menswear boutique"),
-                outside=("Cebu Yacht Club", "Hotel suite balcony", "Penthouse rooftop with a pool", "Modern hillside mansion", "Mansion driveway", "Cebu Country Club", "Temple of Leah", "Il Corso seaside promenade", "NUSTAR Resort grand entrance", "Marco Polo Plaza Cebu pool deck", "Cebu Business Park", "Cebu IT Park central plaza", "Maria Luisa Estate Park", "Amara waterfront village", "Tops Lookout"))
+    want = dict(beach=("Mactan Newtown beachfront", "Shangri-La Mactan", "Plantation Bay Resort and Spa", "Moalboal", "Kawasan Falls"),
+                outside=("Temple of Leah", "Tops Lookout", "Sirao Flower Garden", "Il Corso promenade", "Cebu-Cordova Link Expressway view", "Cebu IT Park", "Ayala Center Cebu", "Cebu Business Park", "Mactan Shrine", "Marco Polo Plaza Cebu", "Osmeña Peak"))
     for k, names in want.items():
         for n in names: assert got[n] == k, (n, got[n])
     assert sum(map(len, want.values())) == len(got) and L.scene("SM Seaside mall, Cebu City") == "inside" and L.scene("Colon Street | crowds") == "outside" and L.scene("X | y | z | | booth") == "booth"
@@ -1059,3 +1058,22 @@ def test_boss_or_madam_said_once(m):
         for _ in range(12):
             assert len(L.ADDRESS.findall(X.line())) == 1
     assert len(L.ADDRESS.findall(L.safe_say("Oy boss, naa na! 3D: 1 2 3. Kita-kits sunod, boss!"))) == 1
+
+
+def test_real_cebu_places_and_place_photos(m):
+    """Only real, well-known Cebu places; his own photos of a real place go to Flow last and the prompt keeps that place exactly."""
+    L, W, D = m.worker.looks, m.worker, m.db
+    assert all("Cebu" in p.split("|")[0] for p in L.REAL_PLACES.splitlines()) and not [p for p in L.lines("places") if "podcast studio" in p.lower() or "private jet" in p.lower()]
+    look = L.pick(); assert "Cebu, Philippines" in L.still_prompt(look, 1, wide=False) and "random city" in L.still_prompt(look, 1, wide=False)
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
+    with c.session_transaction() as s: t = s["csrf"]
+    c.post("/places/photos", data={"csrf": t, "name": "Temple of Leah, Busay", "scene": "outside", "photos": (io.BytesIO(PNG), "leah.png")}, content_type="multipart/form-data")
+    snaps = L.place_photos(); assert len(snaps) == 1 and snaps[0]["name"] == "Temple of Leah, Busay"
+    got = [L.pick() for _ in range(40)]; ph = [x for x in got if x["place_photo"]]
+    assert len(ph) > 15 and all("Temple of Leah" in x["place"] for x in ph)
+    p = L.still_prompt(ph[0], 3, wide=False); assert "LAST attached photo is a real photo of Temple of Leah" in p and "first 3 attached" in p
+    i = D.add(kind="lotto", status="waiting_pc", pc_step="still", look=json.dumps(ph[0]), avatars=json.dumps([1]))
+    assert W.pc_job(D.video(i))["images"][-1] == snaps[0]["file"]
+    D.put("pc_token", "tok123"); assert c.get(f"/api/pc/file/{snaps[0]['file']}", headers={"Authorization": "Bearer tok123"}).status_code == 200
+    assert b"Real place photos from Cebu" in c.get("/videos").data
+    c.post("/places/photos/delete", data={"csrf": t, "file": snaps[0]["file"]}); assert not L.place_photos()

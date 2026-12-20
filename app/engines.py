@@ -1,5 +1,5 @@
 """Stills, videos and reel downloads."""
-import base64, mimetypes, os, subprocess, time, uuid
+import base64, json, mimetypes, os, subprocess, time, uuid
 from urllib.parse import urlparse
 import requests
 from . import db, designs, hf
@@ -87,6 +87,9 @@ def still(v, av, prompt, engine, on_paid):
         return n
     n, p = new(v["id"], "png", "still")
     photos = [path(x) for x in av["images"][:5]]
+    snap = (json.loads(v["look"]).get("place_photo") if v["look"] else "") if "look" in v.keys() else ""
+    if snap and os.path.exists(path(snap)):  # his real photo of the place goes last, as the prompt says
+        photos.append(path(snap))
     if engine == "hf":
         hf.run("image", ["--prompt", prompt, "--aspect_ratio", ratio(v), "--resolution", "2k", *[x for q in photos for x in ("--image", q)]], v, p, lambda c: on_paid(0, c))
         return n
