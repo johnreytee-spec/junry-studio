@@ -1127,3 +1127,18 @@ def test_voice_is_made_crisp(m):
     import app.lotto as lo, inspect
     src = inspect.getsource(lo)
     assert "highpass=f=85" in lo.CRISP and "deesser" in lo.CRISP and "{CRISP},loudnorm=I=-14" in src and "ratio=3:attack=15" in src
+
+
+def test_higgsfield_upload_hiccup_retries_by_itself(m, monkeypatch):
+    import app.hf as H, subprocess as sp
+    class R: returncode = 1; stdout = ""; stderr = "Error: Higgsfield API error (HTTP 520). failed to PUT media bytes to upload_url: 520"
+    monkeypatch.setattr(H.subprocess, "run", lambda *a, **k: R())
+    try:
+        H.cli("generate", "create", "nano_banana_pro"); assert False
+    except H.EngineError as e:
+        assert e.retry and "Trying again" in str(e)
+    R.stderr = "Error: Higgsfield API error (HTTP 502)"
+    try:
+        H.cli("generate", "create", "magi_2"); assert False
+    except H.EngineError as e:
+        assert not e.retry  # the job may exist: never submit it twice

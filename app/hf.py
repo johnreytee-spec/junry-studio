@@ -37,7 +37,9 @@ def cli(*a, timeout=300):
         if re.search(r"not authenticated|session expired|auth login", msg, re.I):
             db.put("hf_ok", "")
             msg = "Higgsfield was signed out. Press Reconnect in Setup."
-        raise EngineError("Higgsfield: " + msg)
+        # A hiccup while sending the pictures happens before any job exists, so trying again later never pays twice.
+        safe = bool(re.search(r"failed to (PUT|upload)|upload_url", msg, re.I)) or (a[:2] != ("generate", "create") and bool(re.search(r"HTTP 5\d\d|timed? ?out|temporarily", msg, re.I)))
+        raise EngineError("Higgsfield: " + msg + (" Trying again by itself in a few minutes." if safe else ""), retry=safe)
     try:
         return json.loads(r.stdout)
     except ValueError:
