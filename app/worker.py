@@ -139,7 +139,7 @@ def reject(i):
 def delete(i):
     """Removes the files for good. The empty row stays hidden, so Autopilot does not fill the same time slot again."""
     v = db.video(i)
-    if not v or not db.move(i, ("review", "still_review", "waiting_flow", "waiting_pc", "failed", "rejected", "expired"), "deleted"):
+    if not v or not db.move(i, ("review", "still_review", "waiting_flow", "waiting_pc", "failed", "rejected", "expired", "queued"), "deleted"):
         return False
     drop_files(v)
     return True

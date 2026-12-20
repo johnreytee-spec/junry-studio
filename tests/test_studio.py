@@ -1002,3 +1002,13 @@ def test_videos_play_on_phones(tmp_path):
     assert lo.playable(p) is True and lo.playable(p) is False
     lv = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=level", "-of", "csv=p=0", p], capture_output=True, text=True).stdout.strip()
     assert int(lv) <= 42 and "4.2" in lo.PLAYABLE
+
+
+def test_video_being_made_can_be_stopped_and_deleted(m):
+    """A video still in line or waiting for the PC has a Stop and delete button that works."""
+    W = m.worker
+    for st in ("queued", "waiting_pc"):
+        i = W.db.add(kind="script", status=st, script="x", lang="bisaya")
+        assert W.delete(i) and W.db.video(i)["status"] == "deleted"
+    html = open(os.path.join(os.path.dirname(W.__file__), "templates", "_jobs.html")).read()
+    assert "/delete" in html and "Stop and delete" in html

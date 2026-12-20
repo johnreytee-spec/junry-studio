@@ -265,9 +265,11 @@ class Flow:
 
     def generate(self, video):
         p = self.p
-        p.evaluate("""() => document.querySelectorAll('button[aria-label="Trash batch"]').forEach(b => b.dataset.jrOld = '1')""")
+        p.evaluate("""() => { document.querySelectorAll('button[aria-label="Trash batch"]').forEach(b => b.dataset.jrOld = '1');
+            document.querySelectorAll('flow-grid-tile-container').forEach(c => c.dataset.jrOld = '1'); }""")
         # Flow's library view (Dec 2026): every picture or video has its own id. A new id after Generate is this job's result.
-        before = p.evaluate("""() => [...document.querySelectorAll('[data-media-id]')].map(e => e.dataset.mediaId)""")
+        before = p.evaluate("""() => [...document.querySelectorAll('[data-media-id]')].map(e => e.dataset.mediaId)
+            .concat([...document.querySelectorAll('flow-grid-tile-container img')].map(i => 'src:' + (i.currentSrc || i.src).split('=')[0]))""")
         fails = lambda: p.evaluate(r"""() => (document.querySelector('main')?.innerText.match(/(^|\n)Failed\n[^\n]*/g) || [])""")
         failed_before = len(fails())
         p.locator(GO).click()
@@ -277,6 +279,22 @@ class Flow:
             time.sleep(5)
             st = p.evaluate("""([video, before]) => {
                 const old = new Set(before);
+                // Dec 20: generated videos have no media id; a tile whose preview was not on the page before is this job's result
+                const fresh = [...document.querySelectorAll('flow-grid-tile-container')].filter(c => {
+                    if (/^jr\\d+/.test(c.getAttribute('aria-label') || '') || /Uploaded/i.test(c.innerText || '')) return false;
+                    if (video !== !!c.querySelector('flow-video-tile, video')) return false;
+                    const im = c.querySelector('img');
+                    return !(im && old.has('src:' + (im.currentSrc || im.src).split('=')[0])) && !(c.querySelector('[data-media-id]') && old.has(c.querySelector('[data-media-id]').dataset.mediaId));
+                }).sort((a, b) => a.getBoundingClientRect().y - b.getBoundingClientRect().y);
+                // newest first: the result sits above every tile that was already there (a late-loading old tile never counts)
+                const all = [...document.querySelectorAll('flow-grid-tile-container')], firstOld = all.findIndex(c => c.dataset.jrOld && !/^jr\\d+/.test(c.getAttribute('aria-label') || ''));
+                if (fresh.length && !fresh[0].dataset.jrOld && (firstOld < 0 || all.indexOf(fresh[0]) < firstOld)) {
+                    const c = fresh[0], im = c.querySelector('img'), text = c.innerText || '';
+                    document.querySelectorAll('[data-jr-row]').forEach(e => delete e.dataset.jrRow);
+                    c.dataset.jrRow = '1';
+                    const done = !!(im && im.naturalWidth > 0 && /\\/asb\\//.test(im.currentSrc || im.src)) || !!c.querySelector('video[src], video source');
+                    return {state: /(^|\\s)\\d{1,2}%(\\s|$)/.test(text) ? 'busy' : done ? 'ready' : 'wait', text: text.slice(0, 300)};
+                }
                 const tiles = [...document.querySelectorAll('[data-media-id]')].filter(e => !old.has(e.dataset.mediaId))
                     .map(e => ({e, box: e.closest('flow-grid-tile-container') || e.closest('[role=group]') || e.parentElement}))
                     .filter(t => !/^jr\\d+/.test(t.box.getAttribute('aria-label') || '') && !/Uploaded/i.test(t.box.innerText || ''));
@@ -429,6 +447,9 @@ CTX = []
 LOCK = []
 
 
+BORN = os.path.getmtime(__file__)
+
+
 def one_runner():
     """Only one runner at a time: a second click on the desktop icon just says it is already on."""
     f = open(os.path.join(WORK, "runner.lock"), "a+")
@@ -569,6 +590,9 @@ def main():
                 time.sleep(60)
                 continue
             job = r.get("job")
+            if not job and os.path.getmtime(__file__) != BORN:  # a newer runner was put in place: restart into it (the start file reopens it)
+                log("A newer runner is in place. Restarting into it.")
+                sys.exit(5)
             if not job:
                 quiet += 1
                 if quiet % 90 == 0:
@@ -586,5 +610,7 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         log("Stopped.")
     except SystemExit as e:
+        if e.code == 3:  # another runner is already on: stop for good, never loop and try again every few seconds
+            sys.exit(3)
         log(str(e))
         sys.exit(1)
