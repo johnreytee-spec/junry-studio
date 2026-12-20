@@ -52,16 +52,8 @@ def next_draw(ts, tz):
 
 
 def pick(draw, layout="red"):
-    """2 PM: two 3D numbers. 5 PM: 3D plus 2D. 9 PM: one of tonight's six-number games."""
-    d3 = lambda: {"game": "3D", "nums": [R.randrange(10) for _ in range(3)]}
-    if not designs.wide(layout) and draw.hour != 21:
-        return [d3() for _ in range(4)]
-    if draw.hour == 14:
-        return [d3(), d3()]
-    if draw.hour == 17:
-        return [d3(), {"game": "2D", "nums": [R.randint(1, 31) for _ in range(2)]}]
-    g = R.choice([k for k, (_, days) in NIGHT.items() if draw.weekday() in days])
-    return [{"game": g, "nums": sorted(R.sample(range(1, NIGHT[g][0] + 1), 6))}]
+    """Every draw (2 PM, 5 PM, 9 PM): one 3D and one 2D. He only does 3D and 2D, never the six-number games."""
+    return [{"game": "3D", "nums": [R.randrange(10) for _ in range(3)]}, {"game": "2D", "nums": [R.randint(1, 31) for _ in range(2)]}]
 
 
 def spoken_game(g):

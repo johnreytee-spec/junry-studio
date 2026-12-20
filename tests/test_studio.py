@@ -70,9 +70,9 @@ def test_numbers_and_draws(m):
     assert [L.next_draw(at(16, h, mi), TZ).hour for h, mi in ((10, 0), (15, 0), (18, 30))] == [14, 17, 21]
     assert L.next_draw(at(16, 22), TZ).day == 17
     for _ in range(300):
-        p = L.pick(datetime(2026, 12, 16, 21, tzinfo=TZ))[0]  # Wednesday night
-        assert p["game"] in ("6/45", "6/55") and len(set(p["nums"])) == 6 and 1 <= min(p["nums"]) and max(p["nums"]) <= int(p["game"][2:])
-        for h in (14, 17): p = L.pick(datetime(2026, 12, 16, h, tzinfo=TZ)); assert len(p) == 4 and all(x["game"] == "3D" and all(0 <= n <= 9 for n in x["nums"]) for x in p)
+        for h in (14, 17, 21):  # only 3D and 2D, never the six-number games
+            p = L.pick(datetime(2026, 12, 16, h, tzinfo=TZ)); assert [x["game"] for x in p] == ["3D", "2D"]
+            assert all(0 <= n <= 9 for n in p[0]["nums"]) and all(1 <= n <= 31 for n in p[1]["nums"])
     for wd in range(7): assert L.pick(datetime(2026, 12, 14 + wd, 21, tzinfo=TZ))
     assert [L.say_number(n, "english") for n in (0, 17, 42, 50)] == ["zero", "seventeen", "forty two", "fifty"]
     assert [L.say_number(n, "tagalog") for n in (0, 17, 42, 50)] == ["sero", "labimpito", "apatnapu't dalawa", "limampu"]
@@ -183,7 +183,7 @@ def test_places_hooks_and_layouts_vary(m):
 
 def test_red_style_and_mix(m, tmp_path):
     m.db.put("layout", "mix"); m.worker.step_make(); rows = m.db.rows("SELECT * FROM videos ORDER BY id"); assert len({r["layout"] for r in rows}) == 3 and all(r["layout"] in m.worker.designs.ALL for r in rows)
-    d = datetime(2026, 12, 16, 14, tzinfo=TZ); p = m.lotto.pick(d, "red"); assert len(p) == 4 and {x["game"] for x in p} == {"3D"}
+    d = datetime(2026, 12, 16, 14, tzinfo=TZ); p = m.lotto.pick(d, "red"); assert {x["game"] for x in p} == {"3D", "2D"}
     s = m.lotto.script(d, p, "spanish"); assert len(s.split()) <= 25
     a, o = str(tmp_path / "a.mp4"), str(tmp_path / "o.mp4"); open(a, "wb").write(S["mp4"]); m.lotto.burn(a, o, d, p, "Pinaskuhan", "red"); assert m.lotto.probe(o)[:2] == (1080, 1920)
     m.db.run("UPDATE videos SET look=''"); looks = [m.worker.looks.pick() for _ in range(200)]; assert not [w for p in m.worker.looks.PLACES.lower().splitlines() for w in ("construction", "market", "repair", "jeepney", "fish port", "rice field", "apron") if w in p] and all("polo" in x["outfit"] for x in looks if "Country Club" in x["place"]) and "No work clothes" in m.worker.looks.still_prompt(looks[0], 1) and "No work clothes" in m.worker.looks.video_prompt("x", m.db.avatar(1), 10, "bisaya", "", looks[0])
