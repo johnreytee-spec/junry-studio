@@ -1077,3 +1077,10 @@ def test_real_cebu_places_and_place_photos(m):
     D.put("pc_token", "tok123"); assert c.get(f"/api/pc/file/{snaps[0]['file']}", headers={"Authorization": "Bearer tok123"}).status_code == 200
     assert b"Real place photos from Cebu" in c.get("/videos").data
     c.post("/places/photos/delete", data={"csrf": t, "file": snaps[0]["file"]}); assert not L.place_photos()
+
+
+def test_pictures_and_videos_ask_for_real_unedited_phone_look(m):
+    L = m.worker.looks; a = m.db.avatar(1); k = L.pick()
+    s, v = L.still_prompt(k, 1, wide=False), L.video_prompt("x", a, 10, "bisaya", "", k)
+    assert "not an AI image" in s and "no bokeh" in s and "not oversaturated" in s and "not AI" in v and "no bokeh" in v
+    assert "no bokeh" in L.plain_prompt("x", 10, "bisaya")

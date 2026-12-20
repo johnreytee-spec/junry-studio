@@ -256,6 +256,7 @@ def still_prompt(look, n_photos, notes="", wide=True):
         ". Eyes to camera, mouth slightly open as if about to speak, friendly and excited.",
         "Candid, like a frame from a real phone video: natural light, natural texture, relaxed posture caught mid-movement, believable hands, correct fingers. The background has real depth and everyday activity, like a place in use, never a flat backdrop.",
         SHARP,
+        REAL,
         "No readable text, signs, numbers, captions, logos or watermark. Nothing covering the face. " + ("No other people anywhere in the picture, only him." if look.get("plain", 0) >= 3 else "Other people stay behind him, never in front of his face." if look.get("flex") else "Other people only small, in the background."),
         f"Correction from the owner: {notes}" if notes else ""] if x)
 
@@ -338,7 +339,14 @@ FEEL = ("He talks with real feeling, like a lively Filipino vlogger talking to h
         "a short natural laugh or \"ay!\" where it fits, and his pitch, speed and loudness change from sentence to sentence. Never flat, never monotone, never reading.")
 
 
-SHARP = "Deep focus like a phone camera: the background is sharp and detailed, no blur, no bokeh, no portrait mode."
+SHARP = ("Deep focus like a normal phone camera at arm's length: the background is as sharp and detailed as he is, all the way to the far buildings and horizon. "
+         "No blur, no bokeh, no depth of field, no portrait mode, no soft dreamy haze.")
+
+# What makes a picture look AI-made, spelled out so the picture avoids it.
+REAL = ("It must look like an ordinary, unedited photo a friend took on an iPhone, not an AI image: true-to-life colors (not oversaturated, no orange-and-teal grade, no HDR glow), "
+        "real daylight with real shadows, a real face with natural pores and small imperfections (not smooth or plastic), clothes with natural creases, "
+        "everyday details of the real place (uneven tiles, wires, signs too far to read, plants, parked motorbikes or cars where they belong), slightly imperfect framing. "
+        "Nothing glossy, cinematic, painted or too perfect.")
 
 
 RULES = """Multi-shot: cut between different camera angles in every video, never one static shot.
@@ -376,7 +384,7 @@ def plain_prompt(script, seconds, lang, point=True):
         "Midway he points down with one finger toward the bottom of the frame." if point else "",
         f"He speaks natural everyday {tongue} with accurate lip sync and says exactly this: \"{safe_say(script, lang)}\"",
         FEEL,
-        "He does not say any numbers. Natural movement, natural light, the background keeps moving a little. Sharp background, no blur.",
+        "He does not say any numbers. Natural movement, natural light, the background keeps moving a little. Sharp background as detailed as he is, no blur, no bokeh. Real unedited phone footage with natural colors, not AI-looking.",
         "No text, subtitles, numbers, logos or watermark on screen."])
 
 
@@ -407,6 +415,7 @@ def video_prompt(script, avatar, seconds, lang, notes="", look=None, point=True)
         "No dead air: he is already talking in the first half second and keeps going, each sentence runs straight into the next with only a quick breath. He points while he is talking, never in silence, and is still smiling or laughing when the clip ends.",
         "Sound: his voice up front as a phone would record it in that place, with the real ambience of the place under it. No music.",
         SHARP,
+        "It looks like real unedited phone footage, not AI: natural colors, real light, a real face with natural texture, a slightly handheld camera, the real place staying exactly as in the first frame.",
         "Always follow:\n" + "\n".join("- " + r for r in rules()) if rules() else "",
         f"Correction from the owner: {notes}" if notes else "",
         "No text, subtitles, numbers, logos or watermark on screen."] if x)
