@@ -154,6 +154,9 @@ def pointed(text, lang="bisaya"):
     out = re.sub(r"\s+", " ", out)
     start = not re.search(r"[^\s.!?\n]\s*\x01", out) or bool(re.search(r"[.!?]\s*\x01", out))
     say = POINT[lang if lang in POINT else "bisaya"]
+    if re.search(r"\b(ubos|ibaba|baba)\b", out.replace("\x01", ""), re.I):  # the line already sends them below: never say it twice
+        out = re.sub(r"(^|[.!?]\s*)\x01\.?\s*", r"\1", re.sub(r"[,\s]*\x01", "\x01", out)).replace("\x01", ". ")
+        return re.sub(r"\s+", " ", re.sub(r"\s*\.\s*\.", ".", out)).strip(" .") + ("" if out.strip()[-1:] in "!?" else ".")
     return out.replace("\x01", say[0].upper() + say[1:] if start else say).strip()
 
 

@@ -273,6 +273,10 @@ def clean_say(script, lang, n, point=True):
     return " ".join([line.split("!")[0] + "!"] + nums + [line.rsplit(".", 1)[-1].strip() or "Good luck, mga boss!"])
 
 
+FEEL = ("He talks with real feeling, like a lively Filipino vlogger talking to his friends: a smile you can hear, excitement that rises on the good part, "
+        "a short natural laugh or \"ay!\" where it fits, and his pitch, speed and loudness change from sentence to sentence. Never flat, never monotone, never reading.")
+
+
 SHARP = "Deep focus like a phone camera: the background is sharp and detailed, no blur, no bokeh, no portrait mode."
 
 
@@ -310,6 +314,7 @@ def plain_prompt(script, seconds, lang, point=True):
         "He holds his phone at arm's length and talks to the camera like a casual vlog, friendly and relaxed, looking at the lens.",
         "Midway he points down with one finger toward the bottom of the frame." if point else "",
         f"He speaks natural everyday {tongue} with accurate lip sync and says exactly this: \"{safe_say(script, lang)}\"",
+        FEEL,
         "He does not say any numbers. Natural movement, natural light, the background keeps moving a little. Sharp background, no blur.",
         "No text, subtitles, numbers, logos or watermark on screen."])
 
@@ -335,7 +340,7 @@ def video_prompt(script, avatar, seconds, lang, notes="", look=None, point=True)
         "He faces the camera in every shot, from the first frame to the last: he looks at the lens the whole time, even while he points. Only the distance, height and framing change between shots. His whole face stays in the top 40% of the frame in every shot, even in the closer ones his chin stays above the middle, because text covers the bottom half: nothing ever passes in front of his face.",
         LIFE,
         f"Background: {name + ', ' if name else ''}{see or 'the same real place as in the image'}. It is alive in every shot: {SCENES[kind]['alive']}. Real depth, nothing frozen.",
-        f"He speaks native {tongue}. Relaxed and friendly like a real conversation, with accurate lip sync" + (f". Voice: {avatar['voice']}" if avatar["voice"] else "") + ". It is one unbroken recording: his voice continues smoothly across the cuts, same tone and same room.",
+        f"He speaks native {tongue}, the way Filipinos really talk on Facebook Reels, with accurate lip sync. {FEEL}" + (f". Voice: {avatar['voice']}" if avatar["voice"] else "") + ". It is one unbroken recording: his voice continues smoothly across the cuts, same tone and same room.",
         f'He says exactly this and nothing else: "{script}"' if point else f'He says exactly this, every number clearly and in this order, and nothing else: "{script}"',
         "He does not say any numbers. He only points down toward the bottom of the frame, which stays empty." if point else "",
         "No dead air: he is already talking in the first half second and keeps going, each sentence runs straight into the next with only a quick breath. He points while he is talking, never in silence, and is still smiling or laughing when the clip ends.",

@@ -4,18 +4,18 @@ from datetime import datetime
 from . import db, editor, looks, script
 
 log = logging.getLogger("writer")
-LINES = """Mga boss, nangaon na mo? Ako wala pa, pero naa na ang guide hearing karong adlawa. Tan-awa sa ubos, good luck!
+LINES = """Mga boss, nangaon na mo? Ako wala pa, pero naa na ang guide hearing karong adlawa. Good luck, mga boss!
 Madam, ayaw sa pakit-a sa imong bana ha? Naa na ang guide karon. Basin mao na ni, no? Good luck, madam!
-Boss, kung molusot ni, ilibre ko og kape ha? Joke ra! Naa na ang guide karon. Tan-awa sa ubos, good luck!
-Mga boss, kumusta mo? Ako napud ni, inyong amigo sa hearing. Naa na ang guide karon. Tan-awa sa ubos, good luck!
+Boss, kung molusot ni, ilibre ko og kape ha? Joke ra! Naa na ang guide karon. Good luck, mga boss!
+Mga boss, kumusta mo? Ako napud ni, inyong amigo sa hearing. Naa na ang guide karon. Good luck, mga boss!
 Boss, ayaw sa i-scroll! Naa na ang guide hearing karong adlawa. Basin mao na ni, no? Good luck, mga boss!
-Boss, kalingawan ra ni ha? Pampalingaw lang ni! Naa na ang guide karon. Tan-awa sa ubos, good luck!
-Mga boss, basin mao na gyud ni, no? Naa na ang guide karon, ania ra sa ubos. Tan-awa lang, mga boss!
-Boss ug madam, basin karon na ni! Naa na ang guide karon. Tan-awa sa ubos. Good luck, boss!
+Boss, kalingawan ra ni ha? Pampalingaw lang ni! Naa na ang guide karon. Good luck, mga boss!
+Mga boss, basin mao na gyud ni, no? Naa na ang guide karon. Good luck, mga boss!
+Boss ug madam, kumusta ang adlaw? Basin karon na gyud ni! Naa na ang guide karon. Good luck, boss!
 Boss, molusotay ni, ha? Basin karon na gyud ni. Tan-awa lang una, boss, ayaw sa i-scroll. Good luck nato!""".splitlines()
-PASKO = """Mga boss, pinaskuhan ni nako sa imoha! Ania ra sa ubos, tan-awa. Maayong Pasko ninyong tanan!
-Mga boss, wala koy regalo, pero naa koy guide karong Pasko! Tan-awa sa ubos, ha? Good luck, mga boss!
-Mga boss, Pasko na baya! Naa na ang guide karon, ania sa ubos. Good luck, mga boss!""".splitlines()
+PASKO = """Mga boss, pinaskuhan ni nako sa imoha! Naa na ang guide karong Pasko. Maayong Pasko ninyong tanan!
+Mga boss, wala koy regalo, pero naa koy guide karong Pasko! Ayaw kalimti, ha? Good luck, mga boss!
+Mga boss, Pasko na baya! Nakapalit na mo og regalo? Naa na ang guide karon. Good luck, mga boss!""".splitlines()
 # How it really sounds: what is said in the sample Reels he chose. He can add to these on the Autopilot page.
 TALK = """Mga boss, basin mao na ni, mga boss, no? Naa na ang guide karon, mga boss. Ania ra sa ubos, tan-awa lang.
 Libre ra ni mga boss, wala ni bayad mga boss. Ayaw mo og pailad anang nangayo og VIP kay dili na kami, no?

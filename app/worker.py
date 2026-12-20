@@ -301,10 +301,24 @@ def plan():
         try:
             db.add(kind="lotto", status="queued", slot_at=t, engine="pc" if db.get("engine") == "pc" else "", draw_at=draw.timestamp(), picks=json.dumps(picks), avatars=json.dumps([int(db.get("lotto_avatar"))]),
                    title=" and ".join(dict.fromkeys(p["game"] for p in picks)) + " hint", hook=hook(look), layout=look, theme=theme(), lang=db.get("lang"),
-                   script=lotto.script(draw, picks, db.get("num_style"), db.get("lang")), caption=lotto.caption(draw, picks))
+                   script=auto_script(draw, picks), caption=lotto.caption(draw, picks))
         except sqlite3.IntegrityError:
             pass
     ready_check(now)
+
+
+def auto_script(draw, picks):
+    """Autopilot's words: a fresh line from the script writer (never the same few sentences every day), then the numbers."""
+    nums = ". ".join(f"{p['game']}: " + (" ".join(map(str, p["nums"])) if p["game"] == "3D" else ", ".join(f"{n:02d}" for n in p["nums"])) for p in picks) + "."
+    try:
+        from . import writer
+        line = writer.line()
+    except Exception:
+        log.exception("writer")
+        line = ""
+    if not line:
+        return lotto.script(draw, picks, db.get("num_style"), db.get("lang"))
+    return f"{line} {nums}"
 
 
 def ready_check(now):

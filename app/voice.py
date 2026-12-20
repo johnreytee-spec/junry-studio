@@ -9,6 +9,8 @@ from .common import EngineError
 log = logging.getLogger("voice")
 BASE = os.environ.get("ELEVEN_BASE", "https://api.elevenlabs.io")
 MODEL = "eleven_voice_changer_v2"
+# Low stability and some style keep the ups and downs of how he said it, so the new voice never goes flat.
+FEEL = '{"stability": 0.3, "similarity_boost": 0.8, "style": 0.45, "use_speaker_boost": true}'
 USD_MINUTE = 0.12  # listed price, December 2026; for the spending record only
 
 
@@ -67,7 +69,7 @@ def change(raw, paid=lambda usd: None):
     if not ready() or not lotto.has_audio(src):
         return raw, ""
     name = next((v["name"] for v in db.jget("el_voices") if v["id"] == db.get("el_voice")), "your voice")
-    tag = hashlib.sha1((db.get("el_voice") + MODEL).encode()).hexdigest()[:8]
+    tag = hashlib.sha1((db.get("el_voice") + MODEL + FEEL).encode()).hexdigest()[:8]
     out = f"{raw.rsplit('.', 1)[0]}-vc{tag}.mp4"  # kept, so making the same clip again costs nothing
     dst = os.path.join(db.MEDIA, out)
     if os.path.exists(dst):
@@ -79,7 +81,7 @@ def change(raw, paid=lambda usd: None):
             ff = lambda *x: subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *x], check=True, timeout=180, capture_output=True)
             ff("-i", src, "-vn", "-ac", "1", "-ar", "44100", "-b:a", "192k", a)
             with open(a, "rb") as f:
-                r = call("POST", f"/v1/voice-changer/{db.get('el_voice')}", files={"audio": ("in.mp3", f, "audio/mpeg")}, data={"model_id": MODEL, "remove_background_noise": "true"})
+                r = call("POST", f"/v1/voice-changer/{db.get('el_voice')}", files={"audio": ("in.mp3", f, "audio/mpeg")}, data={"model_id": MODEL, "remove_background_noise": "true", "voice_settings": FEEL})
             paid(USD_MINUTE * dur / 60)
             with open(b, "wb") as f:
                 f.write(r.content)

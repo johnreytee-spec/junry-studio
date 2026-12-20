@@ -400,7 +400,7 @@ def test_points_instead_of_saying(m):
     for lang in ("bisaya", "tagalog"):
         for h in (14, 17, 21):
             for _ in range(30):
-                d = datetime(2026, 12, 16, h, tzinfo=TZ); q = f(m.lotto.script(d, m.lotto.pick(d), "spanish", lang), lang); assert not s.read(q)[0] and q.count(s.POINT[lang][6:]) == 1 and "three D" not in q and "six" not in q, q
+                d = datetime(2026, 12, 16, h, tzinfo=TZ); q = f(m.lotto.script(d, m.lotto.pick(d), "spanish", lang), lang); assert not s.read(q)[0] and len(re.findall(r"\b(ubos|ibaba|baba)\b", q)) == 1 and "three D" not in q and "six" not in q, q
     L = m.worker.looks; a = m.db.avatar(1); assert all("points straight down" in L.video_prompt("x", a, n, "bisaya", "", L.pick()) for n in (6, 10) for _ in range(12)) and "points straight down" not in L.video_prompt("x", a, 10, "bisaya", point=False)
     c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"})
     with c.session_transaction() as x: t = x["csrf"]
@@ -959,7 +959,7 @@ def test_flow_refusal_retries_with_a_plain_video_prompt(m):
     W.pc_failed(i, "Flow said: This generation might violate our policies.")
     lk = json.loads(W.db.video(i)["look"]); assert lk["plain"] == 2 and lk["clean"] == 2
     p = W.looks.video_prompt("Boss!", {"name": "x", "voice": ""}, 8, "bisaya", "", lk)
-    assert len(p) < 900 and "Boss!" not in p and "Il Corso" not in p  # his words were rewritten to a clean line
+    assert len(p) < 1100 and "Boss!" not in p and "Il Corso" not in p  # his words were rewritten to a clean line
     assert "sabay" not in W.looks.video_prompt("Sa ganahan mosabay, sabay lang! 3D: 1-2-3", {"name": "x", "voice": ""}, 8, "bisaya", "", lk)
     W.db.move(i, "queued", "waiting_pc", pc_step="video")
     W.pc_failed(i, "Flow said: This generation might violate our policies.")
@@ -1034,3 +1034,16 @@ def test_flow_misses_pause_video_making_and_runner_updates_itself(m):
     assert len(r["runner"]) == 64
     code = c.get("/api/pc/runner.py", headers={"Authorization": "Bearer tok123"}).data
     import hashlib; assert hashlib.sha256(code.replace(b"\r\n", b"\n")).hexdigest() == r["runner"] and b"def update_self" in code
+
+
+def test_autopilot_words_vary_and_sound_alive(m):
+    """Autopilot speaks a fresh writer line (not the same few sentences), never says 'look below' twice, and the prompt asks for feeling."""
+    W, L, S = m.worker, m.worker.looks, m.worker.script
+    d = datetime(2026, 12, 20, 21, tzinfo=TZ); p = m.lotto.pick(d)
+    said = {W.auto_script(d, p).split(" 3D:")[0] for _ in range(6)}
+    assert len(said) >= 4 and all("3D:" in W.auto_script(d, p) for _ in range(2))
+    assert S.spoken("Naa na ang guide karon, ania ra sa ubos. Good luck! 3D: 3 8 0. 2D: 03, 29.", "bisaya", "spanish", True).count("ubos") == 1
+    a = m.db.avatar(1); assert "Never flat, never monotone" in L.video_prompt("x", a, 10, "bisaya", "", L.pick())
+    c = m.app.test_client(); c.post("/login", data={"password": "test-password-1"}); h = c.get("/").data.decode()
+    assert 'data-game="3D"' in h and 'data-game="2D"' in h and "6/4" not in h.split("Add random numbers")[1][:600]
+    import json as J; assert J.loads(m.worker.voice.FEEL)["stability"] < 0.5

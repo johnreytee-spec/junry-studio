@@ -77,7 +77,7 @@ def script(draw, picks, style, lang="bisaya"):
         nums = ", ".join(say_number(n, style) for n in p["nums"])
         out.append(nums if p["game"] == prev else f"{spoken_game(p['game'])}: {nums}")
         prev = p["game"]
-    if len(picks) > 2:  # twelve digits: no room in ten seconds for the draw time, which is on screen anyway
+    if len(picks) > 1:  # several games: no room in ten seconds for the draw time, which is on screen anyway
         return f"{R.choice(t['open'])} " + ". ".join(out) + f". {R.choice(t['close'])}"
     return f"{R.choice(t['open'])} Para sa {t['hours'][draw.hour]}, " + f". {t['also']} ".join(out) + f". {R.choice(t['close'])}"
 
