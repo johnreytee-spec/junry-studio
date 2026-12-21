@@ -436,9 +436,16 @@ def payer(v, what, test):
 def finish_lotto(v):
     i, lo = v["id"], 0 if v["src"] else 75
     said = ""
-    if not v["is_test"] and voice.ready():  # Higgsfield too: he asked for the ElevenLabs voice on MAGI-2 videos (Dec 20)
+    if voice.ready() and lotto.has_audio(engines.path(v["raw"])):  # one voice, BOSS JAMES, on every video he speaks in (Dec 21)
         stage(i, "Changing the voice with ElevenLabs", lo + 1, lo + (100 - lo) * .15, 15)
-        raw, said = voice.change(v["raw"], lambda usd: payer({**v, "tries": 0}, "voice", False)(usd, 0))
+        for wait in (0, 15, 45):  # a hiccup at ElevenLabs must not leave one video in another voice
+            time.sleep(wait)
+            raw, said = voice.change(v["raw"], lambda usd: payer({**v, "tries": 0}, "voice", False)(usd, 0))
+            if raw != v["raw"]:
+                break
+        else:
+            said = "⚠️ Not in your voice yet: ElevenLabs did not answer. Press Recreate with the same template to add it (no video credits)."
+            telegram.say(f"#{i}: the voice could not be changed. Open it and press Recreate (same template) before you approve.")
         v, lo = {**v, "raw": raw}, lo + (100 - lo) * .15
     stage(i, "Finding dead air" + (" and planning the edit with GPT Astra" if db.flag("gpt_on") and db.get("gpt_ok") else ""), lo + 2, lo + (100 - lo) * .35, 45 if db.get("gpt_ok") else 4)
     edit, note = editor.plan(v, db.avatar(json.loads(v["avatars"])[0]))

@@ -487,7 +487,7 @@ def test_eleven_voice(m):
     assert len(hits()) == 1 and b"eleven_voice_changer_v2" in hits()[0] and m.lotto.has_audio(m.engines.path(v["file"])) and not W.made_today()
     f = W.voice.copies(v["raw"]); assert len(f) == 1 and abs(m.lotto.probe(f[0])[2] - m.lotto.probe(m.engines.path(v["raw"]))[2]) < .1
     c.post(f"/videos/{v['id']}/recreate", data={"csrf": t}); W.step_make(); assert len(hits()) == 1 and "Voice: Junry." in last(m)["edit_note"]
-    S["eleven"] = 1; up(); W.step_make(); v = last(m); assert v["status"] == "review" and "not changed" in v["edit_note"] and "credits" in v["edit_note"]
+    S["eleven"] = 1; up(); W.step_make(); v = last(m); assert v["status"] == "review" and "Not in your voice" in v["edit_note"] and "credits" in v["edit_note"]
     save(pick="me1"); n = len(hits()); up(); W.step_make(); assert len(hits()) == n and "oice" not in last(m)["edit_note"]
 
 
@@ -1142,3 +1142,16 @@ def test_higgsfield_upload_hiccup_retries_by_itself(m, monkeypatch):
         H.cli("generate", "create", "magi_2"); assert False
     except H.EngineError as e:
         assert not e.retry  # the job may exist: never submit it twice
+
+
+def test_one_voice_retries_and_warns(m, monkeypatch):
+    import app.worker as W
+    calls = []
+    monkeypatch.setattr(W.voice, "ready", lambda: True)
+    monkeypatch.setattr(W.lotto, "has_audio", lambda p: True)
+    monkeypatch.setattr(W.time, "sleep", lambda s: None)
+    monkeypatch.setattr(W.voice, "change", lambda raw, paid: (calls.append(1), (raw, "⚠️ The voice was not changed: x."))[1])
+    said = []
+    monkeypatch.setattr(W.telegram, "say", lambda t: said.append(t))
+    src = open(W.__file__).read()
+    assert "one voice, BOSS JAMES" in src and 'not v["is_test"] and voice.ready()' not in src
